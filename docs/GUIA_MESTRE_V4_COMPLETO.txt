@@ -254,7 +254,7 @@ Novembro de 2026 • Projeto pessoal • Cuiabá/MT
  11     Escopo grande demais.                     MVP no Sprint 2 e 3; integrações e fábrica no fim.           Critérios de pronto
 
  8. Protótipo da estrutura do monorepo
- Local: C:\Projetos\jarvis-ultron-system (fora do OneDrive). Repositório Git privado.
+ Local: C:\JARVIS-ULTRO-VISAO (fora do OneDrive). Repositório Git privado.
  Estrutura de pastas
      jarvis-ultron-system/
      |-- CONTEXTO_PROJETO.md           # verdade unica + bloco HANDOFF (atualizado a cada sessao)
@@ -341,7 +341,7 @@ Novembro de 2026 • Projeto pessoal • Cuiabá/MT
  critério. Os códigos citados estão na seção 11.
 
  Passo 0 — Validação de risco (uma tarde, sem código do projeto)
-  []    0.1 Pasta e Git: criar C:\Projetos\jarvis-ultron-system, git init, repositório privado no GitHub.
+  []    0.1 Pasta e Git: criar C:\JARVIS-ULTRO-VISAO, git init, repositório privado no GitHub.
   []    0.2 Ollama nativo: instalar no Windows, ollama pull qwen2.5-coder:7b e ollama pull
         nomic-embed-text (768 dimensões, compatível com a tabela). Rodar um prompt e conferir com ollama
         ps que o processador é a GPU. Go/No-Go: se rodar em CPU, testar llama.cpp com Vulkan antes de seguir.
@@ -1023,7 +1023,7 @@ Novembro de 2026 • Projeto pessoal • Cuiabá/MT
 
  setup-local.ps1
    # scripts/setup-local.ps1 (executar como Administrador)
-   $Root = "C:\Projetos\jarvis-ultron-system\03-local-worker"
+   $Root = "C:\JARVIS-ULTRO-VISAO\03-local-worker"
    python -m venv "$Root\.venv"
    & "$Root\.venv\Scripts\pip.exe" install -r "$Root\requirements.txt"
 

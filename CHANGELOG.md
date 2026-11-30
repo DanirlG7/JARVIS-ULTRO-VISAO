@@ -19,7 +19,7 @@ Todas as mudanças relevantes e entregas deste projeto serão documentadas neste
 
 ## [0.1.0] - 2026-11-30
 ### Adicionado
-- Estrutura base do projeto fora do OneDrive (`C:\Projetos\jarvis-ultron-system`).
+- Estrutura base do projeto fora do OneDrive (`C:\JARVIS-ULTRO-VISAO`).
 - `.gitignore` restritivo bloqueando `.env`, chaves privadas, certs e pastas de credenciais.
 - `.env.example` sanitizado como modelo de variáveis de ambiente.
 - `CONTEXTO_PROJETO.md` consolidando a v5 do Guia Mestre e bloco de handover.

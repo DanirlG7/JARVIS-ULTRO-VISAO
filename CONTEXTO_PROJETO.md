@@ -101,4 +101,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `git status`
   - `git log --oneline`
 - **Problemas e bloqueios:** Nenhum. Repositório 100% blindado e pronto para o Passo 0.
-- **Ultimo commit:** `c7f947b` (chore(docs): substitui guia v4 resumido pelo texto integral GUIA_MESTRE_V4_COMPLETO.txt e refina ADR-002)
+- **Ultimo commit:** `9133c64` (chore(relocate): atualiza caminhos absolutos para C:\JARVIS-ULTRO-VISAO)
