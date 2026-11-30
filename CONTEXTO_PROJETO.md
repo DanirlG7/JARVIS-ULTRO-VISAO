@@ -10,7 +10,7 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 - **01-cloud-core:** Java 21 + Spring Boot 3 + Postgres 16 (pgvector) + Caddy (HTTPS) na Oracle Cloud ARM (2 OCPUs, 12 GB RAM).
 - **02-web-hud:** React + TypeScript + Tailwind CSS (Vite, PWA) hospedado na Vercel.
 - **03-local-worker:** Python 3.12 nativo no Windows 11 (FastAPI + Ollama nativo com RX 6600 8 GB).
-- **Rede Privada:** Mesh VPN via Tailscale (100.64.0.0/10) interligando PC, Oracle VM e celular.
+- **Rede Privada:** Mesh VPN via Tailscale (100.64.0.0/10) interligando PC, Oracle VM e celular (notação: nucleo <-> worker).
 - **Exposição Pública:** Subdomínio DuckDNS com terminação TLS automática via Caddy (apenas HUD e webhooks).
 
 ## 3. Divisão do Esquadrão Multi-IA
@@ -20,17 +20,19 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 - **Ollama local (RX 6600):** Tarefas automatizadas locais de custo zero (mensagens de commit, resumos de logs, rascunhos e embeddings).
 
 ## 4. REGRAS PARA IAs
-1. **Leia este arquivo inteiro antes de agir.** Execute no máximo UMA sprint por sessão.
-2. **Nunca leia, imprima, crie ou commite arquivos `.env` com valores reais, chaves privadas (`*.key`, `*.pem`) ou credenciais em `05-integrations-vault/`.**
+1. **Leia este arquivo e o documento `docs/GUIA_MESTRE_V4.md` antes de agir.** Todos os templates originais (11.1 a 11.14) e critérios de pronto detalhados estão disponíveis em texto puro em `docs/GUIA_MESTRE_V4.md`. Execute no máximo UMA sprint por sessão.
+2. **Nunca leia, imprima, crie ou commite arquivos `.env` com valores reais, chaves privadas (`*.key`, `*.pem`, `*.pfx`, `id_rsa*`) ou credenciais (`credentials*.json`, `token*.json`).**
 3. **Não altere pastas ou códigos de outras sprints sem necessidade expressa e registrada em `docs/DECISOES.md`.**
-4. **Trabalhe em branches de sprint (`sprint/X`) e execute todas as validações do critério de pronto antes de encerrar.**
-5. **Ao terminar a sessão:** atualize o bloco `## 7. HANDOFF` abaixo e faça `git commit` com mensagem padronizada (`sprintN: resumo`).
+4. **Trabalhe em branches de sprint (`sprint/X`) e execute todas as validações do critério de pronto (definidos em `docs/GUIA_MESTRE_V4.md`) antes de encerrar.**
+5. **Ao terminar a sessão:** atualize obrigatoriamente o bloco `## 8. HANDOFF` abaixo e faça `git commit` com mensagem padronizada (`sprintN: resumo`).
 6. **Em dúvida sobre preços, limites de API ou suporte de hardware, NÃO assuma nada:** registre como pendência no HANDOFF.
 7. **Nenhum Docker, init.sql ou código de aplicação deve ser criado antes da conclusão do Passo 0 e autorização do usuário.**
+8. **Templates de código do guia:** Copie os templates literalmente, com variáveis limpas (`${DB_USER}`, `$SSH`), sem barras invertidas extras. A `\` no fim de linha dos scripts `.sh` e `.ps1` é continuação de linha, não escape.
+9. **Padrão do Worker FastAPI:** No worker Python, declare `app = FastAPI(title="ultron-local-worker", lifespan=lifespan)` logo após a definição da função `lifespan`.
 
 ## 5. Status das Sprints
-- [ ] **Passo 0:** Validação de Risco (VM Oracle ARM, Ollama nativo na RX 6600, Tailscale ping)
-- [ ] **Sprint 1:** Infraestrutura, Docker Compose Cloud, Caddyfile e `init.sql` (inclui tabela de conversas)
+- [ ] **Passo 0:** Validação de Risco (VM Oracle ARM com alerta de US$ 1, Ollama nativo na RX 6600 com fallback Vulkan, Tailscale ping)
+- [ ] **Sprint 1:** Infraestrutura, Docker Compose Cloud, Caddyfile e `init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger)
 - [ ] **Sprint 3:** Worker Windows nativo (Governador de hardware, Win32 API, Poller de fila)
 - [ ] **Sprint 4:** Deploy na Oracle Cloud, Caddy HTTPS e automação de backup (rclone)
@@ -38,41 +40,69 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 - [ ] **Sprint 6:** Integrações (Telegram, Gmail API read-only, Alexa e RAG com pgvector)
 
 ## 6. Modelo de Dados e Esquema de Tabelas
-*(Nota: Os comandos SQL correspondentes **NÃO** existem nesta etapa inicial. Eles serão formalmente criados no arquivo `scripts/init.sql` durante a Sprint 1).*
+*(Nota: O script `scripts/init.sql` **NÃO** existe nesta etapa de setup. Ele será gerado na Sprint 1 consolidando todas as definições abaixo).*
 
-- `ai_providers_pool`: Registro de provedores (Ollama local, AI Studio, Groq, Gemini Pro), cotas diárias, status e reset.
-- `ai_token_ledger`: Auditoria contábil de cada chamada (tokens in/out, persona, provedor, latência, timestamp).
-- `user_overrides`: Registro de divergências onde o usuário ignorou avisos do Jarvis ou Ultron (memória sarcástica).
+- `ai_providers_pool`: Provedores, tiers (LOCAL, FREE_POOL, PAID), cotas diárias e status (ACTIVE, COOLDOWN, DISABLED).
+- `ai_token_ledger`: Contabilidade de tokens com `tokens_in`, `tokens_out` e **`latency_ms INT`** para auditoria de desempenho.
+- `user_overrides`: Registro de divergências onde o usuário ignorou conselhos do Jarvis ou Ultron.
 - `local_task_queue`: Fila de tarefas para o worker Windows (CODE_FACTORY, FILE_JANITOR, RAG_INDEX).
 - `node_heartbeat`: Telemetria de nós ativos e estados (GAMING, WORK, IDLE, ECO).
-- `daily_events_inbox`: Mensagens, eventos e faturas capturadas para briefing.
+- `daily_events_inbox`: Mensagens, eventos e faturas capturadas para briefing matinal.
 - `project_reports`: Relatórios técnicos gerados pela fábrica de código (Mark I -> Mark II).
-- `knowledge_embeddings`: Vetores de documentos com dimensão 768 (`nomic-embed-text`) e índice HNSW.
-- **`chat_conversations` e `chat_messages` (Tabela de Conversas):**
-  - Armazena sessões de chat, persona ativa, histórico de mensagens com tokens e papéis (user/assistant).
-  - *Status:* Modelada conceitualmente; **será implementada no `scripts/init.sql` na Sprint 1**.
+- `knowledge_embeddings`: Vetores de dimensão 768 (`nomic-embed-text`) com índice HNSW.
+- **Tabelas de Conversas (Sprint 1):**
+  Definição formal a ser inserida no `init.sql`:
+  ```sql
+  CREATE TABLE chat_conversations (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(200),
+    persona VARCHAR(20) NOT NULL CHECK (persona IN ('JARVIS','ULTRON','VISAO')),
+    created_at TIMESTAMP NOT NULL DEFAULT now()
+  );
+
+  CREATE TABLE chat_messages (
+    id BIGSERIAL PRIMARY KEY,
+    conversation_id BIGINT NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+    role VARCHAR(10) NOT NULL CHECK (role IN ('user','assistant')),
+    persona VARCHAR(20),
+    content TEXT NOT NULL,
+    tokens_in INT,
+    tokens_out INT,
+    created_at TIMESTAMP NOT NULL DEFAULT now()
+  );
+
+  CREATE INDEX idx_chat_messages_conv ON chat_messages (conversation_id, created_at);
+  ```
 
 ## 7. Decisões Arquiteturais
-Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md).
+Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md):
+- ADR-001: Governador de Hardware nativo no Windows (Win32 API).
+- ADR-002: Ollama nativo com fallback principal em `llama-server` (Vulkan) para a RX 6600.
+- ADR-003: Fila de Tarefas no modelo PULL (polling pelo worker).
+- ADR-004: Topologia de Rede Híbrida (Tailscale privado + Caddy HTTPS público, notação `<->`).
+- ADR-005: Conta Oracle Cloud Always Free sob plano PAYG com alerta de orçamento em US$ 1.
+- ADR-006: Protocolo de Governança Multi-IA (Single Source of Truth no Git).
+- ADR-007: Adiantamento do SQL da tabela de conversas para o Sprint 1 (`init.sql`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
 - **Data / IA:** 30/11/2026 - Antigravity (Gemini 3.8 Flash)
-- **Sprint atual:** Pré-Sprint (Passo 0 - Governança e Setup Inicial)
+- **Sprint atual:** Pré-Sprint (Passo 0 - Governança e Setup Inicial - Revisão 2)
 - **Concluido nesta sessao:**
-  - Criação da pasta raiz fora do OneDrive (`C:\Projetos\jarvis-ultron-system`).
-  - Criação do `.gitignore` com bloqueio estrito de segredos, `.env` e chaves.
-  - Criação do `.env.example` sanitizado.
-  - Definição da governança multi-IA e ponteiros (`GEMINI.md`, `CLAUDE.md`, `AGENTS.md`).
-  - Criação do `docs/DECISOES.md`, `README.md` e `CHANGELOG.md`.
-  - Descrição da tabela de conversas vinculada para criação no Sprint 1 (`init.sql`).
+  - Adicionado `docs/GUIA_MESTRE_V4.md` em texto puro com todos os templates originais (11.1 a 11.14) e critérios de pronto.
+  - Atualizado `.gitignore` com blindagem para `.env.*`, `*.pfx`, `*.p12`, `id_rsa*`, `credentials*.json`, `token*.json`, `rclone.conf` e `*.sql.gz`.
+  - Corrigida referência da regra 5 para apontar exatamente para a seção `## 8. HANDOFF`.
+  - Padronizadas as tabelas `chat_conversations` e `chat_messages` com o DDL exato documentado para a Sprint 1.
+  - Registrada a coluna `latency_ms INT` no `ai_token_ledger` para a Sprint 1.
+  - Adicionadas regras de templates limpos e padrão `app = FastAPI(..., lifespan=lifespan)`.
+  - Atualizadas ADR-002 (fallback Vulkan), ADR-004 (notação `<->`) e ADR-005 (alerta de orçamento de US$ 1 na Oracle).
 - **Proximo passo exato:**
-  - Daniel revisar os arquivos de governança.
-  - Executar o **Passo 0** de validação de risco (sem código):
-    1. Instalar Ollama no Windows e validar uso de VRAM na RX 6600 (`ollama ps`).
-    2. Provisionar VM ARM na Oracle (preferencialmente PAYG para evitar bloqueio por capacidade e ociosidade).
-    3. Conectar nós via Tailscale e testar `tailscale ping`.
+  - Daniel conferir os ajustes finais.
+  - Executar o **Passo 0** de validação de risco (sem código de aplicação):
+    1. Instalar Ollama no Windows e validar uso de VRAM na RX 6600 (`ollama ps`); se necessário testar Vulkan.
+    2. Ativar alerta de US$ 1 na console da Oracle e provisionar VM ARM `VM.Standard.A1.Flex`.
+    3. Conectar nós via Tailscale e validar com `tailscale ping`.
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline`
-- **Problemas e bloqueios:** Nenhum no momento. Aguardando aprovação dos documentos para avançar ao Passo 0.
-- **Ultimo commit:** `f24f6bd` (chore(setup): inicializacao da governanca multi-IA e documentacao v5)
+- **Problemas e bloqueios:** Nenhum. Repositório 100% pronto para iniciar o Passo 0 assim que autorizado.
+- **Ultimo commit:** `ff6578a` (chore(governance): incorpora os 6 ajustes de governanca e adiciona guia mestre v4 integral)

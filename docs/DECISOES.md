@@ -12,11 +12,11 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 
 ---
 
-### ADR-002: Ollama Nativo no Windows para AMD Radeon RX 6600
-- **Data:** 30/11/2026
+### ADR-002: Ollama Nativo no Windows para AMD Radeon RX 6600 e Fallback Vulkan
+- **Data:** 30/11/2026 (Atualizado: 30/11/2026)
 - **Status:** Aprovado
-- **Decisão:** O Ollama rodará instalado nativamente no Windows 11 escutando apenas em `localhost:11434`.
-- **Motivo:** O repasse de dispositivo `/dev/kfd` e hacks de ROCm em WSL2 são instáveis para placas de consumo da AMD (Navi 23 / RDNA 2). Caso o Ollama nativo no Windows não reconheça a GPU de primeira, usar `HSA_OVERRIDE_GFX_VERSION=10.3.0` ou fallback com `llama-server` (Vulkan).
+- **Decisão:** O Ollama rodará instalado nativamente no Windows 11 escutando apenas em `localhost:11434`. A variável `HSA_OVERRIDE_GFX_VERSION=10.3.0` é registrada apenas como tentativa experimental (pode não ter efeito no instalador Windows). Caso o Ollama não reconheça a RX 6600 e caia em CPU, o **fallback principal obrigatório** é utilizar o `llama-server` (llama.cpp) compilado com backend **Vulkan**, que possui suporte estável e comprovado em GPUs Radeon no Windows.
+- **Motivo:** O repasse de dispositivo `/dev/kfd` e hacks de ROCm em WSL2 são instáveis para placas de consumo da AMD (Navi 23 / RDNA 2). O backend Vulkan garante aceleração por GPU independente do suporte ROCm do Ollama.
 
 ---
 
@@ -29,18 +29,18 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 ---
 
 ### ADR-004: Topologia de Rede Híbrida (Tailscale + Caddy)
-- **Data:** 30/11/2026
+- **Data:** 30/11/2026 (Atualizado: 30/11/2026)
 - **Status:** Aprovado
-- **Decisão:** A comunicação privada interna (núcleo $\leftrightarrow$ worker) ocorre exclusivamente pela rede Mesh VPN Tailscale (`100.64.0.0/10`). A exposição pública é feita via DuckDNS e Caddy (portas 80/443), estritamente para o Web HUD e webhooks externos.
-- **Motivo:** Nenhuma porta de banco (PostgreSQL 5432) ou do Ollama (11434) fica exposta na internet pública.
+- **Decisão:** A comunicação privada interna (núcleo <-> worker) ocorre exclusivamente pela rede Mesh VPN Tailscale (`100.64.0.0/10`). A exposição pública é feita via DuckDNS e Caddy (portas 80/443), estritamente para o Web HUD e webhooks externos.
+- **Motivo:** Nenhuma porta de banco (PostgreSQL 5432) ou do Ollama (11434) fica exposta na internet pública. (Nota: notação `<->` adotada em substituição ao LaTeX para legibilidade universal em terminais).
 
 ---
 
-### ADR-005: Conta Oracle Cloud Always Free com Estratégia PAYG
-- **Data:** 30/11/2026
+### ADR-005: Conta Oracle Cloud Always Free com Estratégia PAYG e Alerta de Orçamento
+- **Data:** 30/11/2026 (Atualizado: 30/11/2026)
 - **Status:** Aprovado
-- **Decisão:** A VM ARM (`VM.Standard.A1.Flex`, 2 OCPUs, 12 GB RAM) deve ser criada sob conta Pay As You Go (mantendo os recursos estritamente dentro da faixa gratuita do Always Free).
-- **Motivo:** Contas gratuitas puras sofrem com erros crônicos de *"Out of host capacity"* na América do Sul e correm risco de desligamento/exclusão por ociosidade (reclamation policy) se a CPU ficar abaixo de 20%.
+- **Decisão:** A VM ARM (`VM.Standard.A1.Flex`, 2 OCPUs, 12 GB RAM) deve ser criada sob conta Pay As You Go (mantendo os recursos estritamente dentro da faixa gratuita do Always Free). **Obrigatório:** ativar previamente na console da Oracle um alerta de orçamento com limite estrito de US$ 1,00 (ou R$ 5,00) antes de subir a VM.
+- **Motivo:** Contas gratuitas puras sofrem com erros crônicos de *"Out of host capacity"* na América do Sul e correm risco de desligamento/exclusão por ociosidade se a CPU ficar abaixo de 20%. O alerta de orçamento garante custo zero na prática.
 
 ---
 

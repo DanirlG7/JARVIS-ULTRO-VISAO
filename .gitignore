@@ -1,14 +1,25 @@
-# Segredos e chaves
+# Segredos, chaves e certificados
 .env
+.env.*
+!.env.example
 *.key
 *.pem
+*.pfx
+*.p12
+id_rsa*
+
+# Credenciais e tokens de APIs (Sprint 6, Google OAuth, etc.)
+credentials*.json
+token*.json
+rclone.conf
 
 # Vault de integracoes e credenciais locais
 05-integrations-vault/*
 !05-integrations-vault/.gitkeep
 
-# Backups locais
+# Backups e dumps de banco
 backups/
+*.sql.gz
 
 # Dependencias e builds
 **/node_modules/
@@ -16,7 +27,7 @@ backups/
 **/.venv/
 **/__pycache__/
 
-# Logs e arquivos de sistema
+# Logs e arquivos temporarios do sistema
 *.log
 .DS_Store
 Thumbs.db
