@@ -1,0 +1,22 @@
+# Segredos e chaves
+.env
+*.key
+*.pem
+
+# Vault de integracoes e credenciais locais
+05-integrations-vault/*
+!05-integrations-vault/.gitkeep
+
+# Backups locais
+backups/
+
+# Dependencias e builds
+**/node_modules/
+**/target/
+**/.venv/
+**/__pycache__/
+
+# Logs e arquivos de sistema
+*.log
+.DS_Store
+Thumbs.db
