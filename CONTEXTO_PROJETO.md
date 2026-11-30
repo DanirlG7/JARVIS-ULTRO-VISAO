@@ -14,10 +14,11 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 - **Exposição Pública:** Subdomínio DuckDNS com terminação TLS automática via Caddy (apenas HUD e webhooks).
 
 ## 3. Divisão do Esquadrão Multi-IA
-- **Antigravity (Gemini):** Agente de execução no ambiente local. Cria pastas, arquivos, roda testes locais, gerencia Git e executa as sprints operacionais.
+- **Antigravity (Gemini):** Agente principal executor local e automação contínua. Cria pastas, arquivos, roda testes locais, gerencia Git e executa as sprints operacionais.
 - **Claude:** Arquiteto sênior e auditor de segurança. Foco em arquitetura Spring Boot 3, segurança (JWT/ApiKey), pgvector e revisão de contratos.
-- **ChatGPT:** Auditor de qualidade (QA), edge cases, geração de testes unitários e revisões de código cruzadas.
-- **Ollama local (RX 6600):** Tarefas automatizadas locais de custo zero (mensagens de commit, resumos de logs, rascunhos e embeddings).
+- **ChatGPT / Codex:** Engenharia de código, suítes de testes unitários, edge cases, refatoração e auditoria de qualidade (QA).
+- **Grok (xAI) / Groq:** Processamento ultrarrápido na nuvem para diálogos diários, triagem rápida e auditoria de raciocínio.
+- **Ollama local (RX 6600):** Operário local gratuito em background para tarefas silenciosas (mensagens de commit, resumos de logs, rascunhos e embeddings via `nomic-embed-text`).
 
 ## 4. REGRAS PARA IAs
 1. **Leia este arquivo e o documento `docs/GUIA_MESTRE_V4_COMPLETO.txt` antes de agir.** Todos os templates originais (11.1 a 11.14), scripts, tabelas e critérios de pronto detalhados estão disponíveis em texto puro em `docs/GUIA_MESTRE_V4_COMPLETO.txt`. Execute no máximo UMA sprint por sessão.
@@ -101,4 +102,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `git status`
   - `git log --oneline`
 - **Problemas e bloqueios:** Nenhum. Repositório 100% blindado e pronto para o Passo 0.
-- **Ultimo commit:** `9133c64` (chore(relocate): atualiza caminhos absolutos para C:\JARVIS-ULTRO-VISAO)
+- **Ultimo commit:** `3c2e49c` (feat(integrations): adiciona ponteiros CODEX.md, GROK.md, OLLAMA.md e expande provedores)
