@@ -15,7 +15,7 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 ### ADR-002: Ollama Nativo no Windows para AMD Radeon RX 6600 e Fallback Vulkan
 - **Data:** 30/11/2026 (Atualizado: 30/11/2026)
 - **Status:** Aprovado
-- **Decisão:** O Ollama rodará instalado nativamente no Windows 11 escutando apenas em `localhost:11434`. A variável `HSA_OVERRIDE_GFX_VERSION=10.3.0` é registrada apenas como tentativa experimental (pode não ter efeito no instalador Windows). Caso o Ollama não reconheça a RX 6600 e caia em CPU, o **fallback principal obrigatório** é utilizar o `llama-server` (llama.cpp) compilado com backend **Vulkan**, que possui suporte estável e comprovado em GPUs Radeon no Windows.
+- **Decisão:** O Ollama rodará instalado nativamente no Windows 11 escutando apenas em `localhost:11434`. A variável `HSA_OVERRIDE_GFX_VERSION=10.3.0` é registrada apenas como tentativa experimental (pode não ter efeito no instalador Windows). Caso o Ollama não reconheça a RX 6600 e caia em CPU, o **fallback principal obrigatório** é utilizar o `llama-server` (llama.cpp) compilado com backend **Vulkan**, que geralmente funciona em Radeon no Windows (validar no Passo 0).
 - **Motivo:** O repasse de dispositivo `/dev/kfd` e hacks de ROCm em WSL2 são instáveis para placas de consumo da AMD (Navi 23 / RDNA 2). O backend Vulkan garante aceleração por GPU independente do suporte ROCm do Ollama.
 
 ---

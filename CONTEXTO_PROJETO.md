@@ -20,10 +20,10 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 - **Ollama local (RX 6600):** Tarefas automatizadas locais de custo zero (mensagens de commit, resumos de logs, rascunhos e embeddings).
 
 ## 4. REGRAS PARA IAs
-1. **Leia este arquivo e o documento `docs/GUIA_MESTRE_V4.md` antes de agir.** Todos os templates originais (11.1 a 11.14) e critérios de pronto detalhados estão disponíveis em texto puro em `docs/GUIA_MESTRE_V4.md`. Execute no máximo UMA sprint por sessão.
+1. **Leia este arquivo e o documento `docs/GUIA_MESTRE_V4_COMPLETO.txt` antes de agir.** Todos os templates originais (11.1 a 11.14), scripts, tabelas e critérios de pronto detalhados estão disponíveis em texto puro em `docs/GUIA_MESTRE_V4_COMPLETO.txt`. Execute no máximo UMA sprint por sessão.
 2. **Nunca leia, imprima, crie ou commite arquivos `.env` com valores reais, chaves privadas (`*.key`, `*.pem`, `*.pfx`, `id_rsa*`) ou credenciais (`credentials*.json`, `token*.json`).**
 3. **Não altere pastas ou códigos de outras sprints sem necessidade expressa e registrada em `docs/DECISOES.md`.**
-4. **Trabalhe em branches de sprint (`sprint/X`) e execute todas as validações do critério de pronto (definidos em `docs/GUIA_MESTRE_V4.md`) antes de encerrar.**
+4. **Trabalhe em branches de sprint (`sprint/X`) e execute todas as validações do critério de pronto (definidos em `docs/GUIA_MESTRE_V4_COMPLETO.txt`) antes de encerrar.**
 5. **Ao terminar a sessão:** atualize obrigatoriamente o bloco `## 8. HANDOFF` abaixo e faça `git commit` com mensagem padronizada (`sprintN: resumo`).
 6. **Em dúvida sobre preços, limites de API ou suporte de hardware, NÃO assuma nada:** registre como pendência no HANDOFF.
 7. **Nenhum Docker, init.sql ou código de aplicação deve ser criado antes da conclusão do Passo 0 e autorização do usuário.**
@@ -77,7 +77,7 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 ## 7. Decisões Arquiteturais
 Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md):
 - ADR-001: Governador de Hardware nativo no Windows (Win32 API).
-- ADR-002: Ollama nativo com fallback principal em `llama-server` (Vulkan) para a RX 6600.
+- ADR-002: Ollama nativo no Windows (RX 6600); fallback principal em `llama-server` com Vulkan (validar no Passo 0).
 - ADR-003: Fila de Tarefas no modelo PULL (polling pelo worker).
 - ADR-004: Topologia de Rede Híbrida (Tailscale privado + Caddy HTTPS público, notação `<->`).
 - ADR-005: Conta Oracle Cloud Always Free sob plano PAYG com alerta de orçamento em US$ 1.
@@ -86,23 +86,19 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 
 ## 8. HANDOFF (Atualizado a cada sessão)
 - **Data / IA:** 30/11/2026 - Antigravity (Gemini 3.8 Flash)
-- **Sprint atual:** Pré-Sprint (Passo 0 - Governança e Setup Inicial - Revisão 2)
+- **Sprint atual:** Pré-Sprint (Passo 0 - Governança e Setup Inicial - Revisão 3)
 - **Concluido nesta sessao:**
-  - Adicionado `docs/GUIA_MESTRE_V4.md` em texto puro com todos os templates originais (11.1 a 11.14) e critérios de pronto.
-  - Atualizado `.gitignore` com blindagem para `.env.*`, `*.pfx`, `*.p12`, `id_rsa*`, `credentials*.json`, `token*.json`, `rclone.conf` e `*.sql.gz`.
-  - Corrigida referência da regra 5 para apontar exatamente para a seção `## 8. HANDOFF`.
-  - Padronizadas as tabelas `chat_conversations` e `chat_messages` com o DDL exato documentado para a Sprint 1.
-  - Registrada a coluna `latency_ms INT` no `ai_token_ledger` para a Sprint 1.
-  - Adicionadas regras de templates limpos e padrão `app = FastAPI(..., lifespan=lifespan)`.
-  - Atualizadas ADR-002 (fallback Vulkan), ADR-004 (notação `<->`) e ADR-005 (alerta de orçamento de US$ 1 na Oracle).
+  - Substituição do resumo pela versão integral `docs/GUIA_MESTRE_V4_COMPLETO.txt` (1145 linhas com 100% dos templates, scripts, tabelas, riscos, FinOps e critérios).
+  - Atualização das referências da regra 1 e 4 para `docs/GUIA_MESTRE_V4_COMPLETO.txt`.
+  - Refinamento da ADR-002 no `docs/DECISOES.md` (Vulkan classificado como "geralmente funciona em Radeon no Windows; validar no Passo 0").
+  - Atualização do `CHANGELOG.md` para v0.1.2.
 - **Proximo passo exato:**
-  - Daniel conferir os ajustes finais.
-  - Executar o **Passo 0** de validação de risco (sem código de aplicação):
-    1. Instalar Ollama no Windows e validar uso de VRAM na RX 6600 (`ollama ps`); se necessário testar Vulkan.
-    2. Ativar alerta de US$ 1 na console da Oracle e provisionar VM ARM `VM.Standard.A1.Flex`.
-    3. Conectar nós via Tailscale e validar com `tailscale ping`.
+  - Iniciar a execução prática do **Passo 0** (validação de risco):
+    1. Executar Ollama nativo no Windows com `qwen2.5-coder:7b` e `nomic-embed-text`; validar com `ollama ps` se utilizou GPU RX 6600 (se falhar, testar Vulkan).
+    2. Configurar alerta de US$ 1 na console da Oracle e provisionar VM ARM `VM.Standard.A1.Flex`.
+    3. Conectar nós no Tailscale e validar comunicação via `tailscale ping`.
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline`
-- **Problemas e bloqueios:** Nenhum. Repositório 100% pronto para iniciar o Passo 0 assim que autorizado.
-- **Ultimo commit:** `ff6578a` (chore(governance): incorpora os 6 ajustes de governanca e adiciona guia mestre v4 integral)
+- **Problemas e bloqueios:** Nenhum. Repositório 100% blindado e pronto para o Passo 0.
+- **Ultimo commit:** `c7f947b` (chore(docs): substitui guia v4 resumido pelo texto integral GUIA_MESTRE_V4_COMPLETO.txt e refina ADR-002)

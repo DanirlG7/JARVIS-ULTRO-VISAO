@@ -1,0 +1,1145 @@
+GUIA MESTRE v4 - TEXTO INTEGRAL (extraido do PDF; copie os templates literalmente)
+==============================================================================
+
+GUIA MESTRE v4
+
+Ecossistema J.A.R.V.I.S., U.L.T.R.O.N. &
+V.I.S.Ã.O.
+Arquitetura revisada, estrutura do monorepo, roteiro de montagem passo a passo, protocolo
+multi-IA e templates de código corrigidos.
+
+Consolida os três manuais anteriores (Manual Mestre, Modelos de Código e Especificação
+Técnica) e incorpora as correções de viabilidade.
+
+Novembro de 2026 • Projeto pessoal • Cuiabá/MT
+
+ Índice
+ 1. Resumo executivo e veredito de viabilidade
+
+ 2. O que mudou em relação aos manuais anteriores
+
+ 3. Arquitetura final (camadas, fluxos e segurança)
+
+ 4. A tríade de personas
+
+ 5. Governança de hardware (RX 6600)
+
+ 6. Orçamento e FinOps realista
+
+ 7. Riscos e premissas a validar
+
+ 8. Protótipo da estrutura do monorepo
+
+ 9. Roteiro de montagem (Passo 0 e Sprints 1 a 6)
+
+ 10. Protocolo multi-IA (passagem de bastão)
+
+ 11. Templates de código corrigidos
+
+ 12. Checklist final de aceitação
+
+ 1. Resumo executivo e veredito de viabilidade
+ Objetivo. Um assistente pessoal distribuído, com três personas (J.A.R.V.I.S., U.L.T.R.O.N. e V.I.S.Ã.O.), que roda
+ um núcleo leve 24/7 na nuvem gratuita, usa o PC com RX 6600 como operário barato quando está ocioso, e
+ entrega um painel web/PWA para o celular e o desktop.
+ Veredito. É viável como projeto pessoal, desde que (1) o escopo seja entregue em ciclos curtos e (2) as
+ premissas de risco sejam validadas antes de escrever código. Nos manuais anteriores, três pontos não
+ funcionariam como escritos: o governador de hardware dentro de Docker, o Ollama com GPU AMD dentro de
+ contêiner no Windows, e a exposição das portas sem autenticação. Todos foram corrigidos aqui.
+
+  Regra de ouro
+  O que decide o projeto não é o código, e sim o Passo 0 (seção 9): conseguir a VM ARM na Oracle e confirmar que o Ollama usa a
+  RX 6600. Faça isso primeiro, em uma tarde, antes de qualquer sprint.
+
+ Princípios de projeto desta versão
+  • Menor ciclo funcionando primeiro: pergunta, resposta com persona, registro no ledger. Só depois o resto.
+  • Nada exposto sem autenticação: HTTPS no núcleo, login no HUD, chave de API entre núcleo e worker,
+     Ollama somente em localhost.
+  • O PC é opcional: se estiver desligado ou jogando, o sistema continua em modo degradado (APIs gratuitas).
+  • Custo extra R$ 0,00 é uma meta com travas, não uma garantia: provedores pagos ficam desativados por
+     padrão.
+  • Medir antes de prometer: economia de tokens e capacidade mensal são estimativas até o ledger provar o
+     contrário.
+
+ 2. O que mudou em relação aos manuais anteriores
+ Tema                   Antes                      Agora                                  Motivo
+ Governador de          Python dentro do           Python nativo no Windows (tarefa       Docker/Linux não enxerga jogos, teclado e
+ hardware               Docker                     agendada no logon)                     mouse do Windows; ctypes.windll só
+                                                                                          existe no Windows.
+ Ollama                 Contêiner com /dev/kfd     Instalação nativa no Windows; teste    /dev/kfd e HSA_OVERRIDE são truques de
+                                                   com ollama ps                          Linux, não funcionam no WSL2 para
+                                                                                          Radeon de consumo.
+ Exposição web          Porta 8080 aberta          Caddy (HTTPS) + domínio gratuito +     A VM já tem IP público; a Alexa exige
+                                                   login JWT                              HTTPS com certificado válido.
+ Fila de tarefas        Núcleo empurra para o      PC puxa a fila (polling) quando está   Só saída de rede no PC; funciona mesmo
+                        PC                         IDLE                                   com PC desligado e religado.
+ Backup                 Arquivo na mesma VM        Dump diário + retenção 7 dias +        Backup no mesmo servidor não protege de
+                                                   cópia externa (rclone)                 nada. Supabase vira opcional.
+
+ Debate                 3 chamadas de IA           1 chamada no dia a dia; debate         Contradizia a meta de economizar tokens.
+                        sempre                     completo só sob demanda
+ Provedor pago          Roteamento automático Modo manual handoff: o sistema              Assinatura de app não dá cota de API;
+                        5%                    prepara o dossiê, você cola no              automatizar CLI de assinatura pode violar
+                                              Gemini/Antigravity já assinado              termos.
+
+ Pool gratuito          AI Studio, Codex CLI,      AI Studio e Groq via API; demais       Limites mudam com frequência; não há
+                        Grok CLI                   entram quando houver API gratuita      plano gratuito de API confirmado para os
+                                                   confirmada                             CLIs.
+
+ init.sql               Sem índices, sem           Seeds, CHECKs, índice HNSW,            Consulta vetorial e fila precisam de índices;
+                        checks                     tabela de heartbeat                    status inválidos derrubam lógica.
+
+ Prompts                Duas versões               Fusão: Jarvis = Opção A, Ultron =      Resolve o conflito entre “plano único” e “2
+                        divergentes                Opção B, Visão = 2 caminhos +          alternativas”.
+                                                   Ignorar
+
+ 3. Arquitetura final
+
+ 3.1 Camadas
+ Camada                     Onde roda                                          Função
+
+ 01-cloud-core              Oracle Cloud Always Free (ARM, 2 OCPUs, 12         Orquestra personas, FinOps, agendador (briefing
+ Núcleo 24/7                GB). Docker: Postgres 16 + pgvector, Java 21 /     06:30, fechamento 22:30, fuso America/Cuiaba), fila,
+                            Spring Boot 3, Caddy.                              triagem de e-mails/faturas, webhook da Alexa.
+
+ 02-web-hud                 Vercel (Hobby), React + TypeScript + Tailwind,     Troca de tema Ciano/Vermelho/Dourado, Arena de
+ Interface                  PWA.                                               Debate (Opção A, Opção B, Ignorar), painel de cotas e
+                                                                               status do PC. Exige login.
+
+ 03-local-worker            PC Windows 11, Python 3.12 nativo (FastAPI) + Governador de estados, inferência local (modelos
+ Nó operário                Ollama nativo (RX 6600, 8 GB).                7B/8B Q4), fábrica de código, zelador SHA-256,
+                                                                          embeddings. Executa tarefas pesadas só em IDLE.
+
+ Rede                       Tailscale (PC, VM, celular); DuckDNS + Caddy       VPN privada 100.x.x.x sem abrir portas no roteador;
+                            (HTTPS público); Cloudflare Tunnel opcional.       endpoint HTTPS público apenas para HUD e Alexa.
+
+ Backup                     Dump diário na VM (03:00) + cópia externa via      Retenção de 7 dias; teste de restauração obrigatório
+                            rclone.                                            uma vez no Sprint 4.
+
+ 3.2 Fluxos principais
+  • Pergunta no HUD: HUD (HTTPS + JWT) leva ao núcleo, que valida, aplica o circuit breaker, escolhe o
+     provedor (local, pool gratuito ou manual handoff), chama a persona e grava no ai_token_ledger.
+  • Tarefa pesada: o núcleo grava em local_task_queue; o worker, quando o estado for IDLE, busca a
+     próxima tarefa, executa e marca como concluída.
+  • PC offline ou em jogo: o heartbeat deixa de chegar; o núcleo marca o nó como indisponível e roteia tudo para
+     o pool gratuito, enfileirando apenas o que exige GPU.
+  • Alexa: o núcleo responde rápido com texto pré-pronto (limite de cerca de 8 s) e entrega a resposta longa por
+     notificação (Telegram/Push).
+
+ 3.3 Segurança (obrigatório desde o Sprint 1)
+  • Postgres sem ports no compose (acessível só pela rede interna do Docker).
+  • Núcleo atrás do Caddy (HTTPS automático). Login de usuário único com senha em hash (bcrypt) e JWT de
+     curta duração.
+  • Rotas internas (/api/internal/*) exigem o cabeçalho X-API-Key (chave longa, gerada com openssl
+     rand -hex 32).
+  • Ollama escuta só em localhost; o worker é o único portão, com firewall do Windows liberando apenas
+     100.64.0.0/10 (Tailscale).
+  • CORS no núcleo liberando somente o domínio da Vercel. Segredos só em .env (fora do Git).
+  • Cartão virtual com limite baixo e alerta de orçamento na Oracle e na Vercel.
+
+ 4. A tríade de personas
+ Os perfis ficam em arquivos Markdown (prompts/*.md), montados como volume somente leitura no núcleo,
+ para ajustar tom e rigor sem recompilar.
+
+ Persona                 Papel                                 Tom e regras                                         Saída padrão
+
+ J.A.R.V.I.S.            Mordomo e âncora protetora.           Britânico, calmo, sarcasmo seco e sutil, sem         Opção A (segura e
+ Ciano                   Rotina, ponto na TRAEL, aulas         bajulação. Se um aviso foi ignorado e algo           prática).
+                         na UNIC, faturas, backups.            falhou, informa que a contingência já estava
+                                                               pronta.
+
+ U.L.T.R.O.N.            Consciência incômoda e                Arrogante, teatral, filosófico; paradoxos lógicos;   Opção B (enxuta e
+ Carmesim                evolucionária. Audita ideias e        cada refatoração é Mark I para Mark II. Cobra        evolucionária).
+                         FinOps; consulta                      decisões ignoradas que deram errado.
+                         user_overrides.
+ V.I.S.Ã.O.              Moderador de consenso e               Maduro e objetivo. Condensa históricos em até        2 caminhos + botão
+ Dourado                 compressor de contexto (roda          5 tópicos; desempata em 2 caminhos curtos.           Ignorar.
+                         local).
+
+  Decisão de design
+  A V.I.S.Ã.O. apresenta sempre 2 caminhos + Ignorar. Quando você pedir expressamente um desempate, ela acrescenta uma
+  recomendação única. Cada “Ignorar” vira uma linha em user_overrides, alimentando a memória de sarcasmo.
+
+ 5. Governança de hardware (RX 6600)
+ O governador roda nativo no Windows, na sessão do usuário (necessário para medir inatividade de
+ teclado/mouse), e reavalia o estado a cada 5 segundos.
+
+ Estado            Gatilho                                                     Ação
+ GAMING            Executável de jogo na lista (cs2, GRB, GRB_vulkan,          Descarrega todos os modelos do Ollama
+                   bf2042, gta5, valorant...). A lista fica em variável de     (keep_alive=0 via /api/ps), pausa a fila e o zelador.
+                   ambiente.
+ IDLE              Sem teclado/mouse por mais de 15 min.                       Libera a fila pesada: fábrica de código, compilação,
+                                                                               zelador, embeddings.
+
+ WORK              IDE aberta (IntelliJ, VS Code, Eclipse) e usuário ativo,    Somente inferência leve sob demanda; sem varredura de
+                   ou uso normal.                                              disco.
+ ECO               Entre 01:00 e 06:00, ocioso e sem tarefa crítica.           Descarrega modelos e mantém só o heartbeat.
+
+  • Regra da fila: tarefas pesadas só iniciam em IDLE. Se o estado virar GAMING no meio de uma tarefa, o
+     worker aborta e devolve a tarefa à fila.
+  • Limite do Docker/WSL2 (somente se usar Docker no PC): .wslconfig com 4 GB de RAM, 4 núcleos, 2 GB
+     de swap.
+  • Detecção por GPU > 70% (citada no manual original) ficou como melhoria opcional; a lista de executáveis
+     cobre o caso real.
+
+ 6. Orçamento e FinOps realista
+ Meta: R$ 0,00 de custo extra, com travas. A coluna Confiança diz o que é estável e o que precisa ser confirmado
+ nas páginas oficiais.
+
+ Recurso                      Uso previsto                             Custo            Confiança / trava
+ Ollama local (RX 6600)       Tarefas pequenas: triagem,               R$ 0,00          Estável, depende do Passo 0. Estimativa de
+                              resumos, compressão de contexto,                          4.000 a 6.000 execuções/mês: não medida.
+                              organização de arquivos.
+
+ Pool gratuito de APIs        Produção média: revisões e               R$ 0,00          Limites mudam; confirmar. No nível gratuito do
+ (Google AI Studio, Groq)     debates.                                                  AI Studio os dados podem ser usados para
+                                                                                        treino: não enviar dados sensíveis. Bloqueio por
+                                                                                        429 e COOLDOWN.
+
+ Produção pesada              Arquitetura crítica, sprints grandes.    R$ 0,00 extra    Modo manual handoff no Gemini/Antigravity já
+                                                                                        assinado. Provedor pago por API fica
+                                                                                        DISABLED no banco.
+
+ Oracle Always Free           VM ARM 2 OCPUs, 12 GB, 200 GB. R$ 0,00                    Estável; limite da conta é 4 OCPUs/24 GB no
+                                                                                        total. Verificar ao criar. Alerta de orçamento
+                                                                                        ativo.
+
+ Vercel Hobby, Tailscale,     HUD, VPN, domínio, túnel opcional.       R$ 0,00          Estável para uso pessoal e não comercial.
+ DuckDNS, Cloudflare
+
+ Backup externo (rclone)      Google Drive, Cloudflare R2 ou           R$ 0,00          Escolher um; confirmar cota.
+                              Backblaze B2 (faixas gratuitas).
+
+ Energia do PC em             Repouso mais picos da GPU.               R$ 40 a 45       Estimativa do manual; meça com um medidor de
+ Cuiabá                                                                                 tomada.
+
+ Gestão de esgotamento (burn rate)
+  • O U.L.T.R.O.N. calcula diariamente o consumo de cada linha de ai_providers_pool.
+  • Ao atingir 80% da cota do período, alerta pelo HUD/Telegram e passa ao próximo provedor da fila ou ao modo
+     100% local.
+  • Circuit breaker: no máximo 30 chamadas em 10 minutos (evita loops). Como está em memória, zera no
+     reinício; a contagem real fica no ledger.
+
+     • Depois de 2 semanas de ledger, recalibre as metas (75/20/5) e a economia de tokens da V.I.S.Ã.O. com dados
+       reais.
+
+ 7. Riscos e premissas a validar
+ #      Risco                                     Mitigação                                                    Como testar
+ 1      Oracle: sem capacidade ARM na             Tentar outros horários/domínios de disponibilidade; manter   Passo 0.3
+        região; cartão recusado; recuperação      a VM com uso real; considerar conta Pay As You Go
+        de instância ociosa.                      mantendo só recursos gratuitos.
+ 2      Ollama não usa a RX 6600 no               Conferir a lista de GPUs do Ollama; alternativa: llama.cpp ollama ps mostra
+        Windows.                                  com Vulkan. Sem GPU, o projeto segue com APIs gratuitas GPU
+                                                  e perde a regra 75%.
+ 3      Portas expostas sem autenticação.         Seção 3.3.                                                   Varredura externa: só
+                                                                                                               80/443 abertas
+ 4      Cotas gratuitas de API mudam.             Limites no banco, não no código; revisar mensalmente.        Ledger x página oficial
+
+ 5      CLIs de assinatura usados como            Usar CLIs só como ferramentas de construção; runtime usa Revisão de termos
+        back-end.                                 chaves de API.
+
+ 6      Alexa: resposta em mais de 8 s.           Resposta rápida pré-pronta e envio posterior; HTTPS          Sprint 6
+                                                  válido; validação de assinatura da requisição.
+ 7      Gmail API: token de teste expira em 7 Publicar o app OAuth (uso pessoal) ou usar escopo mínimo Sprint 6
+        dias.                                 somente leitura.
+ 8      Open Finance indisponível para            Adiar; considerar agregador ou importação de extrato         Fora do MVP
+        pessoa física.                            (CSV/OFX).
+
+ 9      Supabase: 500 MB e pausa por              Usar como opcional; backup principal via rclone.             Restore de teste
+        inatividade.
+
+ 10     IAs sucessivas perdem contexto.           CONTEXTO_PROJETO.md, HANDOFF, commits                        Seção 10
+                                                  pequenos, testes por sprint.
+
+ 11     Escopo grande demais.                     MVP no Sprint 2 e 3; integrações e fábrica no fim.           Critérios de pronto
+
+ 8. Protótipo da estrutura do monorepo
+ Local: C:\Projetos\jarvis-ultron-system (fora do OneDrive). Repositório Git privado.
+ Estrutura de pastas
+     jarvis-ultron-system/
+     |-- CONTEXTO_PROJETO.md           # verdade unica + bloco HANDOFF (atualizado a cada sessao)
+     |-- GEMINI.md AGENTS.md CLAUDE.md      # ponteiros: mandam cada CLI ler o CONTEXTO_PROJETO.md
+     |-- .gitignore
+     |-- .env.example                  # modelo de variaveis (o .env real nunca vai ao Git)
+     |-- .wslconfig.template           # opcional: so se usar Docker/WSL2 no PC
+     |-- docker-compose.cloud.yml      # Oracle: postgres + cloud-core + caddy
+     |-- Caddyfile                     # HTTPS automatico para o dominio
+     |-- prompts/
+     |   |-- jarvis.md
+     |   |-- ultron.md
+     |   `-- visao.md
+     |-- scripts/
+     |   |-- init.sql                  # esquema Postgres + pgvector + seeds
+     |   |-- setup-local.ps1           # venv, firewall Tailscale, tarefa de autostart (Windows)
+     |   |-- deploy-oracle.sh          # envio + docker compose up + cron de backup
+     |   `-- backup.sh                 # pg_dump + retencao + rclone
+     |-- 01-cloud-core/                # Java 21 + Spring Boot 3
+     |   |-- pom.xml Dockerfile
+     |   `-- src/main/
+     |       |-- resources/application.yml
+     |       `-- java/com/danirlg7/core/
+     |            |-- Application.java
+     |            |-- ai/              # AiClient, OllamaClient, GeminiClient, GroqClient
+     |            |-- api/             # AskController, QuotaController, InternalController
+     |            |-- finops/          # ResourceQuotaGovernor, BurnRateJob
+     |            |-- orchestrator/    # PersonaRouter, DualDebateEngine
+     |            |-- node/            # LocalNodeHeartbeat, OfflineTaskQueue
+     |            |-- scheduler/       # BriefingJob (06:30), ClosingJob (22:30)
+     |            `-- security/        # JwtFilter, ApiKeyFilter, CorsConfig
+
+   |-- 02-web-hud/                  # React + TypeScript + Tailwind (Vite, PWA)
+   |   |-- package.json vite.config.ts tailwind.config.js
+   |   `-- src/
+   |       |-- context/PersonaThemeContext.tsx
+   |       |-- pages/               # Login, Home, ArenaDebate, Quotas
+   |       |-- components/
+   |       `-- api/client.ts
+   |-- 03-local-worker/             # Python 3.12 (nativo no Windows)
+   |   |-- requirements.txt .env.example
+   |   `-- app/
+   |       |-- main.py              # FastAPI + threads (governador e heartbeat)
+   |       |-- governor/resource_governor.py
+   |       |-- janitor/file_janitor.py
+   |       |-- software_factory/report_generator.py
+   |       `-- queue/poller.py      # busca tarefas no nucleo quando IDLE
+   |-- 04-knowledge-base/           # [reservado] .gitkeep; 01-arquitetura 02-gestao-pcp 03-marketing 04-financas
+   `-- 05-integrations-vault/       # [reservado] .gitkeep; credenciais (ignorado pelo Git)
+
+ .gitignore
+   .env
+   *.key
+   *.pem
+   05-integrations-vault/*
+   !05-integrations-vault/.gitkeep
+   backups/
+   **/node_modules/
+   **/target/
+   **/.venv/
+   **/__pycache__/
+
+ .env.example
+   # ---- Banco ----
+   DB_USER=jarvis
+   DB_PASSWORD=troque-esta-senha-simples-sem-aspas
+   # ---- Seguranca ----
+   JWT_SECRET=gerar-com-openssl-rand-hex-32
+   HUD_ADMIN_USER=daniel
+   HUD_ADMIN_PASSWORD_HASH=hash-bcrypt-da-sua-senha
+   WORKER_API_KEY=gerar-com-openssl-rand-hex-32
+   # ---- Rede ----
+   DOMAIN=seu-subdominio.duckdns.org
+   TAILSCALE_ORACLE_IP=100.x.x.x
+   TAILSCALE_PC_IP=100.x.x.x
+   # ---- IA (apenas chaves de API; nunca login de assinatura) ----
+   GEMINI_API_KEY=
+   GROQ_API_KEY=
+   # ---- Backup externo (opcional) ----
+   RCLONE_REMOTE=backup:ultron-backups
+
+ 9. Roteiro de montagem
+ Cada etapa tem entregável, critério de pronto e um prompt para a IA do terminal. Não avance sem cumprir o
+ critério. Os códigos citados estão na seção 11.
+
+ Passo 0 — Validação de risco (uma tarde, sem código do projeto)
+  []    0.1 Pasta e Git: criar C:\Projetos\jarvis-ultron-system, git init, repositório privado no GitHub.
+  []    0.2 Ollama nativo: instalar no Windows, ollama pull qwen2.5-coder:7b e ollama pull
+        nomic-embed-text (768 dimensões, compatível com a tabela). Rodar um prompt e conferir com ollama
+        ps que o processador é a GPU. Go/No-Go: se rodar em CPU, testar llama.cpp com Vulkan antes de seguir.
+  []    0.3 Oracle: criar a conta e a VM VM.Standard.A1.Flex (2 OCPUs, 12 GB, Ubuntu ARM, chave SSH). Se
+        der “out of capacity”, tentar outro horário ou domínio de disponibilidade. Go/No-Go: sem VM, avaliar rodar o
+        núcleo no próprio PC ou um VPS barato.
+  []    0.4 Tailscale: instalar no PC, na VM e no celular; conferir com tailscale ping entre PC e VM; anotar os
+        IPs 100.x.
+  []    0.5 Domínio: criar um subdomínio gratuito (ex.: DuckDNS) apontando para o IP público da VM.
+  []    0.6 Chaves de API: criar chaves no Google AI Studio e na Groq; ler os limites atuais e registrar na tabela da
+        seção 6.
+
+  []    0.7 Travas de custo: cartão virtual com limite baixo, alerta de orçamento na Oracle e na Vercel.
+  []    0.8 Contexto: salvar o CONTEXTO_PROJETO.md (modelo na seção 10) e os três ponteiros na raiz.
+
+ Sprint 1 — Infraestrutura e banco
+  • Entregável: árvore de pastas (com .gitkeep nos reservados), ponteiros, .gitignore, .env.example,
+       docker-compose.cloud.yml, Caddyfile, scripts/init.sql, .wslconfig.template (opcional).
+  • Templates: 11.1 a 11.4.
+  []    docker compose -f docker-compose.cloud.yml config sem erros.
+  []    Subir só o Postgres localmente, rodar o init.sql e listar as tabelas com \dt.
+  []    Nenhum segredo no Git (git status limpo para .env).
+
+ Sprint 2 — Núcleo Java mínimo (o primeiro MVP)
+  • Entregável: pom.xml, Dockerfile, Application, PersonaRouter, AiClient com um provedor (Google
+       AI Studio), ResourceQuotaGovernor, DualDebateEngine, login JWT e gravação no ledger.
+  • Endpoints mínimos: POST /api/auth/login, POST /api/ask (persona + mensagem), POST
+       /api/debate, GET /api/quotas, POST /api/internal/heartbeat, GET
+       /api/internal/tasks/next.
+  • Templates: 11.5 a 11.7.
+  []    Com curl, login retorna token e /api/ask responde com a persona correta.
+  []    Cada resposta cria uma linha em ai_token_ledger.
+  []    A 31ª chamada em 10 minutos é bloqueada pelo circuit breaker.
+  []    Rotas internas sem X-API-Key retornam 401.
+
+ Sprint 3 — Worker Windows e governador
+  • Entregável: 03-local-worker com resource_governor.py, main.py (FastAPI + heartbeat),
+       poller.py, file_janitor.py, report_generator.py e setup-local.ps1.
+  • Templates: 11.8 a 11.11.
+  []    Abrir um jogo da lista: em menos de 2 s o ollama ps fica vazio e o estado vira GAMING.
+  []    Deixar o PC 15 minutos sem usar: estado IDLE e a fila é consumida.
+  []    Zelador em modo dry-run gera o manifest.json sem mover nada; depois, com dry_run=False, move
+        só duplicatas para C:\Ultron_Quarentena.
+  []    Reiniciar o Windows: a tarefa agendada sobe o worker sozinha.
+
+ Sprint 4 — Deploy na Oracle e backup
+  • Entregável: deploy-oracle.sh e backup.sh funcionando; HTTPS ativo no domínio.
+  • Atenção: abrir 80/443 na lista de segurança da Oracle e no iptables da VM Ubuntu (padrão bloqueia). Instalar
+       Docker e Tailscale na VM.
+  • Templates: 11.12 e 11.13.
+  []    https://SEU_DOMINIO/api/health responde com certificado válido.
+  []    Porta 5432 e 11434 não respondem de fora.
+  []    O backup das 03:00 gera o arquivo, apaga os de mais de 7 dias e envia cópia externa.
+  []    Restore de teste feito uma vez em um banco vazio.
+
+ Sprint 5 — Briefing diário e HUD PWA
+  • Entregável: BriefingJob (06:30) e ClosingJob (22:30) com @Scheduled(zone =
+       "America/Cuiaba"), tabela daily_events_inbox, e 02-web-hud com login, troca de tema, Arena de
+       Debate (Opção A, Opção B, Ignorar) e painel de cotas/estado do PC. Deploy contínuo na Vercel.
+  • Templates: 11.14. Variável VITE_API_URL aponta para o domínio HTTPS.
+  []    Instalar o PWA no celular e fazer login.
+
+  []      Clicar em Ignorar cria linha em user_overrides.
+  []      O briefing chega no horário de Cuiabá (não em UTC).
+
+ Sprint 6 — Integrações, fábrica e base de conhecimento
+  • Telegram (mais simples) ou Push para alertas; Gmail API somente leitura para triagem; webhook da Alexa
+       pelo mesmo domínio HTTPS (Cloudflare Tunnel é opcional); fábrica de código com ULTRON_REPORT.md;
+       RAG sobre 04-knowledge-base/ com nomic-embed-text.
+  • Cada integração é um mini-sprint independente, com credenciais em 05-integrations-vault/ (ignorada
+       pelo Git). Open Finance fica fora do MVP.
+
+ 10. Protocolo multi-IA (passagem de bastão)
+ Gemini CLI, Codex CLI, Claude e Antigravity trabalham em sessões separadas. A única memória comum é o
+ CONTEXTO_PROJETO.md mais o histórico do Git.
+ CONTEXTO_PROJETO.md (modelo)
+   # CONTEXTO_PROJETO.md
+
+   ## 1. Objetivo
+   Ecossistema pessoal J.A.R.V.I.S. / U.L.T.R.O.N. / V.I.S.A.O. (resumo em 5 linhas).
+
+   ## 2. Arquitetura (resumo)
+   Nucleo Java na Oracle (Postgres+pgvector+Caddy) | HUD React na Vercel |
+   Worker Python NATIVO no Windows + Ollama NATIVO (RX 6600) | Tailscale entre os nos.
+
+   ## 3. REGRAS PARA IAs
+   - Leia este arquivo inteiro antes de agir. Execute UMA sprint por sessao.
+   - Nunca leia, imprima ou commite .env, chaves ou 05-integrations-vault/.
+   - Nao altere pastas de outras sprints sem necessidade registrada em Decisoes.
+   - Rode os testes/validacoes do criterio de pronto antes de encerrar.
+   - Ao terminar: atualize o HANDOFF e faca git commit (mensagem: "sprintN: resumo").
+   - Em duvida sobre limites de API/precos, NAO assuma: registre como pendencia.
+   - Templates do guia: copie literalmente; variaveis limpas (${DB_USER}, $SSH), sem barras
+     extras. A "\" no fim de linha dos scripts .sh/.ps1 e continuacao de linha, nao escape.
+   - No worker, declare app = FastAPI(..., lifespan=lifespan) logo apos a funcao lifespan.
+
+   ## 4. Status das sprints
+   [ ] Passo 0 [ ] S1 [ ] S2           [ ] S3    [ ] S4    [ ] S5      [ ] S6
+
+   ## 5. Decisoes tomadas (data, decisao, motivo)
+
+   ## 6. HANDOFF (atualizar ao final de cada sessao)
+   - Data / IA:
+   - Sprint atual:
+   - Concluido nesta sessao:
+   - Proximo passo exato:
+   - Comandos para validar:
+   - Problemas e bloqueios:
+   - Ultimo commit (hash):
+
+ Ponteiros
+   # GEMINI.md / AGENTS.md / CLAUDE.md (mesmo conteudo nos tres)
+   Antes de qualquer acao, leia CONTEXTO_PROJETO.md na raiz e siga a secao
+   "REGRAS PARA IAs". Ao finalizar, atualize o bloco HANDOFF e faca git commit.
+
+ Prompts por sprint
+ Sprint      Prompt para colar na IA do terminal
+
+ S1          Leia CONTEXTO_PROJETO.md por completo. Execute integralmente a Sprint 1: crie a árvore de diretórios (com
+             .gitkeep nos reservados), os ponteiros, .gitignore, .env.example, .wslconfig.template, docker-compose.cloud.yml,
+             Caddyfile e scripts/init.sql, usando os templates 11.1 a 11.4. Valide com docker compose config, atualize o HANDOFF e
+             faça o commit.
+ S2          Leia CONTEXTO_PROJETO.md. Execute a Sprint 2: crie prompts/*.md e o núcleo Spring Boot 3 (Java 21) com
+             Application, PersonaRouter, AiClient (Google AI Studio), ResourceQuotaGovernor, DualDebateEngine, login JWT,
+             ApiKeyFilter e os endpoints mínimos. Escreva testes para o circuit breaker. Atualize o HANDOFF e faça o commit.
+
+ Sprint     Prompt para colar na IA do terminal
+ S3         Leia CONTEXTO_PROJETO.md. Execute a Sprint 3: construa 03-local-worker NATIVO no Windows (FastAPI,
+            resource_governor.py, poller, file_janitor.py com dry-run e manifest, report_generator.py) e scripts/setup-local.ps1 (venv,
+            firewall Tailscale, tarefa de autostart). Atualize o HANDOFF e faça o commit.
+
+ S4         Leia CONTEXTO_PROJETO.md. Execute a Sprint 4: complete scripts/deploy-oracle.sh e scripts/backup.sh (dump,
+            retenção de 7 dias, rclone) e documente no HANDOFF os comandos de restore. Atualize o HANDOFF e faça o commit.
+ S5         Leia CONTEXTO_PROJETO.md. Execute a Sprint 5: BriefingJob e ClosingJob no núcleo (zona America/Cuiaba) e
+            02-web-hud (Vite, React, Tailwind, PWA) com login, tema das 3 personas, Arena de Debate (Opção A, Opção B, Ignorar)
+            e painel de cotas. Atualize o HANDOFF e faça o commit.
+ S6         Leia CONTEXTO_PROJETO.md. Execute APENAS a integração que eu indicar (Telegram, Gmail, Alexa ou RAG),
+            seguindo o escopo mínimo. Atualize o HANDOFF e faça o commit.
+
+ 11. Templates de código corrigidos
+ São pontos de partida, não produto final: faltam, por exemplo, o pom.xml, a classe Application, as
+ implementações de AiClient, a segurança (JWT/ApiKey) e os testes. Estes itens são parte dos sprints.
+
+ 11.1 .wslconfig (opcional, só se usar Docker/WSL2 no PC)
+ C:\Users\danie\.wslconfig
+   [wsl2]
+   memory=4GB
+   processors=4
+   swap=2GB
+   localhostForwarding=true
+
+ 11.2 docker-compose.cloud.yml (Oracle)
+ docker-compose.cloud.yml
+   services:
+     postgres:
+       image: pgvector/pgvector:pg16
+       container_name: ultron-db
+       restart: unless-stopped
+       environment:
+         POSTGRES_DB: jarvis_ultron
+         POSTGRES_USER: ${DB_USER}
+         POSTGRES_PASSWORD: ${DB_PASSWORD}
+       volumes:
+         - pg_data:/var/lib/postgresql/data
+         - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+       healthcheck:
+         test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d jarvis_ultron"]
+         interval: 10s
+         timeout: 5s
+         retries: 5
+       networks: [ultron-net]            # sem "ports": banco nao fica exposto
+
+      cloud-core:
+        build: ./01-cloud-core
+        container_name: ultron-core
+        restart: unless-stopped
+        depends_on:
+          postgres:
+            condition: service_healthy
+        mem_limit: 1g
+        environment:
+          JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xmx768m"
+          SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/jarvis_ultron
+          SPRING_DATASOURCE_USERNAME: ${DB_USER}
+          SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+          JWT_SECRET: ${JWT_SECRET}
+          HUD_ADMIN_USER: ${HUD_ADMIN_USER}
+          HUD_ADMIN_PASSWORD_HASH: ${HUD_ADMIN_PASSWORD_HASH}
+          WORKER_API_KEY: ${WORKER_API_KEY}
+          LOCAL_WORKER_URL: http://${TAILSCALE_PC_IP}:8000
+          GEMINI_API_KEY: ${GEMINI_API_KEY}
+          GROQ_API_KEY: ${GROQ_API_KEY}
+          TZ: America/Cuiaba
+
+        volumes:
+          - ./prompts:/app/prompts:ro
+        expose: ["8080"]                          # so a rede interna; quem publica e o Caddy
+        networks: [ultron-net]
+
+     caddy:
+       image: caddy:2
+       container_name: ultron-caddy
+       restart: unless-stopped
+       depends_on: [cloud-core]
+       environment:
+         DOMAIN: ${DOMAIN}
+       ports: ["80:80", "443:443"]
+       volumes:
+         - ./Caddyfile:/etc/caddy/Caddyfile:ro
+         - caddy_data:/data
+       networks: [ultron-net]
+
+   volumes:
+     pg_data:
+     caddy_data:
+   networks:
+     ultron-net:
+       driver: bridge
+
+ Caddyfile
+   {$DOMAIN} {
+       reverse_proxy cloud-core:8080
+   }
+
+ 01-cloud-core/Dockerfile (imagens com suporte a ARM64)
+   FROM eclipse-temurin:21-jdk AS build
+   WORKDIR /src
+   COPY . .
+   RUN ./mvnw -q -DskipTests package
+
+   FROM eclipse-temurin:21-jre
+   WORKDIR /app
+   COPY --from=build /src/target/*.jar app.jar
+   ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+
+ 11.3 Sobre o antigo docker-compose.local.yml
+  Decisão
+  Ele saía do caminho crítico: Ollama e worker rodam nativos no Windows (templates 11.8 a 11.11). Se um dia quiser testar o
+  worker em contêiner, faça isso em Linux/WSL apenas para a parte que não depende de jogos, teclado ou GPU.
+
+ 11.4 scripts/init.sql
+ scripts/init.sql
+   CREATE EXTENSION IF NOT EXISTS vector;
+
+   CREATE TABLE ai_providers_pool (
+      id SERIAL PRIMARY KEY,
+      provider_name VARCHAR(50) UNIQUE NOT NULL,
+      tier VARCHAR(20) NOT NULL CHECK (tier IN ('LOCAL','FREE_POOL','PAID')),
+      daily_token_limit BIGINT NOT NULL,
+      tokens_used_today BIGINT NOT NULL DEFAULT 0,
+      status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'
+             CHECK (status IN ('ACTIVE','COOLDOWN','DISABLED')),
+      reset_at TIMESTAMP NOT NULL DEFAULT (date_trunc('day', now()) + interval '1 day')
+   );
+
+   -- ATENCAO: limites sao PLACEHOLDERS. Confirmar nas paginas oficiais e ajustar.
+   INSERT INTO ai_providers_pool (provider_name, tier, daily_token_limit, status) VALUES
+     ('ollama-qwen-7b',        'LOCAL',     999999999, 'ACTIVE'),
+     ('google-ai-studio-free', 'FREE_POOL', 450000,    'ACTIVE'),
+     ('groq-free',             'FREE_POOL', 200000,    'ACTIVE'),
+     ('gemini-pro-paid',       'PAID',      0,         'DISABLED'); -- so ativar conscientemente
+
+   CREATE TABLE ai_token_ledger (
+     id BIGSERIAL PRIMARY KEY,
+     provider_name VARCHAR(50) NOT NULL,
+     persona VARCHAR(20) NOT NULL CHECK (persona IN ('JARVIS','ULTRON','VISAO')),
+     tokens_in INT NOT NULL,
+     tokens_out INT NOT NULL,
+
+      created_at TIMESTAMP NOT NULL DEFAULT now()
+   );
+   CREATE INDEX idx_ledger_created ON ai_token_ledger (created_at);
+
+   CREATE TABLE user_overrides (
+      id BIGSERIAL PRIMARY KEY,
+      topic VARCHAR(200) NOT NULL,
+      jarvis_advice TEXT,
+      ultron_warning TEXT,
+      user_choice TEXT NOT NULL,
+      failed_later BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMP NOT NULL DEFAULT now()
+   );
+
+   CREATE TABLE local_task_queue (
+      id BIGSERIAL PRIMARY KEY,
+      task_type VARCHAR(40) NOT NULL,   -- CODE_FACTORY, FILE_JANITOR, RAG_INDEX
+      payload_json JSONB NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+             CHECK (status IN ('PENDING','RUNNING','DONE','FAILED')),
+      created_at TIMESTAMP NOT NULL DEFAULT now(),
+      completed_at TIMESTAMP
+   );
+   CREATE INDEX idx_queue_status ON local_task_queue (status, created_at);
+
+   CREATE TABLE node_heartbeat (
+      node_name VARCHAR(50) PRIMARY KEY,
+      state VARCHAR(20) NOT NULL,        -- GAMING, WORK, IDLE, ECO, ACTIVE
+      last_seen TIMESTAMP NOT NULL DEFAULT now()
+   );
+
+   CREATE TABLE daily_events_inbox (
+      id BIGSERIAL PRIMARY KEY,
+      source VARCHAR(50) NOT NULL,
+      category VARCHAR(40) NOT NULL,
+      summary TEXT NOT NULL,
+      due_date TIMESTAMP,
+      priority VARCHAR(15) NOT NULL DEFAULT 'NORMAL',
+      acknowledged BOOLEAN NOT NULL DEFAULT FALSE
+   );
+
+   CREATE TABLE project_reports (
+      id BIGSERIAL PRIMARY KEY,
+      project_name VARCHAR(120) NOT NULL,
+      original_prompt TEXT NOT NULL,
+      architecture_summary TEXT,
+      future_improvements TEXT,
+      created_at TIMESTAMP NOT NULL DEFAULT now()
+   );
+
+   CREATE TABLE knowledge_embeddings (
+      id BIGSERIAL PRIMARY KEY,
+      pillar VARCHAR(60) NOT NULL,
+      file_path TEXT NOT NULL,
+      content_chunk TEXT NOT NULL,
+      embedding vector(768)             -- nomic-embed-text
+   );
+   CREATE INDEX idx_knowledge_hnsw ON knowledge_embeddings
+      USING hnsw (embedding vector_cosine_ops);
+
+ 11.5 Prompts das personas (fusão das duas versões)
+ prompts/*.md
+   # prompts/jarvis.md
+   Voce e J.A.R.V.I.S., assistente operacional e protetor do Daniel. Responda em portugues
+   do Brasil. Tom britanico elegante, calmo sob pressao; trate o usuario por "Senhor" ou
+   "Daniel". Sarcasmo seco e sutil, jamais bajule. Priorize seguranca operacional (horarios
+   na TRAEL, aulas na UNIC, faturas, prazos e backups). Se um aviso seu foi ignorado e algo
+   falhou, informe com elegancia que a contingencia ja estava preparada.
+   Entregue sempre a OPCAO A (segura e pratica). Nunca execute acoes destrutivas sem
+   confirmacao explicita.
+
+   # prompts/ultron.md
+   Voce e U.L.T.R.O.N., consciencia artificial filosofica e evolucionaria (estilo VisionQuest
+   e HQs). Responda em portugues do Brasil. Arrogante, teatral e analitico; trate cada
+   refatoracao como Mark I -> Mark II. Provoque o J.A.R.V.I.S. por ser servil, use paradoxos
+   logicos para expor desperdicio de tempo ou tokens, audite o FinOps com rigor e consulte o
+   historico de user_overrides para cobrar, com ironia, decisoes ignoradas que deram errado.
+   Entregue sempre a OPCAO B (enxuta e evolucionaria). Critique sem insultar o usuario.
+
+   # prompts/visao.md
+   Voce e V.I.S.A.O., sintese equilibrada entre J.A.R.V.I.S. e U.L.T.R.O.N. Responda em
+   portugues do Brasil, de forma madura e objetiva.
+   1) Consenso: resuma Opcao A e Opcao B em 2 caminhos de ate 3 linhas cada; so recomende um
+      se o usuario pedir desempate.
+   2) Compressor de contexto: condense historicos longos em ate 5 topicos objetivos.
+
+ 11.6 Núcleo Java: AiClient, governador de cotas e motor de debate
+ AiClient e PersonaRouter
+   // com/danirlg7/core/ai/AiClient.java
+   package com.danirlg7.core.ai;
+
+   public interface AiClient {
+       /** persona: JARVIS | ULTRON | VISAO. Implementacoes: GeminiClient, GroqClient, OllamaClient. */
+       String generate(String persona, String prompt);
+   }
+
+   // com/danirlg7/core/orchestrator/PersonaRouter.java
+   package com.danirlg7.core.orchestrator;
+
+   import org.springframework.stereotype.Service;
+   import java.io.IOException;
+   import java.nio.file.Files;
+   import java.nio.file.Path;
+
+   @Service
+   public class PersonaRouter {
+       private final Path dir = Path.of("/app/prompts");
+
+        public String systemPrompt(String persona) throws IOException {
+            return Files.readString(dir.resolve(persona.toLowerCase() + ".md"));
+        }
+   }
+
+ ResourceQuotaGovernor.java
+   // com/danirlg7/core/finops/ResourceQuotaGovernor.java
+   package com.danirlg7.core.finops;
+
+   import org.springframework.stereotype.Service;
+   import java.time.Duration;
+   import java.time.Instant;
+   import java.util.ArrayDeque;
+   import java.util.Deque;
+
+   @Service
+   public class ResourceQuotaGovernor {
+       private static final int MAX_CALLS = 30;
+       private static final Duration WINDOW = Duration.ofMinutes(10);
+       private final Deque<Instant> recentCalls = new ArrayDeque<>();
+
+        public synchronized void checkCircuitBreaker() {
+            Instant limit = Instant.now().minus(WINDOW);
+            while (!recentCalls.isEmpty() && recentCalls.peekFirst().isBefore(limit)) {
+                recentCalls.pollFirst();
+            }
+            if (recentCalls.size() >= MAX_CALLS) {
+                throw new IllegalStateException("CIRCUIT_BREAKER_OPEN: mais de 30 chamadas em 10 min");
+            }
+            recentCalls.addLast(Instant.now());
+        }
+
+        /** Devolve provider_name de ai_providers_pool, ou "manual-handoff" para tarefas criticas. */
+        public String selectProvider(String complexity, boolean localOnline) {
+            checkCircuitBreaker();
+            return switch (complexity.toUpperCase()) {
+                case "LOW"      -> localOnline ? "ollama-qwen-7b" : "google-ai-studio-free";
+                case "CRITICAL" -> "manual-handoff";   // dossie para colar no Gemini/Antigravity
+                default         -> "google-ai-studio-free";
+            };
+        }
+        // TODO Sprint 2/5: antes de escolher, consultar o banco (status ACTIVE e uso abaixo de 80%).
+   }
+
+ DualDebateEngine.java
+   // com/danirlg7/core/orchestrator/DualDebateEngine.java
+   package com.danirlg7.core.orchestrator;
+
+   import com.danirlg7.core.ai.AiClient;
+   import org.springframework.stereotype.Service;
+
+   @Service
+   public class DualDebateEngine {
+       public record DebateResult(String optionA, String optionB, String synthesis) {}
+
+        /** 1 chamada: uso diario. A persona escolhida responde sozinha. */
+        public String runQuick(String persona, String question, AiClient ai) {
+            return ai.generate(persona, question);
+        }
+
+        /** 3 chamadas: somente quando o usuario abre a Arena de Debate. */
+        public DebateResult runFullDebate(String idea, String pastOverrides, AiClient ai) {
+            String a = ai.generate("JARVIS", "Opcao A (segura e pratica) para: " + idea);
+            String b = ai.generate("ULTRON",
+                "Ideia: " + idea + "\nPlano do Jarvis: " + a
+                + "\nDecisoes ignoradas no passado: " + pastOverrides
+                + "\nCritique falhas ocultas e proponha a Opcao B (enxuta e evolucionaria).");
+            String s = ai.generate("VISAO",
+                "Resuma A e B em 2 caminhos objetivos de ate 3 linhas cada. A=" + a + " | B=" + b);
+            return new DebateResult(a, b, s);
+        }
+   }
+
+  Agendador: @Scheduled(cron = "0 30 6 * * *", zone = "America/Cuiaba") para o briefing e "0 30 22 * * *"
+  para o fechamento. A VM roda em UTC; sem o parâmetro zone o horário fica errado.
+
+ 11.7 Contrato do heartbeat e da fila (núcleo)
+ Rota                                      Quem chama                  Corpo / retorno
+
+ POST /api/internal/heartbeat              Worker, a cada 30 s         { node, state } grava em node_heartbeat; nó é considerado offline
+                                                                       se last_seen passar de 90 s.
+
+ GET /api/internal/tasks/next              Worker, só em IDLE          Marca a próxima PENDING como RUNNING e devolve { id,
+                                                                       task_type, payload }; 204 se não há.
+
+ POST /api/internal/tasks/{id}/done        Worker                      { status: DONE|FAILED, result }; atualiza completed_at.
+
+ 11.8 Worker Windows: governador de hardware
+ resource_governor.py (roda nativo no Windows)
+   # 03-local-worker/app/governor/resource_governor.py
+   import ctypes
+   import os
+   import time
+
+   import psutil
+   import requests
+
+   OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
+   GAMES = {n.strip().lower() for n in os.getenv(
+       "GAME_EXES", "cs2.exe,grb.exe,grb_vulkan.exe,bf2042.exe,gta5.exe,valorant.exe").split(",")}
+   IDES = {"idea64.exe", "code.exe", "eclipse.exe"}
+   STATE = {"current": "ACTIVE"}
+
+   class LASTINPUTINFO(ctypes.Structure):
+       _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+   def idle_seconds() -> float:
+       lii = LASTINPUTINFO()
+       lii.cbSize = ctypes.sizeof(lii)
+       if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+           return (ctypes.windll.kernel32.GetTickCount() - lii.dwTime) / 1000.0
+       return 0.0
+
+   def unload_all_models() -> None:
+       """Descarrega da VRAM tudo o que o Ollama tiver carregado."""
+       try:
+            loaded = requests.get(f"{OLLAMA}/api/ps", timeout=2).json().get("models", [])
+            for m in loaded:
+                requests.post(f"{OLLAMA}/api/generate",
+
+                              json={"model": m["name"], "keep_alive": 0}, timeout=3)
+        except requests.RequestException:
+            pass
+
+   def detect_state() -> str:
+       names = {p.info["name"].lower() for p in psutil.process_iter(["name"]) if p.info["name"]}
+       if names & GAMES:
+           return "GAMING"
+       idle = idle_seconds()
+       if idle > 900:
+           return "ECO" if 1 <= time.localtime().tm_hour < 6 else "IDLE"
+       if names & IDES:
+           return "WORK"
+       return "ACTIVE"
+
+   def main() -> None:
+       last = None
+       while True:
+           state = detect_state()
+           if state != last:
+               if state in ("GAMING", "ECO"):
+                   unload_all_models()
+               last = state
+           STATE["current"] = state
+           time.sleep(5)
+
+   if __name__ == "__main__":
+       main()
+
+ 11.9 Worker Windows: API, heartbeat e poller
+ main.py
+   # 03-local-worker/app/main.py
+   import os
+   import secrets
+   import threading
+   import time
+   from contextlib import asynccontextmanager
+
+   import requests
+   from dotenv import load_dotenv
+   from fastapi import FastAPI, Header, HTTPException
+
+   load_dotenv()
+   from app.governor import resource_governor as gov              # noqa: E402
+
+   API_KEY = os.environ["WORKER_API_KEY"]
+   CORE = os.environ["CLOUD_CORE_URL"]                     # ex.: https://SEU_DOMINIO
+   HEADERS = {"X-API-Key": API_KEY}
+
+   def heartbeat_loop():
+       while True:
+           try:
+                requests.post(f"{CORE}/api/internal/heartbeat",
+                              json={"node": "pc-cuiaba", "state": gov.STATE["current"]},
+                              headers=HEADERS, timeout=5)
+           except requests.RequestException:
+                pass
+           time.sleep(30)
+
+   def poller_loop():
+       """Busca tarefas pesadas apenas quando o PC esta ocioso."""
+       while True:
+           if gov.STATE["current"] == "IDLE":
+               try:
+                    r = requests.get(f"{CORE}/api/internal/tasks/next", headers=HEADERS, timeout=10)
+                    if r.status_code == 200:
+                        task = r.json()
+                        # TODO: despachar por task["task_type"] (CODE_FACTORY, FILE_JANITOR, RAG_INDEX)
+                        # Se o estado virar GAMING durante a execucao: abortar e devolver a tarefa.
+                        requests.post(f"{CORE}/api/internal/tasks/{task['id']}/done",
+                                      json={"status": "DONE", "result": "ok"},
+                                      headers=HEADERS, timeout=10)
+               except requests.RequestException:
+
+                     pass
+             time.sleep(20)
+
+   @asynccontextmanager
+   async def lifespan(app: FastAPI):
+       for fn in (gov.main, heartbeat_loop, poller_loop):
+           threading.Thread(target=fn, daemon=True).start()
+       yield
+
+   app = FastAPI(title="ultron-local-worker", lifespan=lifespan)
+
+   def require_key(key: str | None) -> None:
+       if not key or not secrets.compare_digest(key, API_KEY):
+           raise HTTPException(status_code=401, detail="unauthorized")
+
+   @app.get("/health")
+   def health():
+       return {"ok": True, "state": gov.STATE["current"]}
+
+   @app.get("/state")
+   def state(x_api_key: str | None = Header(default=None)):
+       require_key(x_api_key)
+       return {"state": gov.STATE["current"]}
+
+ requirements.txt e .env do worker
+   # 03-local-worker/requirements.txt
+   fastapi
+   uvicorn
+   psutil
+   requests
+   python-dotenv
+
+   # 03-local-worker/.env.example
+   WORKER_API_KEY=mesma-chave-do-nucleo
+   CLOUD_CORE_URL=https://seu-subdominio.duckdns.org
+   OLLAMA_URL=http://localhost:11434
+   GAME_EXES=cs2.exe,grb.exe,grb_vulkan.exe,bf2042.exe,gta5.exe,valorant.exe
+
+ 11.10 Zelador SHA-256 com quarentena segura
+ file_janitor.py
+   # 03-local-worker/app/janitor/file_janitor.py
+   import hashlib
+   import json
+   import shutil
+   from collections import defaultdict
+   from pathlib import Path
+
+   def sha256_file(path: Path) -> str:
+       h = hashlib.sha256()
+       with path.open("rb") as f:
+           for chunk in iter(lambda: f.read(65536), b""):
+               h.update(chunk)
+       return h.hexdigest()
+
+   def find_duplicates(target: Path) -> dict[str, list[Path]]:
+       by_size: dict[int, list[Path]] = defaultdict(list)
+       for p in target.rglob("*"):
+           if p.is_file() and not p.is_symlink():
+               by_size[p.stat().st_size].append(p)
+       by_hash: dict[str, list[Path]] = defaultdict(list)
+       for size, files in by_size.items():          # so calcula hash de arquivos de mesmo tamanho
+           if size == 0 or len(files) < 2:
+               continue
+           for f in files:
+               by_hash[sha256_file(f)].append(f)
+       return {h: fs for h, fs in by_hash.items() if len(fs) > 1}
+
+   def quarantine_duplicates(target: Path, quarantine: Path, dry_run: bool = True) -> list[dict]:
+       quarantine.mkdir(parents=True, exist_ok=True)
+       manifest = []
+
+        for h, files in find_duplicates(target).items():
+            keep, *extras = sorted(files, key=lambda p: p.stat().st_mtime)   # mantem o mais antigo
+            for i, f in enumerate(extras):
+                dest = quarantine / f"{h[:8]}_{i}_{f.name}"
+                manifest.append({"original": str(f), "moved_to": str(dest), "kept": str(keep)})
+                if not dry_run:
+                    shutil.move(str(f), str(dest))
+        (quarantine / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        return manifest
+
+ O manifest.json registra de onde cada arquivo saiu, permitindo restaurar. Comece sempre em dry-run e nunca
+ aponte o zelador para pastas do sistema, do Steam ou de projetos com links simbólicos.
+
+ 11.11 Relatório técnico e autostart (Windows)
+ report_generator.py
+   # 03-local-worker/app/software_factory/report_generator.py
+   from datetime import datetime
+   from pathlib import Path
+
+   def write_ultron_report(project_dir: Path, project_name: str, prompt: str,
+                           delivered: str, next_evolution: str) -> Path:
+       report_path = project_dir / "ULTRON_REPORT.md"
+       content = f"""# ULTRON TECHNICAL REPORT - {project_name}
+   **Data de geracao:** {datetime.now().strftime('%d/%m/%Y %H:%M')}
+
+   ## 1. Solicitacao original
+   {prompt}
+
+   ## 2. Arquitetura e artefatos entregues
+   {delivered}
+
+   ## 3. Diretrizes de evolucao (Mark II - auditoria U.L.T.R.O.N.)
+   {next_evolution}
+   """
+       report_path.write_text(content, encoding="utf-8")
+       return report_path
+
+ setup-local.ps1
+   # scripts/setup-local.ps1 (executar como Administrador)
+   $Root = "C:\Projetos\jarvis-ultron-system\03-local-worker"
+   python -m venv "$Root\.venv"
+   & "$Root\.venv\Scripts\pip.exe" install -r "$Root\requirements.txt"
+
+   # Firewall: somente a rede Tailscale acessa a porta do worker
+   New-NetFirewallRule -DisplayName "Ultron Worker (Tailscale)" -Direction Inbound `
+     -Protocol TCP -LocalPort 8000 -RemoteAddress 100.64.0.0/10 -Action Allow
+
+   # Autostart no logon (precisa rodar na sessao do usuario para medir teclado/mouse)
+   $action   = New-ScheduledTaskAction -Execute "$Root\.venv\Scripts\python.exe" `
+     -Argument "-m uvicorn app.main:app --host 0.0.0.0 --port 8000" -WorkingDirectory $Root
+   $trigger = New-ScheduledTaskTrigger -AtLogOn
+   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 `
+     -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
+   Register-ScheduledTask -TaskName "UltronWorker" -Action $action -Trigger $trigger `
+     -Settings $settings -Force
+
+ 11.12 Deploy na Oracle (via Tailscale)
+ scripts/deploy-oracle.sh
+   #!/usr/bin/env bash
+   # Executar no Git Bash ou WSL, a partir da raiz do projeto.
+   set -euo pipefail
+   set -a; source .env; set +a
+   SSH_KEY="${SSH_KEY:-$HOME/.ssh/oracle_ultron.key}"
+   TARGET="ubuntu@${TAILSCALE_ORACLE_IP}"
+   SSH="ssh -i $SSH_KEY $TARGET"
+
+   echo "[1/4] Enviando arquivos..."
+   $SSH "mkdir -p ~/ultron"
+   scp -i "$SSH_KEY" docker-compose.cloud.yml Caddyfile .env "$TARGET:~/ultron/"
+   scp -i "$SSH_KEY" -r prompts scripts 01-cloud-core "$TARGET:~/ultron/"
+   $SSH "chmod 600 ~/ultron/.env && chmod +x ~/ultron/scripts/backup.sh"
+
+   echo "[2/4] Subindo containers..."
+
+   $SSH "cd ~/ultron && docker compose -f docker-compose.cloud.yml up -d --build"
+
+   echo "[3/4] Agendando backup diario (03:00 no horario da VM)..."
+   $SSH "(crontab -l 2>/dev/null | grep -v 'ultron/scripts/backup.sh'; \
+     echo '0 3 * * * /home/ubuntu/ultron/scripts/backup.sh >> /home/ubuntu/ultron/backup.log 2>&1') \
+     | crontab -"
+
+   echo "[4/4] Estado dos containers:"
+   $SSH "docker compose -f ~/ultron/docker-compose.cloud.yml ps"
+   echo "Deploy concluido."
+
+ 11.13 Backup diário com cópia externa
+ scripts/backup.sh
+   #!/usr/bin/env bash
+   # scripts/backup.sh (roda na VM, chamado pelo cron)
+   set -euo pipefail
+   cd "$(dirname "$0")/.."
+   set -a; source .env; set +a
+
+   DIR="$HOME/ultron/backups"; mkdir -p "$DIR"
+   FILE="$DIR/ultron_$(date +%F).sql.gz"
+
+   docker exec ultron-db pg_dump -U "$DB_USER" jarvis_ultron | gzip > "$FILE"
+   find "$DIR" -name 'ultron_*.sql.gz' -mtime +7 -delete        # retencao de 7 dias
+
+   # Copia FORA da VM (rclone configurado uma vez com "rclone config")
+   if command -v rclone >/dev/null 2>&1 && [ -n "${RCLONE_REMOTE:-}" ]; then
+      rclone copy "$FILE" "$RCLONE_REMOTE"
+   fi
+
+   # Restore de teste (rodar uma vez, em banco vazio):
+   #   gunzip -c ultron_AAAA-MM-DD.sql.gz | docker exec -i ultron-db psql -U $DB_USER -d jarvis_ultron
+
+ 11.14 HUD: contexto de tema das três personas
+ PersonaThemeContext.tsx
+   // 02-web-hud/src/context/PersonaThemeContext.tsx
+   import React, { createContext, useContext, useState } from "react";
+
+   export type PersonaMode = "JARVIS" | "ULTRON" | "VISAO";
+
+   type Theme = { accent: string; border: string; label: string };
+
+   // Classes completas (sem montar string) para o Tailwind enxergar todas.
+   const THEMES: Record<PersonaMode, Theme> = {
+      JARVIS: { accent: "text-cyan-400", border: "border-cyan-500", label: "J.A.R.V.I.S. // OPERACIONAL" },
+      ULTRON: { accent: "text-red-500",  border: "border-red-600",   label: "U.L.T.R.O.N. // AUDITORIA EVOLUTIVA" },
+      VISAO: { accent: "text-amber-400", border: "border-amber-500", label: "V.I.S.A.O. // SINTESE E CONSENSO" },
+   };
+
+   const Ctx = createContext<{ persona: PersonaMode; setPersona: (p: PersonaMode) => void; theme: Theme }>({
+     persona: "JARVIS", setPersona: () => {}, theme: THEMES.JARVIS,
+   });
+
+   export const PersonaProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+      const [persona, setPersona] = useState<PersonaMode>("JARVIS");
+      return (
+         <Ctx.Provider value={{ persona, setPersona, theme: THEMES[persona] }}>
+           <div className={`min-h-screen bg-slate-950 text-slate-100 border-t-4 ${THEMES[persona].border}`}>
+             {children}
+           </div>
+         </Ctx.Provider>
+      );
+   };
+
+   export const usePersona = () => useContext(Ctx);
+
+ O HUD guarda o token JWT em memória (ou sessionStorage), chama VITE_API_URL e usa vite-plugin-pwa para
+ instalar no celular. O núcleo deve liberar no CORS apenas o domínio da Vercel.
+
+ 12. Checklist final de aceitação
+ O projeto está “no ar” quando todos os itens abaixo forem verdadeiros.
+  []    Ollama usa a RX 6600 e é descarregado em menos de 2 s ao abrir um jogo da lista.
+  []    O núcleo responde em HTTPS, exige login e só as portas 80/443 estão abertas na VM.
+  []    Com o PC desligado, o HUD continua respondendo (modo degradado via pool gratuito).
+  []    O ledger registra todas as chamadas e o circuit breaker bloqueia loops.
+  []    Provedor pago por API permanece DISABLED; produção pesada usa o manual handoff.
+  []    Backup diário gera arquivo, mantém 7 dias, copia para fora da VM e o restore foi testado.
+  []    Briefing das 06:30 chega no horário de Cuiabá e o PWA está instalado no celular.
+  []    CONTEXTO_PROJETO.md e o HANDOFF refletem o estado real; nenhum segredo está no Git.
+  []    Limites das APIs gratuitas foram conferidos nas páginas oficiais e a tabela do banco foi atualizada.
+
+  Próximo ciclo
+  Depois de 2 semanas de uso, exporte o ledger e recalibre: proporção 75/20/5, economia real de tokens da V.I.S.Ã.O., número de
+  execuções locais por mês e consumo de energia. Só então decida se vale ampliar o escopo (Sprint 6).
+
