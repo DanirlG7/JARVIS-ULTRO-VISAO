@@ -2,11 +2,19 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.1.4] - 2026-11-30
+### Corrigido / Adicionado (Auditoria Claude do commit `888543a`)
+- Atualização da Seção 1 do `CONTEXTO_PROJETO.md` refletindo o modo provisório B1 (núcleo não 24/7 enquanto no PC).
+- Anotação na Seção 12 de `docs/GUIA_MESTRE_V4_COMPLETO.txt` marcando os itens de VM/PC desligado como válidos após migração Oracle.
+- Revisão da **ADR-008** (adoção de override `docker-compose.pc.yml` na Sprint 1; registro do limite de banda não publicado e atributo `funnel` na ACL/policy do Tailscale).
+- Registro da **ADR-009** em `docs/DECISOES.md`: `CLOUD_CORE_URL=http://127.0.0.1:8080` no B1, rate limit de login em memória, caminho `núcleo (WSL) -> worker (8000) -> Ollama (127.0.0.1:11434)` com firewall Tailscale + WSL (Ollama nunca em `0.0.0.0`) e modelo local padrão fixado em `qwen2.5-coder:7b`.
+- Restauração dos itens `0.7` e `0.8` do Passo 0, alinhamento de status `0.2`/`0.3`/`0.4`, remoção de IP privado Tailscale e nomes de conta dos docs e proibição de `--amend` em commits já enviados.
+
 ## [0.1.3] - 2026-11-30
 ### Adicionado / Atualizado
 - Registro da **ADR-008** em `docs/DECISOES.md`: adoção do **Plano B1 provisório** (núcleo no PC via Docker em `127.0.0.1:8080`, `.wslconfig` 4 GB, backup `rclone` obrigatório, HUD com estado `"núcleo offline"` e briefing com *catch-up*), mantendo a Oracle Cloud como destino final.
 - Confirmação oficial na documentação do Tailscale (`tailscale.com/kb/1223/funnel`): **Tailscale Funnel** está incluído no plano gratuito Personal ($0/mês) e suporta exclusivamente as portas públicas `443`, `8443` e `10000` com HTTPS automático (`*.ts.net`).
-- Atualização do `CONTEXTO_PROJETO.md` com progresso real do Passo 0 (Ollama `100% GPU` na RX 6600, Tailscale autenticado em `100.70.163.121`, inventário de 16 GB RAM e pendência de WSL2/Docker Desktop).
+- Atualização do `CONTEXTO_PROJETO.md` com progresso real do Passo 0 (Ollama `100% GPU` na RX 6600, Tailscale autenticado no PC, inventário de 16 GB RAM e pendência de WSL2/Docker Desktop).
 
 ## [0.1.2] - 2026-11-30
 ### Modificado / Ajustado

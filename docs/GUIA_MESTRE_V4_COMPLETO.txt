@@ -1130,8 +1130,8 @@ Novembro de 2026 • Projeto pessoal • Cuiabá/MT
  12. Checklist final de aceitação
  O projeto está “no ar” quando todos os itens abaixo forem verdadeiros.
   []    Ollama usa a RX 6600 e é descarregado em menos de 2 s ao abrir um jogo da lista.
-  []    O núcleo responde em HTTPS, exige login e só as portas 80/443 estão abertas na VM.
-  []    Com o PC desligado, o HUD continua respondendo (modo degradado via pool gratuito).
+  []    O núcleo responde em HTTPS, exige login e só as portas 80/443 estão abertas na VM. [Válido após migração Oracle; no B1 provisório via Tailscale Funnel, ver ADR-008]
+  []    Com o PC desligado, o HUD continua respondendo (modo degradado via pool gratuito). [Válido após migração Oracle; no B1 provisório o HUD exibe "núcleo offline", ver ADR-008]
   []    O ledger registra todas as chamadas e o circuit breaker bloqueia loops.
   []    Provedor pago por API permanece DISABLED; produção pesada usa o manual handoff.
   []    Backup diário gera arquivo, mantém 7 dias, copia para fora da VM e o restore foi testado.

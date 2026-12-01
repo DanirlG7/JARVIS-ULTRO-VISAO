@@ -61,13 +61,25 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 ---
 
 ### ADR-008: Núcleo Provisório no PC Local (Plano B1) com Tailscale Funnel
-- **Data:** 30/11/2026
+- **Data:** 30/11/2026 (Revisado após auditoria: 30/11/2026)
 - **Status:** Aprovado (Ponte Provisória — Oracle Cloud segue como destino final)
 - **Decisão:** Adotar o **Plano B1** (rodar `01-cloud-core` e Postgres 16 + `pgvector` via Docker no próprio PC Windows) a custo R$ 0,00 enquanto o cadastro na Oracle Cloud (bloqueado por exigência de CNPJ no formulário brasileiro) não for desbloqueado. O Plano B2 (Google Cloud `e2-micro` + Neon) foi rejeitado (1 GB RAM insuficiente; Postgres externo viola seção 3.3) e o Plano B3 (VPS paga) foi descartado pela restrição de custo extra R$ 0,00.
-  - **Exposição HTTPS pública (sem domínio pago):** Utilizar **Tailscale Funnel** em vez de Cloudflare Tunnel (que exige domínio próprio para túnel nomeado). Confirmado na documentação oficial (`tailscale.com/kb/1223/funnel`) que o Funnel está incluído em **todos os planos, incluindo o plano gratuito Personal ($0/mês)**, e permite apenas as portas públicas **`443`**, **`8443`** e **`10000`** com certificado TLS válido (`*.ts.net`), dispensando DuckDNS e Caddy enquanto no modo PC.
-  - **Isolamento de portas no PC:** O container `cloud-core` deve publicar exclusivamente em `127.0.0.1:8080:8080` (nunca `0.0.0.0`). O Postgres continua sem `ports` (rede interna Docker) e o Ollama apenas em `localhost:11434`. O Funnel expõe **somente** o núcleo; o worker (porta `8000`) segue restrito à rede Tailscale (`100.64.0.0/10`) com `X-API-Key` em `/api/internal/*`.
+  - **Exposição HTTPS pública (sem domínio pago):** Utilizar **Tailscale Funnel** em vez de Cloudflare Tunnel (que exige domínio próprio para túnel nomeado). Confirmado na documentação oficial (`tailscale.com/kb/1223/funnel`): incluído em **todos os planos, incluindo o plano gratuito Personal ($0/mês)**; permite apenas as portas públicas **`443`**, **`8443`** e **`10000`** com certificado TLS válido (`*.ts.net`); exige MagicDNS, HTTPS Certificates e o **atributo `funnel` habilitado na ACL/policy** do Tailscale; sujeito a **limite de banda não configurável e não publicado oficialmente** pela Tailscale. Dispensa DuckDNS e Caddy enquanto no modo PC.
+  - **Isolamento de portas no PC:** O container `cloud-core` deve publicar exclusivamente em `127.0.0.1:8080:8080` (nunca `0.0.0.0`). O Postgres continua sem `ports` (rede interna Docker) e o Ollama apenas em `127.0.0.1:11434` (nunca `0.0.0.0`). O Funnel expõe **somente** o núcleo.
   - **Recursos no PC (16 GB RAM total):** Manter `mem_limit: 1g` no `cloud-core` e configurar `C:\Users\danie\.wslconfig` com limite de 4 GB RAM, 4 núcleos e 2 GB swap para evitar disputa de memória com jogos (validar impacto em jogo no Passo 0).
   - **PC desligado:** O HUD na Vercel deve exibir estado gracioso `"núcleo offline"` em vez de erro genérico. O `BriefingJob` (06:30 America/Cuiaba) deve implementar lógica de *catch-up* ("briefing atrasado") na inicialização caso o PC seja ligado após o horário.
   - **Backup obrigatório:** Como PC e disco local passam a ser ponto único de falha no B1, o `pg_dump` diário com cópia externa via `rclone` deixa de ser opcional e torna-se obrigatório.
-  - **Migração futura para Oracle:** Preservar compatibilidade com `docker-compose.cloud.yml` para que a migração futura exija apenas atualização de `.env` e execução do `deploy-oracle.sh`.
-- **Motivo:** Garantir avanço imediato a custo R$ 0,00 sem violar a arquitetura de segurança nem perder portabilidade para a nuvem quando a Oracle for liberada.
+  - **Compose override e migração futura para Oracle:** Na Sprint 1, manter `docker-compose.cloud.yml` intacto para a Oracle e criar um arquivo de override **`docker-compose.pc.yml`** para o modo B1 (publicando `127.0.0.1:8080:8080`, desativando Caddy no PC e adicionando `host.docker.internal`). Assim, na migração futura para a Oracle basta usar `docker-compose.cloud.yml` com o `.env` da nuvem e executar `deploy-oracle.sh`.
+- **Motivo:** Garantir avanço imediato a custo R$ 0,00 sem violar a arquitetura de segurança nem poluir o compose de produção da Oracle.
+
+---
+
+### ADR-009: Comunicação Interna, Firewall WSL, Rate Limit e Modelo Padrão no Modo B1 (Sprints 1–3)
+- **Data:** 30/11/2026
+- **Status:** Aprovado
+- **Decisão:**
+  1. **Worker -> Núcleo no B1:** O worker Python nativo no Windows deve apontar para `CLOUD_CORE_URL=http://127.0.0.1:8080` (loopback local direto, **nunca** via URL pública `*.ts.net` do Funnel), mantendo o cabeçalho obrigatório `X-API-Key`.
+  2. **Caminho Núcleo (Docker/WSL2) -> Worker/Ollama e Firewall:** No modo B1, o container `cloud-core` acessa o worker nativo (porta `8000`) via `host.docker.internal:8000` (definido no `docker-compose.pc.yml`). A regra de firewall do Windows na porta `8000` deve liberar apenas `100.64.0.0/10` (Tailscale) e a sub-rede local do adaptador vEthernet (WSL), nunca `0.0.0.0`/Any. **O Ollama NUNCA escuta em `0.0.0.0`**: permanece estritamente em `127.0.0.1:11434`, e toda chamada do núcleo em container ao Ollama passa obrigatoriamente pelo worker autenticado (`X-API-Key`, porta `8000`).
+  3. **Rate Limit de Login (Sprint 2):** Implementar proteção de rate limit no endpoint `POST /api/auth/login` **em memória** no próprio Spring Boot (sem adicionar dependências externas ou Redis), protegendo o endpoint público do Funnel contra força bruta.
+  4. **Modelo local padrão:** Mantido **`qwen2.5-coder:7b`** como modelo local oficial (`ollama-qwen-7b`), alinhado ao `init.sql` do guia (com `nomic-embed-text` para embeddings de 768 dimensões). O `qwen3:8b` já existente na máquina foi usado apenas no teste exploratório inicial; qualquer troca futura de modelo padrão exigirá nova ADR.
+- **Motivo:** Fechar brechas de superfície de ataque no modo B1 (força bruta no Funnel e exposição do Ollama em `0.0.0.0`) e evitar tráfego desnecessário de loopback saindo para a internet.
