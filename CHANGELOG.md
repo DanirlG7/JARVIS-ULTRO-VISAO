@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.1.9] - 2026-12-01
+### Corrigido / Ajustado (Revisão do `2c13c07`)
+- **ADR-008 / Sprint 1:** `profiles: ["so-oracle"]` do serviço `caddy` movido para o override `docker-compose.pc.yml`, mantendo `docker-compose.cloud.yml` literal ao template 11.2 (validado na Sprint 1 via `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`).
+- **Item `0.7` (Vercel):** atualizada fonte oficial para `vercel.com/docs/plans/hobby` e `vercel.com/docs/plans` (01/12/2026), usando "pausa ao exceder o uso", aviso de conta pausada e cartão virtual registrado como opcional enquanto R$ 0,00.
+- **Regra 5 e ADR-010:** unificado padrão único de commit (`tipo(escopo): resumo`) e definidos estados de resposta do endpoint de inferência (`200` em `IDLE`/`WORK`/`ACTIVE`; `503` em `GAMING` e `ECO`).
+
 ## [0.1.8] - 2026-11-30
 ### Adicionado (Encerramento da auditoria documental pelo Claude)
 - Incorporação na **ADR-010** e Sprint 3 dos critérios do endpoint de inferência do worker: *allowlist* de modelos, limite de entrada e timeout, contrato prévio documentado e testes automatizados `401`/`503`/`200`.

@@ -61,7 +61,7 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 ---
 
 ### ADR-008: Núcleo Provisório no PC Local (Plano B1) com Tailscale Funnel
-- **Data:** 30/11/2026 (Revisado após auditoria: 30/11/2026)
+- **Data:** 30/11/2026 (Revisado após auditoria: 01/12/2026)
 - **Status:** Aprovado (Ponte Provisória — Oracle Cloud segue como destino final)
 - **Decisão:** Adotar o **Plano B1** (rodar `01-cloud-core` e Postgres 16 + `pgvector` via Docker no próprio PC Windows) a custo R$ 0,00 enquanto o cadastro na Oracle Cloud (bloqueado por exigência de CNPJ no formulário brasileiro) não for desbloqueado. O Plano B2 (Google Cloud `e2-micro` + Neon) foi rejeitado (1 GB RAM insuficiente; Postgres externo viola seção 3.3) e o Plano B3 (VPS paga) foi descartado pela restrição de custo extra R$ 0,00.
   - **Exposição HTTPS pública (sem domínio pago):** Utilizar **Tailscale Funnel** em vez de Cloudflare Tunnel (que exige domínio próprio para túnel nomeado). Confirmado na documentação oficial (`tailscale.com/kb/1223/funnel`): incluído em **todos os planos, incluindo o plano gratuito Personal ($0/mês)**; permite apenas as portas públicas **`443`**, **`8443`** e **`10000`** com certificado TLS válido (`*.ts.net`); exige MagicDNS, HTTPS Certificates e o **atributo `funnel` habilitado na ACL/policy** do Tailscale; sujeito a **limite de banda não configurável e não publicado oficialmente** pela Tailscale. Dispensa DuckDNS e Caddy enquanto no modo PC.
@@ -69,8 +69,11 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   - **Recursos no PC (16 GB RAM total):** Manter `mem_limit: 1g` no `cloud-core` e configurar `C:\Users\danie\.wslconfig` com limite de 4 GB RAM, 4 núcleos e 2 GB swap para evitar disputa de memória com jogos (validar impacto em jogo no Passo 0).
   - **PC desligado:** O HUD na Vercel deve exibir estado gracioso `"núcleo offline"` em vez de erro genérico. O `BriefingJob` (06:30 America/Cuiaba) deve implementar lógica de *catch-up* ("briefing atrasado") na inicialização caso o PC seja ligado após o horário.
   - **Backup obrigatório:** Como PC e disco local passam a ser ponto único de falha no B1, o `pg_dump` diário com cópia externa via `rclone` deixa de ser opcional e torna-se obrigatório.
-  - **Compose override e migração futura para Oracle:** Na Sprint 1, manter `docker-compose.cloud.yml` intacto para a Oracle (adicionando `profiles` no serviço `caddy`, ex.: `profiles: ["cloud"]`, para evitar subida no modo PC) e criar um arquivo de override **`docker-compose.pc.yml`** para o modo B1 (publicando `127.0.0.1:8080:8080` e adicionando `host.docker.internal`). Assim, na migração futura para a Oracle basta subir com o perfil cloud / `docker-compose.cloud.yml` e o `.env` da nuvem e executar `deploy-oracle.sh`.
-- **Motivo:** Garantir avanço imediato a custo R$ 0,00 sem violar a arquitetura de segurança nem poluir o compose de produção da Oracle.
+  - **Compose override (`docker-compose.pc.yml`) e migração futura para Oracle:** Na Sprint 1, manter `docker-compose.cloud.yml` **100% literal ao template 11.2** (sem editar nem adicionar `profiles` nele, garantindo que o template 11.12 `docker compose -f docker-compose.cloud.yml up -d --build` suba o Caddy normalmente na Oracle) e colocar o override do Caddy no arquivo **`docker-compose.pc.yml`**:
+    - `services.caddy.profiles: ["so-oracle"]` (ao mesclar os arquivos no PC, o Caddy não sobe; rodando `docker-compose.cloud.yml` sozinho na Oracle, sobe normal);
+    - `services.cloud-core.ports: ["127.0.0.1:8080:8080"]` e `extra_hosts: ["host.docker.internal:host-gateway"]`.
+    - Validação obrigatória na Sprint 1: `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` (`caddy` não deve aparecer).
+- **Motivo:** Garantir avanço imediato a custo R$ 0,00 sem violar a Regra 8 nem quebrar o deploy automático do template 11.12 na Oracle.
 
 ---
 
@@ -89,14 +92,16 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 ---
 
 ### ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3)
-- **Data:** 30/11/2026 (Critérios de endpoint adicionados: 30/11/2026)
+- **Data:** 30/11/2026 (Critérios de endpoint atualizados: 01/12/2026)
 - **Status:** Aprovado
 - **Decisão:**
   1. `unload_all_models()` (11.8) mantém `/api/ps` + `/api/generate` com `keep_alive: 0` para modelos generativos e passa a descarregar modelos de embedding via `POST /api/embed` com `input` não vazio e `keep_alive: 0` (ou `ollama stop <modelo>`), com timeout curto e falhas ignoradas como no template.
   2. O worker ganha um endpoint de inferência autenticado (`X-API-Key`, mesmo `require_key` do 11.9) para o núcleo em contêiner usar o Ollama sem expô-lo. **Critérios obrigatórios na Sprint 3:**
+     - **Estados que aceitam inferência (`200`):** `IDLE`, `WORK` (inferência leve sob demanda, conforme Seção 5) e `ACTIVE`;
+     - **Estados que recusam inferência (`503`):** `GAMING` (VRAM reservada para jogos) e `ECO` (01:00–06:00, modelos descarregados para economia de energia — o núcleo cai para a fila ou pool gratuito);
      - *Allowlist* estrita de modelos permitidos (ex.: `qwen2.5-coder:7b`, `nomic-embed-text:latest`);
      - Limite máximo de tamanho de entrada e timeout explícito na chamada ao Ollama local;
      - Contrato JSON da rota documentado antes da implementação em código;
-     - Retornar `503` em estado `GAMING` e cobrir com testes automatizados dos cenários **`401`**, **`503`** e **`200`**.
+     - Cobertura com testes automatizados dos cenários **`401`**, **`503`** (`GAMING` e `ECO`) e **`200`**.
   3. Todo o restante dos templates segue literal (regra 8).
-- **Motivo:** Achado do Passo 0.2 (embedding não descarrega por `/api/generate`) e necessidade do caminho núcleo -> worker -> Ollama da ADR-009 com superfície controlada.
+- **Motivo:** Achado do Passo 0.2 (embedding não descarrega por `/api/generate`) e necessidade do caminho núcleo -> worker -> Ollama da ADR-009 com superfície e política de estados explícitas.
