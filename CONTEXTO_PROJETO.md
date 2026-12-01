@@ -10,7 +10,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - *Modo Provisório (Plano B1 / ADR-008 e ADR-009):* Roda no próprio PC via Docker usando arquivo de override **`docker-compose.pc.yml`** (`127.0.0.1:8080:8080`, `mem_limit: 1g`, `.wslconfig` 4 GB, `host.docker.internal:8000` para falar com o worker), exposto via **Tailscale Funnel** (`*.ts.net`, porta pública `443`). Backup externo via `rclone` obrigatório.
   - *Destino Final:* Oracle Cloud Always Free (ARM, 2 OCPUs, 12 GB RAM) com `docker-compose.cloud.yml` + Caddy (HTTPS) + DuckDNS.
 - **02-web-hud:** React + TypeScript + Tailwind CSS (Vite, PWA) hospedado na Vercel. No B1, deve tratar estado `"núcleo offline"`.
-- **03-local-worker:** Python 3.12 nativo no Windows 11. No B1, fala com o núcleo via `CLOUD_CORE_URL=http://127.0.0.1:8080` (com `X-API-Key`). FastAPI (porta `8000`) com firewall restrito a Tailscale (`100.64.0.0/10`) + interface `vEthernet (WSL*)` (validado na Sprint 3). Ollama nativo estritamente em **`127.0.0.1:11434`** (nunca `0.0.0.0`) com RX 6600 (8 GB).
+- **03-local-worker:** Python 3.12 nativo no Windows 11. No B1, fala com o núcleo via `CLOUD_CORE_URL=http://127.0.0.1:8080` (com `X-API-Key`). FastAPI (porta `8000`) com firewall restrito a Tailscale (`100.64.0.0/10`) + interface WSL/loopback (origem `container -> worker` a validar na Sprint 3). Ollama nativo estritamente em **`127.0.0.1:11434`** (nunca `0.0.0.0`) com RX 6600 (8 GB).
 - **Rede Privada:** Mesh VPN via Tailscale (`100.64.0.0/10`) interligando PC, nuvem futura e celular (IPs mantidos apenas em `.env`, nunca no Git; notação: `nucleo <-> worker`).
 - **Exposição Pública:** Tailscale Funnel no modo B1 (plano gratuito Personal, portas públicas `443`/`8443`/`10000` -> `127.0.0.1:8080`, exige atributo `funnel` na policy/ACL, sujeito a limite de banda não configurável e não publicado); DuckDNS + Caddy na Oracle.
 
@@ -98,16 +98,16 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 01/12/2026 - Antigravity (Executor)
-- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5` e `0.8` concluídos; pendentes `0.3` SVM/WSL2/Docker/RAM, `0.6` e `0.7`)
+- **Data / IA:** 01/12/2026 - Claude (Auditor, `0860eed`: PASSO 0.4 APROVADO) -> Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5` e `0.8` aprovados/concluídos; bloqueio Sprint 1 mantido até `0.3`, `0.6` e `0.7` fecharem e o usuário autorizar)
 - **Concluido nesta sessao:**
-  - Concluído **Passo `0.4` (Tailscale Funnel em 4G)**: servidor temporário isolado em `$env:TEMP\funnel-teste` com `index.html` (`<h1>ola</h1>`) em `127.0.0.1:8080` foi acessado pelo celular em rede **4G** (com Wi-Fi e app Tailscale desligados) retornando `200 OK` com HTTPS válido.
-  - Encerrado imediatamente após o teste com `tailscale funnel reset` (confirmado `No serve config`), servidor HTTP terminado e pasta temporária removida.
-  - Aplicadas anteriormente no commit `d578121` as correções da revisão do `2c13c07` (aguardando validação final do auditor junto aos resultados do Passo 0).
+  - **Passo `0.4` oficialmente aprovado pelo auditor (`0860eed`):** Funnel em 4G OK e `tailscale funnel reset` confirmado (`No serve config`).
+  - Corrigida redação em `CHANGELOG.md` e `CONTEXTO_PROJETO.md` substituindo "validado na Sprint 1/3" por **"a validar na Sprint 1/3"** (Docker ainda não instalado; Regra 7).
+  - Verificado que `git grep -n -E "tail[a-z0-9]+\.ts\.net"` e `git log --all -G"tail[a-z0-9]+\.ts\.net"` retornam **vazios** em todo o repositório e histórico (sem reescrever histórico).
 - **Proximo passo exato:**
   1. Conferir virtualização no Gerenciador de Tarefas e ligar `SVM Mode` na BIOS da Gigabyte B450M AORUS ELITE (`Del` -> `F2` -> `Tweaker` / `Advanced CPU Settings` -> `SVM Mode = Enabled` -> `F10`, sem atualizar BIOS).
-  2. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat), enviando print do Gerenciador de Tarefas — Passo `0.3`.
-  3. Criar chaves de API gratuitas no Google AI Studio e Groq + confirmar limites oficiais (`0.6`) e confirmar conta Hobby na Vercel (`0.7`).
+  2. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat) com contêineres descartáveis (sem arquivos do projeto), enviando print do Gerenciador de Tarefas — Passo `0.3`.
+  3. Criar chaves de API gratuitas no Google AI Studio e Groq + confirmar limites oficiais (`0.6`) e confirmar conta Vercel Hobby sem cartão (`0.7`).
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline -n 5`
@@ -117,4 +117,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada no formulário Brasil (mantida como destino final após Plano B1).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `d578121` (anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `0860eed` (anterior a este commit; sem `--amend`)

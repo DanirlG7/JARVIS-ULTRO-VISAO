@@ -2,13 +2,19 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.1] - 2026-12-01
+### Corrigido / Verificado (Revisão do `0860eed`)
+- Aprovação oficial do **Passo `0.4`** pelo Claude (`PASSO 0.4 APROVADO`).
+- Correção de redação em `CHANGELOG.md` e `CONTEXTO_PROJETO.md`: substituído "validado na Sprint 1/3" por **"a validar na Sprint 1/3"** (Docker ainda não instalado; Regra 7).
+- Verificado que `git grep -n -E "tail[a-z0-9]+\.ts\.net"` e `git log --all -G"tail[a-z0-9]+\.ts\.net"` retornam vazios (nenhum domínio privado vazado em todo o histórico).
+
 ## [0.2.0] - 2026-12-01
 ### Validado (Passo 0.4)
 - Teste real do **Tailscale Funnel em rede 4G** (com Wi-Fi e app Tailscale desligados no celular) concluído com sucesso (`200 OK` sobre HTTPS válido) e encerrado imediatamente com `tailscale funnel reset` (`No serve config`).
 
 ## [0.1.9] - 2026-12-01
 ### Corrigido / Ajustado (Revisão do `2c13c07`)
-- **ADR-008 / Sprint 1:** `profiles: ["so-oracle"]` do serviço `caddy` movido para o override `docker-compose.pc.yml`, mantendo `docker-compose.cloud.yml` literal ao template 11.2 (validado na Sprint 1 via `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`).
+- **ADR-008 / Sprint 1:** `profiles: ["so-oracle"]` do serviço `caddy` movido para o override `docker-compose.pc.yml`, mantendo `docker-compose.cloud.yml` literal ao template 11.2 (a validar na Sprint 1 via `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`).
 - **Item `0.7` (Vercel):** atualizada fonte oficial para `vercel.com/docs/plans/hobby` e `vercel.com/docs/plans` (01/12/2026), usando "pausa ao exceder o uso", aviso de conta pausada e cartão virtual registrado como opcional enquanto R$ 0,00.
 - **Regra 5 e ADR-010:** unificado padrão único de commit (`tipo(escopo): resumo`) e definidos estados de resposta do endpoint de inferência (`200` em `IDLE`/`WORK`/`ACTIVE`; `503` em `GAMING` e `ECO`).
 
