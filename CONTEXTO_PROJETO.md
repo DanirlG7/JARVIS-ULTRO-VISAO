@@ -42,9 +42,9 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais.
   - [ ] `0.7` Travas de custo: **confirmado na doc oficial da Vercel (`vercel.com/docs/pricing/spend-management`):** *Spend Management* / alertas de orçamento existem apenas em Pro/Enterprise; o plano gratuito **Hobby aplica limites rígidos (*hard usage caps*) sem cobrança automática**. Pendente confirmar que a conta está em Hobby sem cartão/upgrade (e ativar alerta de US$ 1 na Oracle quando desbloqueada).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
-- [ ] **Sprint 1:** Infraestrutura, `docker-compose.cloud.yml` (`profiles` no Caddy) + override `docker-compose.pc.yml`, `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
+- [ ] **Sprint 1:** Infraestrutura (branch `sprint/1-infra-db`; NÃO iniciar antes do Passo 0 fechar e autorização do usuário), `docker-compose.cloud.yml` (`profiles` no Caddy) + override `docker-compose.pc.yml`, `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
-- [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado retornando `503` em GAMING, medição real `container -> worker` antes de fixar firewall)
+- [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado com *allowlist* de modelos, limite de entrada/timeout, contrato prévio, retorno `503` em GAMING e testes `401`/`503`/`200`; medição real `container -> worker` antes de fixar firewall)
 - [ ] **Sprint 4:** Automação de deploy, Tailscale Funnel (B1) / Oracle Cloud (final) e backup externo obrigatório (`rclone`)
 - [ ] **Sprint 5:** Web HUD (PWA React com estado `"núcleo offline"`), temas das personas e rotinas de briefing (Cuiabá + *catch-up*)
 - [ ] **Sprint 6:** Integrações (Telegram, Gmail API read-only, Alexa e RAG com pgvector)
@@ -95,23 +95,19 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-007: Adiantamento do SQL da tabela de conversas para o Sprint 1 (`init.sql`).
 - ADR-008: Núcleo provisório no PC Local (Plano B1 com `profiles` no Caddy em `docker-compose.cloud.yml` + override `docker-compose.pc.yml`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
 - ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, medição `container -> worker` na Sprint 3 antes de fixar firewall/loopback, Ollama estritamente em `127.0.0.1:11434`), hardening Sprint 2 (sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global em memória) e modelo local padrão `qwen2.5-coder:7b`.
-- ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama retornando `503` em estado `GAMING`.
+- ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama com *allowlist* de modelos, limite de entrada/timeout, contrato prévio, retorno `503` em `GAMING` e testes `401`/`503`/`200`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 30/11/2026 - Antigravity (Executor) aplicando critérios finais da revisão do Claude (`9a5735a`)
-- **Sprint atual:** Pré-Sprint (Passo 0 — DOCUMENTAÇÃO APROVADA pelo Claude; Passo 0 operacional ainda aberto)
+- **Data / IA:** 30/11/2026 - Claude (Auditor, `6b4a1ce`: ADR-010 APROVADA; auditoria documental encerrada) -> Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — Auditoria documental encerrada; Passo 0 técnico ainda aberto)
 - **Concluido nesta sessao:**
-  - Aplicados os critérios extras de Sprint 1–3 e pendências menores da revisão do Claude (`9a5735a`):
-    - **Sprint 1 (ADR-008):** `profiles` no serviço `caddy` em `docker-compose.cloud.yml` para evitar subida no modo B1.
-    - **Sprint 2 (ADR-009):** sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme e rate limit por usuário + global em memória (*PROXY protocol* apenas como opção futura).
-    - **Sprint 3 (ADR-009):** medir origem real do tráfego `container -> worker` no Docker Desktop (loopback vs `vEthernet`) antes de fixar regra final do firewall (worker em `127.0.0.1` no B1 se couber).
-    - **Regra 5:** padronização explícita de Conventional Commits no pré-sprint e `sprintN: resumo` / `feat(sprintN): ...` nas sprints.
-    - **Vercel Hobby (`0.7`):** confirmado na doc oficial (`vercel.com/docs/pricing/spend-management`) que *Spend Management* / alertas existem apenas em Pro/Enterprise; o plano **Hobby** aplica *hard usage caps* gratuitos sem cobrança automática.
-    - **Passo 0.3:** incluído teste de jogos **com anti-cheat** após ativação do `SVM Mode` + WSL2.
+  - Auditoria documental do Passo 0 oficialmente encerrada pelo Claude (`6b4a1ce`: `git show --stat 6b4a1ce` validado — apenas docs; ADR-010 presente na Seção 7 e no `CHANGELOG.md`).
+  - Adicionados na **ADR-010** e na Sprint 3 os critérios finais do endpoint de inferência do worker: *allowlist* de modelos, limite de entrada e timeout, contrato documentado antes do código e testes automatizados `401`/`503`/`200`.
+  - Reforçada na Sprint 1 a regra da branch `sprint/1-infra-db` e bloqueio de início antes de fechar o Passo 0 e obter autorização do usuário (Regra 7).
 - **Proximo passo exato:**
   1. Conferir virtualização no Gerenciador de Tarefas e ligar `SVM Mode` na BIOS (Gigabyte B450M AORUS ELITE).
-  2. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat).
-  3. Executar teste final do Funnel em **4G** (com Tailscale do celular desligado) usando servidor temporário ou contêiner nginx e rodar `tailscale funnel reset` ao final.
+  2. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat) — Passo `0.3`.
+  3. Executar teste final do Funnel em **4G** (com Tailscale do celular desligado) usando servidor temporário ou contêiner nginx e rodar `tailscale funnel reset` ao final — Passo `0.4`.
   4. Criar chaves de API gratuitas no Google AI Studio e Groq + confirmar limites oficiais (`0.6`) e confirmar plano Hobby na Vercel (`0.7`).
 - **Comandos para validar:**
   - `git status`
@@ -122,4 +118,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada por exigência de CNPJ no formulário Brasil (mantida como destino final).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `6b4a1ce` (anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `d33654f` (anterior a este commit; sem `--amend`)

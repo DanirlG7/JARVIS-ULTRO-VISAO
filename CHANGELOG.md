@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.1.8] - 2026-11-30
+### Adicionado (Encerramento da auditoria documental pelo Claude)
+- Incorporação na **ADR-010** e Sprint 3 dos critérios do endpoint de inferência do worker: *allowlist* de modelos, limite de entrada e timeout, contrato prévio documentado e testes automatizados `401`/`503`/`200`.
+- Registro do encerramento da auditoria documental do Passo 0 e travamento explícito da branch `sprint/1-infra-db` até conclusão do Passo 0 técnico e autorização do usuário.
+
 ## [0.1.7] - 2026-11-30
 ### Ajustado / Confirmado
 - Atualização de **ADR-008** (`profiles` no serviço `caddy` do `docker-compose.cloud.yml`) e **ADR-009** (hardening Sprint 2: sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global; medição `container -> worker` antes de fixar firewall na Sprint 3).

@@ -89,10 +89,14 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 ---
 
 ### ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3)
-- **Data:** 30/11/2026
+- **Data:** 30/11/2026 (Critérios de endpoint adicionados: 30/11/2026)
 - **Status:** Aprovado
 - **Decisão:**
   1. `unload_all_models()` (11.8) mantém `/api/ps` + `/api/generate` com `keep_alive: 0` para modelos generativos e passa a descarregar modelos de embedding via `POST /api/embed` com `input` não vazio e `keep_alive: 0` (ou `ollama stop <modelo>`), com timeout curto e falhas ignoradas como no template.
-  2. O worker ganha um endpoint de inferência autenticado (`X-API-Key`, mesmo `require_key` do 11.9) para o núcleo em contêiner usar o Ollama sem expô-lo. Retorna 503 em estado GAMING.
+  2. O worker ganha um endpoint de inferência autenticado (`X-API-Key`, mesmo `require_key` do 11.9) para o núcleo em contêiner usar o Ollama sem expô-lo. **Critérios obrigatórios na Sprint 3:**
+     - *Allowlist* estrita de modelos permitidos (ex.: `qwen2.5-coder:7b`, `nomic-embed-text:latest`);
+     - Limite máximo de tamanho de entrada e timeout explícito na chamada ao Ollama local;
+     - Contrato JSON da rota documentado antes da implementação em código;
+     - Retornar `503` em estado `GAMING` e cobrir com testes automatizados dos cenários **`401`**, **`503`** e **`200`**.
   3. Todo o restante dos templates segue literal (regra 8).
-- **Motivo:** Achado do Passo 0.2 (embedding não descarrega por `/api/generate`) e necessidade do caminho núcleo -> worker -> Ollama da ADR-009.
+- **Motivo:** Achado do Passo 0.2 (embedding não descarrega por `/api/generate`) e necessidade do caminho núcleo -> worker -> Ollama da ADR-009 com superfície controlada.
