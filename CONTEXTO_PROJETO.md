@@ -40,7 +40,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - [ ] `0.4` Tailscale: instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; Funnel testado em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e imediatamente desligado com `tailscale funnel reset` (`No serve config`). **Achado real:** bots escanearam a URL em segundos via CT logs chegando ao backend como socket `127.0.0.1` (reforça ADR-009). **Pendente:** validar abertura pelo celular no **4G** (com Tailscale do celular desligado) usando servidor temporário (ou contêiner nginx) e rodar `tailscale funnel reset` ao final.
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais.
-  - [ ] `0.7` Travas de custo: **confirmado na doc oficial da Vercel (`vercel.com/docs/pricing/spend-management`):** *Spend Management* / alertas de orçamento existem apenas em Pro/Enterprise; o plano gratuito **Hobby aplica limites rígidos (*hard usage caps*) sem cobrança automática**. Pendente confirmar que a conta está em Hobby sem cartão/upgrade (e ativar alerta de US$ 1 na Oracle quando desbloqueada).
+  - [ ] `0.7` Travas de custo: **confirmado na doc oficial da Vercel (`vercel.com/docs/pricing/spend-management`, verificado em 30/11/2026):** *Spend Management* / alertas de orçamento existem apenas em Pro/Enterprise; o plano gratuito **Hobby aplica limites rígidos (*hard usage caps*) sem cobrança automática**. Pendente confirmar que a conta está em Hobby sem cartão/upgrade (e ativar alerta de US$ 1 na Oracle quando desbloqueada).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
 - [ ] **Sprint 1:** Infraestrutura (branch `sprint/1-infra-db`; NÃO iniciar antes do Passo 0 fechar e autorização do usuário), `docker-compose.cloud.yml` (`profiles` no Caddy) + override `docker-compose.pc.yml`, `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
@@ -118,4 +118,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada por exigência de CNPJ no formulário Brasil (mantida como destino final).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `d33654f` (anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `607c6c8` (anterior a este commit; sem `--amend`)
