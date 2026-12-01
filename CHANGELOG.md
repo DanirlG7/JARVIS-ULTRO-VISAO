@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.1.7] - 2026-11-30
+### Ajustado / Confirmado
+- Atualização de **ADR-008** (`profiles` no serviço `caddy` do `docker-compose.cloud.yml`) e **ADR-009** (hardening Sprint 2: sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global; medição `container -> worker` antes de fixar firewall na Sprint 3).
+- Alinhamento da Regra 5 sobre padrão de commits, inclusão de teste anti-cheat no Passo 0.3 e confirmação na documentação oficial da Vercel de que o plano Hobby aplica *hard usage caps* sem *Spend Management* (`0.7`).
+
 ## [0.1.6] - 2026-11-30
 ### Adicionado
 - Registro da **ADR-010** em `docs/DECISOES.md` e `CONTEXTO_PROJETO.md`: desvios controlados dos templates 11.8 (`unload_all_models()` com suporte a embedding via `/api/embed` ou `ollama stop`) e 11.9 (endpoint autenticado `X-API-Key` para proxy Ollama retornando `503` em `GAMING`).

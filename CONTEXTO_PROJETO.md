@@ -26,7 +26,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 2. **Nunca leia, imprima, crie ou commite arquivos `.env` com valores reais, chaves privadas (`*.key`, `*.pem`, `*.pfx`, `id_rsa*`), credenciais (`credentials*.json`, `token*.json`), IPs privados reais ou nomes de conta.**
 3. **Não altere pastas ou códigos de outras sprints sem necessidade expressa e registrada em `docs/DECISOES.md`.**
 4. **Trabalhe em branches de sprint (`sprint/X`) e execute todas as validações do critério de pronto (definidos em `docs/GUIA_MESTRE_V4_COMPLETO.txt`) antes de encerrar.**
-5. **Ao terminar a sessão:** atualize obrigatoriamente o bloco `## 8. HANDOFF` abaixo com o hash real do último commit anterior e faça um novo `git commit` padronizado (`sprintN: resumo`). **Nunca use `git commit --amend` em commit já enviado ao remoto.**
+5. **Ao terminar a sessão:** atualize obrigatoriamente o bloco `## 8. HANDOFF` abaixo com o hash real do último commit anterior e faça um novo `git commit` seguindo Conventional Commits (`docs(...)`, `feat(sprintN): ...` ou `sprintN: resumo`). **Nunca use `git commit --amend` em commit já enviado ao remoto.**
 6. **Em dúvida sobre preços, limites de API ou suporte de hardware, NÃO assuma nada:** registre como pendência no HANDOFF.
 7. **Nenhum Docker, init.sql ou código de aplicação deve ser criado antes da conclusão do Passo 0 e autorização do usuário.**
 8. **Templates de código do guia:** Copie os templates literalmente, com variáveis limpas (`${DB_USER}`, `$SSH`), sem barras invertidas extras. A `\` no fim de linha dos scripts `.sh` e `.ps1` é continuação de linha, não escape.
@@ -36,15 +36,15 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 - [ ] **Passo 0 (Em andamento — Validação de Risco):**
   - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório privado remoto no GitHub.
   - [x] `0.2` Ollama nativo (RX 6600): **validado!** Modelo padrão `qwen2.5-coder:7b` (4.8 GB, **`100% GPU`**) e `nomic-embed-text:latest` (335 MB, **`100% GPU`**, 768 dimensões) confirmados via `ollama ps`, com unload < 2s *(achado Sprint 3: `nomic-embed-text` exige `/api/embed` com `input` não vazio + `keep_alive: 0` ou `ollama stop`)*. Modelo `qwen3:8b` já existente foi apenas exploratório; modelo padrão permanece `qwen2.5-coder:7b` (ADR-009).
-  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Diagnóstico BIOS:** `VirtualizationFirmwareEnabled = False` (Ryzen 5 5600 / Gigabyte B450M AORUS ELITE); pendente ligar `SVM Mode` na BIOS, instalar WSL2 + Docker Desktop e testar disputa de RAM em jogo. Oracle mantida como destino final.
-  - [ ] `0.4` Tailscale: instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; Funnel testado em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e imediatamente desligado com `tailscale funnel reset` (`No serve config`). **Achado real:** bots escanearam a URL em segundos via CT logs chegando ao backend como socket `127.0.0.1` (reforça ADR-009). **Pendente:** confirmar abertura pelo celular no 4G (com Tailscale desligado) usando contêiner nginx após subir o Docker.
+  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Diagnóstico BIOS:** `VirtualizationFirmwareEnabled = False` (Ryzen 5 5600 / Gigabyte B450M AORUS ELITE); pendente ligar `SVM Mode` na BIOS, instalar WSL2 + Docker Desktop e testar disputa de RAM em jogos (**incluindo anti-cheat**). Oracle mantida como destino final.
+  - [ ] `0.4` Tailscale: instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; Funnel testado em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e imediatamente desligado com `tailscale funnel reset` (`No serve config`). **Achado real:** bots escanearam a URL em segundos via CT logs chegando ao backend como socket `127.0.0.1` (reforça ADR-009). **Pendente:** validar abertura pelo celular no **4G** (com Tailscale do celular desligado) usando servidor temporário (ou contêiner nginx) e rodar `tailscale funnel reset` ao final.
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais.
-  - [ ] `0.7` Travas de custo: cartão virtual com limite baixo e alerta de orçamento ativo na Vercel (e na Oracle quando desbloqueada).
+  - [ ] `0.7` Travas de custo: **confirmado na doc oficial da Vercel (`vercel.com/docs/pricing/spend-management`):** *Spend Management* / alertas de orçamento existem apenas em Pro/Enterprise; o plano gratuito **Hobby aplica limites rígidos (*hard usage caps*) sem cobrança automática**. Pendente confirmar que a conta está em Hobby sem cartão/upgrade (e ativar alerta de US$ 1 na Oracle quando desbloqueada).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
-- [ ] **Sprint 1:** Infraestrutura, `docker-compose.cloud.yml` + override `docker-compose.pc.yml`, `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
-- [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login em memória)
-- [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding, Win32 API, Poller em `127.0.0.1:8080`, firewall Tailscale + WSL)
+- [ ] **Sprint 1:** Infraestrutura, `docker-compose.cloud.yml` (`profiles` no Caddy) + override `docker-compose.pc.yml`, `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
+- [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
+- [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado retornando `503` em GAMING, medição real `container -> worker` antes de fixar firewall)
 - [ ] **Sprint 4:** Automação de deploy, Tailscale Funnel (B1) / Oracle Cloud (final) e backup externo obrigatório (`rclone`)
 - [ ] **Sprint 5:** Web HUD (PWA React com estado `"núcleo offline"`), temas das personas e rotinas de briefing (Cuiabá + *catch-up*)
 - [ ] **Sprint 6:** Integrações (Telegram, Gmail API read-only, Alexa e RAG com pgvector)
@@ -93,19 +93,26 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-005: Conta Oracle Cloud Always Free sob plano PAYG com alerta de orçamento em US$ 1.
 - ADR-006: Protocolo de Governança Multi-IA (Single Source of Truth no Git).
 - ADR-007: Adiantamento do SQL da tabela de conversas para o Sprint 1 (`init.sql`).
-- ADR-008: Núcleo provisório no PC Local (Plano B1 com `docker-compose.pc.yml`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
-- ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, `host.docker.internal:8000` com firewall por interface `vEthernet (WSL*)` + Tailscale, Ollama estritamente em `127.0.0.1:11434`), rate limit de login em memória por cabeçalho real ou usuário (Sprint 2) e modelo local padrão `qwen2.5-coder:7b`.
+- ADR-008: Núcleo provisório no PC Local (Plano B1 com `profiles` no Caddy em `docker-compose.cloud.yml` + override `docker-compose.pc.yml`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
+- ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, medição `container -> worker` na Sprint 3 antes de fixar firewall/loopback, Ollama estritamente em `127.0.0.1:11434`), hardening Sprint 2 (sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global em memória) e modelo local padrão `qwen2.5-coder:7b`.
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama retornando `503` em estado `GAMING`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 30/11/2026 - Claude (Auditor) -> Antigravity (Executor)
-- **Sprint atual:** Pré-Sprint (Passo 0 — ADR-010 registrada; aguardando BIOS `SVM Mode` + WSL2/Docker)
+- **Data / IA:** 30/11/2026 - Antigravity (Executor) aplicando critérios finais da revisão do Claude (`9a5735a`)
+- **Sprint atual:** Pré-Sprint (Passo 0 — DOCUMENTAÇÃO APROVADA pelo Claude; Passo 0 operacional ainda aberto)
 - **Concluido nesta sessao:**
-  - Registrada **ADR-010** aprovada pelo Claude em `docs/DECISOES.md`: desvios controlados dos templates 11.8 (`unload_all_models()` com suporte a embedding via `/api/embed` ou `ollama stop`) e 11.9 (endpoint autenticado `X-API-Key` para proxy Ollama retornando `503` em `GAMING`); restante dos templates segue literal (Regra 8).
+  - Aplicados os critérios extras de Sprint 1–3 e pendências menores da revisão do Claude (`9a5735a`):
+    - **Sprint 1 (ADR-008):** `profiles` no serviço `caddy` em `docker-compose.cloud.yml` para evitar subida no modo B1.
+    - **Sprint 2 (ADR-009):** sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme e rate limit por usuário + global em memória (*PROXY protocol* apenas como opção futura).
+    - **Sprint 3 (ADR-009):** medir origem real do tráfego `container -> worker` no Docker Desktop (loopback vs `vEthernet`) antes de fixar regra final do firewall (worker em `127.0.0.1` no B1 se couber).
+    - **Regra 5:** padronização explícita de Conventional Commits no pré-sprint e `sprintN: resumo` / `feat(sprintN): ...` nas sprints.
+    - **Vercel Hobby (`0.7`):** confirmado na doc oficial (`vercel.com/docs/pricing/spend-management`) que *Spend Management* / alertas existem apenas em Pro/Enterprise; o plano **Hobby** aplica *hard usage caps* gratuitos sem cobrança automática.
+    - **Passo 0.3:** incluído teste de jogos **com anti-cheat** após ativação do `SVM Mode` + WSL2.
 - **Proximo passo exato:**
-  1. Ligar `SVM Mode` na BIOS (Gigabyte B450M AORUS ELITE) + instalar WSL2 (`wsl --install`) + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM em jogo aberto (Passo 0.3).
-  2. Testar Funnel com contêiner nginx ("olá") em `127.0.0.1:8080` pelo celular em 4G com Tailscale desligado e rodar `tailscale funnel reset` ao final (Passo 0.4).
-  3. Criar chaves de API gratuitas no Google AI Studio e na Groq e confirmar limites atuais (Passo 0.6) + trava Vercel (Passo 0.7).
+  1. Conferir virtualização no Gerenciador de Tarefas e ligar `SVM Mode` na BIOS (Gigabyte B450M AORUS ELITE).
+  2. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat).
+  3. Executar teste final do Funnel em **4G** (com Tailscale do celular desligado) usando servidor temporário ou contêiner nginx e rodar `tailscale funnel reset` ao final.
+  4. Criar chaves de API gratuitas no Google AI Studio e Groq + confirmar limites oficiais (`0.6`) e confirmar plano Hobby na Vercel (`0.7`).
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline -n 5`
@@ -115,4 +122,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada por exigência de CNPJ no formulário Brasil (mantida como destino final).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `9a5735a` (anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `6b4a1ce` (anterior a este commit; sem `--amend`)
