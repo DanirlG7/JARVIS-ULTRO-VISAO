@@ -37,7 +37,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório privado remoto no GitHub.
   - [x] `0.2` Ollama nativo (RX 6600): **validado!** Modelo padrão `qwen2.5-coder:7b` (4.8 GB, **`100% GPU`**) e `nomic-embed-text:latest` (335 MB, **`100% GPU`**, 768 dimensões) confirmados via `ollama ps`, com unload < 2s *(achado Sprint 3: `nomic-embed-text` exige `/api/embed` com `input` não vazio + `keep_alive: 0` ou `ollama stop`)*. Modelo `qwen3:8b` já existente foi apenas exploratório; modelo padrão permanece `qwen2.5-coder:7b` (ADR-009).
   - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Diagnóstico BIOS:** `VirtualizationFirmwareEnabled = False` (Ryzen 5 5600 / Gigabyte B450M AORUS ELITE); pendente ligar `SVM Mode` na BIOS, instalar WSL2 + Docker Desktop e testar disputa de RAM em jogos (**incluindo anti-cheat**). Oracle mantida como destino final.
-  - [ ] `0.4` Tailscale: instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; Funnel testado em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e imediatamente desligado com `tailscale funnel reset` (`No serve config`). **Achado real:** bots escanearam a URL em segundos via CT logs chegando ao backend como socket `127.0.0.1` (reforça ADR-009). **Pendente:** validar abertura pelo celular no **4G** (com Tailscale do celular desligado) usando servidor temporário (ou contêiner nginx) e rodar `tailscale funnel reset` ao final.
+  - [x] `0.4` Tailscale: **concluído!** Instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; teste real em **4G** (com Wi-Fi e app Tailscale desligados no celular) abriu `<h1>ola</h1>` via servidor isolado em `127.0.0.1:8080` (`200 OK`) e foi encerrado imediatamente com `tailscale funnel reset` (`No serve config`, pasta temporária removida). *(Achado real de segurança mantido na ADR-009: CT logs atraem bots em segundos com socket local `127.0.0.1`).*
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais.
   - [ ] `0.7` Travas de custo: **confirmado na doc oficial da Vercel (`vercel.com/docs/plans/hobby` e `vercel.com/docs/plans`, verificado em 01/12/2026):** o plano gratuito **Hobby aplica pausa ao exceder o uso** sem cobrança automática (*Spend Management* / alertas existem apenas em Pro/Enterprise). **Aviso:** uma conta Hobby pausada permanece pausada até o próximo ciclo ou ação manual do usuário (embora o consumo de um HUD pessoal seja mínimo). **Cartão virtual com limite baixo:** opcional enquanto tudo operar em R$ 0,00 (obrigatório caso habilite Oracle/provedores pagos). Pendente confirmar conta Vercel em Hobby sem upgrade/cartão.
@@ -98,25 +98,23 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 01/12/2026 - Antigravity (Executor) aplicando correções da auditoria do Claude (`2c13c07`)
-- **Sprint atual:** Pré-Sprint (Passo 0 — correções documentais da revisão do `2c13c07` aplicadas; aguardando testes técnicos e validação final do auditor)
+- **Data / IA:** 01/12/2026 - Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5` e `0.8` concluídos; pendentes `0.3` SVM/WSL2/Docker/RAM, `0.6` e `0.7`)
 - **Concluido nesta sessao:**
-  - Aplicadas as correções da revisão do `2c13c07` pelo Claude (aguardando validação final do auditor):
-    1. **ADR-008 e Sprint 1 (Obrigatória):** `profiles: ["so-oracle"]` movido para o override **`docker-compose.pc.yml`**, mantendo `docker-compose.cloud.yml` 100% literal ao template 11.2 (deploy 11.12 na Oracle permanece funcional); adicionada validação `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`.
-    2. **Item `0.7` (Menor):** atualizadas referências oficiais da Vercel (`vercel.com/docs/plans/hobby` e `vercel.com/docs/plans`, verificado em `01/12/2026`), adotado termo **"pausa ao exceder o uso"** com aviso de conta pausada, e explicitado que cartão virtual fica opcional enquanto operar em R$ 0,00.
-    3. **Regra 5 e ADR-010:** unificado padrão único de commit (Conventional Commits `tipo(escopo): resumo`) e definidos os estados do endpoint de inferência na Sprint 3 (`200` em `IDLE`/`WORK`/`ACTIVE`; `503` em `GAMING` e `ECO`).
+  - Concluído **Passo `0.4` (Tailscale Funnel em 4G)**: servidor temporário isolado em `$env:TEMP\funnel-teste` com `index.html` (`<h1>ola</h1>`) em `127.0.0.1:8080` foi acessado pelo celular em rede **4G** (com Wi-Fi e app Tailscale desligados) retornando `200 OK` com HTTPS válido.
+  - Encerrado imediatamente após o teste com `tailscale funnel reset` (confirmado `No serve config`), servidor HTTP terminado e pasta temporária removida.
+  - Aplicadas anteriormente no commit `d578121` as correções da revisão do `2c13c07` (aguardando validação final do auditor junto aos resultados do Passo 0).
 - **Proximo passo exato:**
-  1. Executar teste do Tailscale Funnel em **4G** (servidor HTTP temporário em `$env:TEMP\funnel-teste` com `index.html`, acesso pelo celular no 4G com Tailscale desligado e `tailscale funnel reset` ao final) — Passo `0.4`.
-  2. Conferir virtualização no Gerenciador de Tarefas e ligar `SVM Mode` na BIOS (Gigabyte B450M AORUS ELITE).
-  3. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat) — Passo `0.3`.
-  4. Criar chaves de API gratuitas no Google AI Studio e Groq + confirmar limites oficiais (`0.6`) e confirmar conta Hobby na Vercel (`0.7`).
+  1. Conferir virtualização no Gerenciador de Tarefas e ligar `SVM Mode` na BIOS da Gigabyte B450M AORUS ELITE (`Del` -> `F2` -> `Tweaker` / `Advanced CPU Settings` -> `SVM Mode = Enabled` -> `F10`, sem atualizar BIOS).
+  2. Instalar `wsl --install` + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM + compatibilidade em jogos (incluindo anti-cheat), enviando print do Gerenciador de Tarefas — Passo `0.3`.
+  3. Criar chaves de API gratuitas no Google AI Studio e Groq + confirmar limites oficiais (`0.6`) e confirmar conta Hobby na Vercel (`0.7`).
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline -n 5`
   - `ollama ps`
-  - `tailscale funnel status`
+  - `& 'C:\Program Files\Tailscale\tailscale.exe' funnel status`
 - **Problemas e bloqueios:**
   - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada no formulário Brasil (mantida como destino final após Plano B1).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `2c13c07` (anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `d578121` (anterior a este commit; sem `--amend`)

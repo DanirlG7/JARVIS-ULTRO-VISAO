@@ -2,6 +2,10 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.0] - 2026-12-01
+### Validado (Passo 0.4)
+- Teste real do **Tailscale Funnel em rede 4G** (com Wi-Fi e app Tailscale desligados no celular) concluído com sucesso (`200 OK` sobre HTTPS válido) e encerrado imediatamente com `tailscale funnel reset` (`No serve config`).
+
 ## [0.1.9] - 2026-12-01
 ### Corrigido / Ajustado (Revisão do `2c13c07`)
 - **ADR-008 / Sprint 1:** `profiles: ["so-oracle"]` do serviço `caddy` movido para o override `docker-compose.pc.yml`, mantendo `docker-compose.cloud.yml` literal ao template 11.2 (validado na Sprint 1 via `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`).
