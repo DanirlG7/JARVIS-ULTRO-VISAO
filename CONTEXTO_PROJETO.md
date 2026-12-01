@@ -10,7 +10,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - *Modo Provisório (Plano B1 / ADR-008 e ADR-009):* Roda no próprio PC via Docker usando arquivo de override **`docker-compose.pc.yml`** (`127.0.0.1:8080:8080`, `mem_limit: 1g`, `.wslconfig` 4 GB, `host.docker.internal:8000` para falar com o worker), exposto via **Tailscale Funnel** (`*.ts.net`, porta pública `443`). Backup externo via `rclone` obrigatório.
   - *Destino Final:* Oracle Cloud Always Free (ARM, 2 OCPUs, 12 GB RAM) com `docker-compose.cloud.yml` + Caddy (HTTPS) + DuckDNS.
 - **02-web-hud:** React + TypeScript + Tailwind CSS (Vite, PWA) hospedado na Vercel. No B1, deve tratar estado `"núcleo offline"`.
-- **03-local-worker:** Python 3.12 nativo no Windows 11. No B1, fala com o núcleo via `CLOUD_CORE_URL=http://127.0.0.1:8080` (com `X-API-Key`). FastAPI (porta `8000`) com firewall restrito a Tailscale (`100.64.0.0/10`) + sub-rede vEthernet WSL. Ollama nativo estritamente em **`127.0.0.1:11434`** (nunca `0.0.0.0`) com RX 6600 (8 GB).
+- **03-local-worker:** Python 3.12 nativo no Windows 11. No B1, fala com o núcleo via `CLOUD_CORE_URL=http://127.0.0.1:8080` (com `X-API-Key`). FastAPI (porta `8000`) com firewall restrito a Tailscale (`100.64.0.0/10`) + interface `vEthernet (WSL*)` (validado na Sprint 3). Ollama nativo estritamente em **`127.0.0.1:11434`** (nunca `0.0.0.0`) com RX 6600 (8 GB).
 - **Rede Privada:** Mesh VPN via Tailscale (`100.64.0.0/10`) interligando PC, nuvem futura e celular (IPs mantidos apenas em `.env`, nunca no Git; notação: `nucleo <-> worker`).
 - **Exposição Pública:** Tailscale Funnel no modo B1 (plano gratuito Personal, portas públicas `443`/`8443`/`10000` -> `127.0.0.1:8080`, exige atributo `funnel` na policy/ACL, sujeito a limite de banda não configurável e não publicado); DuckDNS + Caddy na Oracle.
 
@@ -36,8 +36,8 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 - [ ] **Passo 0 (Em andamento — Validação de Risco):**
   - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório privado remoto no GitHub.
   - [x] `0.2` Ollama nativo (RX 6600): **validado!** Modelo padrão `qwen2.5-coder:7b` (4.8 GB, **`100% GPU`**) e `nomic-embed-text:latest` (335 MB, **`100% GPU`**, 768 dimensões) confirmados via `ollama ps`, com unload < 2s *(achado Sprint 3: `nomic-embed-text` exige `/api/embed` com `input` não vazio + `keep_alive: 0` ou `ollama stop`)*. Modelo `qwen3:8b` já existente foi apenas exploratório; modelo padrão permanece `qwen2.5-coder:7b` (ADR-009).
-  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado; **pendente** instalar WSL2 + Docker Desktop e testar disputa de RAM com jogo aberto. Oracle mantida como destino final.
-  - [ ] `0.4` Tailscale: instalado e autenticado no PC (IP mantido apenas no `.env`). Funnel confirmado na doc oficial (plano gratuito, portas `443`/`8443`/`10000`, atributo `funnel` na policy, limite de banda não publicado). **Pendente:** ativar MagicDNS/HTTPS/Funnel no painel admin, instalar no celular, testar `tailscale ping` e validar acesso ao Funnel em rede 4G.
+  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Diagnóstico BIOS:** `VirtualizationFirmwareEnabled = False` (Ryzen 5 5600 / Gigabyte B450M AORUS ELITE); pendente ligar `SVM Mode` na BIOS, instalar WSL2 + Docker Desktop e testar disputa de RAM em jogo. Oracle mantida como destino final.
+  - [ ] `0.4` Tailscale: instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; Funnel testado em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e imediatamente desligado com `tailscale funnel reset` (`No serve config`). **Achado real:** bots escanearam a URL em segundos via CT logs chegando ao backend como socket `127.0.0.1` (reforça ADR-009). **Pendente:** confirmar abertura pelo celular no 4G (com Tailscale desligado) usando contêiner nginx após subir o Docker.
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais.
   - [ ] `0.7` Travas de custo: cartão virtual com limite baixo e alerta de orçamento ativo na Vercel (e na Oracle quando desbloqueada).
@@ -94,34 +94,31 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-006: Protocolo de Governança Multi-IA (Single Source of Truth no Git).
 - ADR-007: Adiantamento do SQL da tabela de conversas para o Sprint 1 (`init.sql`).
 - ADR-008: Núcleo provisório no PC Local (Plano B1 com `docker-compose.pc.yml`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
-- ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, `host.docker.internal:8000` com firewall Tailscale + WSL, Ollama estritamente em `127.0.0.1:11434`), rate limit de login em memória (Sprint 2) e modelo local padrão `qwen2.5-coder:7b`.
+- ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, `host.docker.internal:8000` com firewall por interface `vEthernet (WSL*)` + Tailscale, Ollama estritamente em `127.0.0.1:11434`), rate limit de login em memória por cabeçalho real ou usuário (Sprint 2) e modelo local padrão `qwen2.5-coder:7b`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 30/11/2026 - Antigravity (Executor) aplicando auditoria do Claude (`888543a` -> APROVADO COM RESSALVAS)
-- **Sprint atual:** Pré-Sprint (Passo 0 — correções documentais da auditoria aplicadas, sem código)
+- **Data / IA:** 30/11/2026 - Antigravity (Executor) aplicando ajustes do Claude + resultados reais do Passo 0.4
+- **Sprint atual:** Pré-Sprint (Passo 0 — ajustes ADR-009 + validação Tailscale/BIOS concluídos, sem código)
 - **Concluido nesta sessao:**
-  - Aplicadas as 7 correções documentais solicitadas pelo Claude:
-    1. Seção 1 atualizada para refletir modo B1 provisório (núcleo não 24/7 enquanto no PC; Oracle como destino final).
-    2. Seção 12 de `docs/GUIA_MESTRE_V4_COMPLETO.txt` anotada marcando os 2 itens de VM/PC desligado como válidos após migração Oracle.
-    3. ADR-008 corrigida para usar override `docker-compose.pc.yml` na Sprint 1 e registrar limite de banda não configurável/não publicado + atributo `funnel` na ACL/policy do Tailscale.
-    4. Status dos Passos `0.2`, `0.3` e `0.4` alinhados ao HANDOFF; modelo local padrão fixado em `qwen2.5-coder:7b` (ADR-009).
-    5. Itens `0.7` (travas de custo / alerta Vercel) e `0.8` restaurados na lista do Passo 0.
-    6. Removidos IP privado Tailscale, hostname e nomes de conta do `CONTEXTO_PROJETO.md` e `CHANGELOG.md` (mantidos exclusivamente fora do Git em `.env`).
-    7. Regra 5 reforçada proibindo `git commit --amend` em commits já enviados ao remoto.
-  - Registrada **ADR-009** em `docs/DECISOES.md`: `CLOUD_CORE_URL=http://127.0.0.1:8080` no B1, rate limit de login em memória, caminho `núcleo (WSL) -> worker (porta 8000) -> Ollama (127.0.0.1:11434)` com firewall Tailscale + WSL e Ollama nunca em `0.0.0.0`.
-  - Mantidos validados do Passo 0: `0.2` (Ollama `qwen2.5-coder:7b` + `nomic-embed-text` 768-dim em `100% GPU` + achado de unload de embedding) e `C:\Users\danie\.wslconfig` criado (4 GB).
+  - Aplicados os 2 ajustes solicitados pelo Claude na **ADR-009** (`docs/DECISOES.md`):
+    1. Firewall da porta `8000` escopado por interface (`-InterfaceAlias "vEthernet (WSL*)"` + Tailscale `100.64.0.0/10`) em vez de sub-rede fixa do WSL, a validar na Sprint 3 (com nota sobre alternativa `networkingMode=mirrored`).
+    2. Rate limit de login em memória validará qual cabeçalho traz o IP real atrás do Funnel na Sprint 2; caso contrário, usará rate limit por usuário com bloqueio progressivo.
+  - Executado teste real do **Passo 0.4 (Tailscale + Funnel)**:
+    - MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; celular conectado e validado com `tailscale ping` (212 ms).
+    - Funnel testado com página HTML estática em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e encerrado em seguida com `tailscale funnel reset` (`No serve config`, porta fechada).
+    - **Achado empírico:** nos logs do servidor temporário, em segundos após emissão do certificado, bots da internet varreram `/.env`, `/.git/config`, `/console/`, `/graphql`, todos chegando ao socket local como `127.0.0.1` — confirmando a crítica do Claude sobre CT logs e rate limit por usuário.
+  - Diagnóstico de hardware para **Passo 0.3**: `VirtualizationFirmwareEnabled = False` no Ryzen 5 5600 / Gigabyte B450M AORUS ELITE (BIOS `F64`); necessário ativar `SVM Mode` na BIOS antes/no reboot do WSL2 + Docker Desktop.
 - **Proximo passo exato:**
-  1. Instalar WSL2 (`wsl --install`) + reiniciar Windows + instalar Docker Desktop e testar disputa de RAM em jogos (Passo 0.3).
-  2. Ativar MagicDNS + HTTPS Certificates + atributo `funnel` na policy do Tailscale, instalar Tailscale no celular, validar `tailscale ping` e testar `tailscale funnel` em rede 4G (Passo 0.4).
-  3. Criar chaves de API gratuitas no Google AI Studio e na Groq e confirmar limites atuais (Passo 0.6).
-  4. Configurar alerta de orçamento na Vercel / cartão virtual com limite baixo (Passo 0.7).
+  1. Ligar `SVM Mode` na BIOS (Gigabyte B450M AORUS ELITE) + instalar WSL2 (`wsl --install`) + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM em jogo aberto (Passo 0.3).
+  2. Testar Funnel com contêiner nginx ("olá") em `127.0.0.1:8080` pelo celular em 4G com Tailscale desligado e rodar `tailscale funnel reset` ao final (Passo 0.4).
+  3. Criar chaves de API gratuitas no Google AI Studio e na Groq e confirmar limites atuais (Passo 0.6) + trava Vercel (Passo 0.7).
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline -n 5`
   - `ollama ps`
   - `tailscale funnel status`
 - **Problemas e bloqueios:**
-  - WSL2 + Docker Desktop pendentes (instalação exige reinicialização do Windows).
+  - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada por exigência de CNPJ no formulário Brasil (mantida como destino final).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `9d962f0` (anterior a este commit de correções da auditoria; sem `--amend`)
+- **Ultimo commit:** `f0f30d9` (anterior a este commit; sem `--amend`)

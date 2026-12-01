@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.1.5] - 2026-11-30
+### Ajustado / Validado (Auditoria Claude do `f0f30d9` + Passo 0.4)
+- Refinamento da **ADR-009** em `docs/DECISOES.md`: firewall da porta `8000` por interface (`-InterfaceAlias "vEthernet (WSL*)"` + Tailscale) em vez de sub-rede fixa do WSL; rate limit de login com validação do cabeçalho de IP real ou bloqueio progressivo por usuário.
+- Registro dos testes reais do **Passo 0.4**: MagicDNS/HTTPS/Funnel ativados, `tailscale ping` PC <-> celular validado (212 ms), teste HTTPS `127.0.0.1:8080` validado e encerrado via `tailscale funnel reset`, mais diagnóstico de `SVM Mode` desativado na BIOS para o **Passo 0.3**.
+
 ## [0.1.4] - 2026-11-30
 ### Corrigido / Adicionado (Auditoria Claude do commit `888543a`)
 - Atualização da Seção 1 do `CONTEXTO_PROJETO.md` refletindo o modo provisório B1 (núcleo não 24/7 enquanto no PC).
