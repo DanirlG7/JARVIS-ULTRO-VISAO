@@ -7,11 +7,13 @@ e o usuário interage através de um Web HUD / PWA (hospedado na Vercel). O proj
 com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 
 ## 2. Arquitetura (Resumo)
-- **01-cloud-core:** Java 21 + Spring Boot 3 + Postgres 16 (pgvector) + Caddy (HTTPS) na Oracle Cloud ARM (2 OCPUs, 12 GB RAM).
-- **02-web-hud:** React + TypeScript + Tailwind CSS (Vite, PWA) hospedado na Vercel.
-- **03-local-worker:** Python 3.12 nativo no Windows 11 (FastAPI + Ollama nativo com RX 6600 8 GB).
-- **Rede Privada:** Mesh VPN via Tailscale (100.64.0.0/10) interligando PC, Oracle VM e celular (notação: nucleo <-> worker).
-- **Exposição Pública:** Subdomínio DuckDNS com terminação TLS automática via Caddy (apenas HUD e webhooks).
+- **01-cloud-core:** Java 21 + Spring Boot 3 + Postgres 16 (pgvector).
+  - *Modo Provisório (Plano B1 / ADR-008):* Roda no próprio PC via Docker (`127.0.0.1:8080:8080`, `mem_limit: 1g`, `.wslconfig` 4 GB) exposto via **Tailscale Funnel** (`*.ts.net`, porta pública `443`). Backup externo via `rclone` obrigatório.
+  - *Destino Final:* Oracle Cloud Always Free (ARM, 2 OCPUs, 12 GB RAM) + Caddy (HTTPS) + DuckDNS.
+- **02-web-hud:** React + TypeScript + Tailwind CSS (Vite, PWA) hospedado na Vercel. No B1, deve tratar estado `"núcleo offline"`.
+- **03-local-worker:** Python 3.12 nativo no Windows 11 (FastAPI porta `8000` restrita ao Tailscale + Ollama nativo `localhost:11434` com RX 6600 8 GB).
+- **Rede Privada:** Mesh VPN via Tailscale (100.64.0.0/10) interligando PC (`100.70.163.121`), nuvem futura e celular (notação: nucleo <-> worker).
+- **Exposição Pública:** Tailscale Funnel (plano gratuito Personal, portas `443`/`8443`/`10000` -> `127.0.0.1:8080`) no modo B1; DuckDNS + Caddy na Oracle.
 
 ## 3. Divisão do Esquadrão Multi-IA
 - **Antigravity (Gemini):** Agente principal executor local e automação contínua. Cria pastas, arquivos, roda testes locais, gerencia Git e executa as sprints operacionais.
@@ -32,12 +34,18 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 9. **Padrão do Worker FastAPI:** No worker Python, declare `app = FastAPI(title="ultron-local-worker", lifespan=lifespan)` logo após a definição da função `lifespan`.
 
 ## 5. Status das Sprints
-- [ ] **Passo 0:** Validação de Risco (VM Oracle ARM com alerta de US$ 1, Ollama nativo na RX 6600 com fallback Vulkan, Tailscale ping)
-- [ ] **Sprint 1:** Infraestrutura, Docker Compose Cloud, Caddyfile e `init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
+- [ ] **Passo 0 (Em andamento — Validação de Risco):**
+  - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório remoto no GitHub (`DanirlG7/JARVIS-ULTRO-VISAO`).
+  - [x] `0.2` Ollama nativo (RX 6600): validado `100% GPU` com `qwen3:8b` (5.6 GB) e unload < 2s via `keep_alive: 0`. *(Pendente baixar `qwen2.5-coder:7b` e `nomic-embed-text`).*
+  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008: Docker no PC + Tailscale Funnel). *(Pendente instalar WSL2 + Docker Desktop + `.wslconfig` 4 GB e testar disputa de RAM em jogos; Oracle segue como destino final).*
+  - [x] `0.4` Tailscale no PC: instalado e autenticado (`cracudo`, IP `100.70.163.121`). Funnel confirmado na doc oficial como gratuito (portas `443`/`8443`/`10000`). *(Pendente ativar MagicDNS/HTTPS + Funnel no painel Tailscale e testar no celular).*
+  - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel).
+  - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação de cotas.
+- [ ] **Sprint 1:** Infraestrutura, Docker Compose (compatível com PC `127.0.0.1:8080` e Oracle), Caddyfile e `init.sql` (inclui tabelas de conversas e `latency_ms` no ledger)
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger)
 - [ ] **Sprint 3:** Worker Windows nativo (Governador de hardware, Win32 API, Poller de fila)
-- [ ] **Sprint 4:** Deploy na Oracle Cloud, Caddy HTTPS e automação de backup (rclone)
-- [ ] **Sprint 5:** Web HUD (PWA React), temas das personas e rotinas de briefing (Cuiabá)
+- [ ] **Sprint 4:** Automação de deploy, Tailscale Funnel (B1) / Oracle Cloud (final) e backup obrigatório (`rclone`)
+- [ ] **Sprint 5:** Web HUD (PWA React com estado `"núcleo offline"`), temas das personas e rotinas de briefing (Cuiabá + *catch-up*)
 - [ ] **Sprint 6:** Integrações (Telegram, Gmail API read-only, Alexa e RAG com pgvector)
 
 ## 6. Modelo de Dados e Esquema de Tabelas
@@ -84,22 +92,31 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-005: Conta Oracle Cloud Always Free sob plano PAYG com alerta de orçamento em US$ 1.
 - ADR-006: Protocolo de Governança Multi-IA (Single Source of Truth no Git).
 - ADR-007: Adiantamento do SQL da tabela de conversas para o Sprint 1 (`init.sql`).
+- ADR-008: Núcleo provisório no PC Local (Plano B1: Docker em `127.0.0.1:8080` + Tailscale Funnel gratuito portas `443`/`8443`/`10000` + `.wslconfig` 4 GB + `rclone` obrigatório), mantendo Oracle como destino final.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 30/11/2026 - Antigravity (Gemini 3.8 Flash)
-- **Sprint atual:** Pré-Sprint (Passo 0 - Governança e Setup Inicial - Revisão 3)
+- **Data / IA:** 30/11/2026 - Claude (Arquiteto/Auditor) + Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — Validação de Risco, Go/No-Go concluído para Plano B1)
 - **Concluido nesta sessao:**
-  - Substituição do resumo pela versão integral `docs/GUIA_MESTRE_V4_COMPLETO.txt` (1145 linhas com 100% dos templates, scripts, tabelas, riscos, FinOps e critérios).
-  - Atualização das referências da regra 1 e 4 para `docs/GUIA_MESTRE_V4_COMPLETO.txt`.
-  - Refinamento da ADR-002 no `docs/DECISOES.md` (Vulkan classificado como "geralmente funciona em Radeon no Windows; validar no Passo 0").
-  - Atualização do `CHANGELOG.md` para v0.1.2.
+  - Confirmado bloqueio no cadastro Oracle Brasil (formulário exige CNPJ sem opção Individual).
+  - Decisão arquitetural do Claude registrada como **ADR-008** em `docs/DECISOES.md`: adotar **Plano B1** (núcleo provisório no PC via Docker) a custo R$ 0,00, mantendo Oracle como destino final; B2 (e2-micro + Neon) e B3 (VPS paga) rejeitados.
+  - **Confirmado na documentação oficial do Tailscale (`tailscale.com/kb/1223/funnel`):** Funnel está incluído em **todos os planos, incluindo o plano gratuito Personal ($0/mês)**, e permite apenas as portas públicas **`443`**, **`8443`** e **`10000`** fazendo proxy para qualquer porta local (ex: `127.0.0.1:8080`).
+  - Validado **Passo 0.2 (Ollama + RX 6600):** `qwen3:8b` (5.6 GB) rodou **`100% GPU`** via `ollama ps` e descarregou em < 2s via `keep_alive: 0`.
+  - Validado **Passo 0.4 (Tailscale no PC):** instalado e autenticado (`cracudo`, IP `100.70.163.121`).
+  - Inventário local do PC: **16 GB RAM total**; WSL2, Docker Desktop e `C:\Users\danie\.wslconfig` ainda **não** estão instalados.
 - **Proximo passo exato:**
-  - Iniciar a execução prática do **Passo 0** (validação de risco):
-    1. Executar Ollama nativo no Windows com `qwen2.5-coder:7b` e `nomic-embed-text`; validar com `ollama ps` se utilizou GPU RX 6600 (se falhar, testar Vulkan).
-    2. Configurar alerta de US$ 1 na console da Oracle e provisionar VM ARM `VM.Standard.A1.Flex`.
-    3. Conectar nós no Tailscale e validar comunicação via `tailscale ping`.
+  1. Instalar WSL2 + Docker Desktop no Windows e criar `C:\Users\danie\.wslconfig` com limite de 4 GB RAM, 4 núcleos e 2 GB swap; testar disputa de RAM com jogo aberto.
+  2. Baixar modelos restantes do Passo 0.2: `ollama pull qwen2.5-coder:7b` e `ollama pull nomic-embed-text`.
+  3. Ativar MagicDNS + HTTPS Certificates no admin console do Tailscale e validar um teste de `tailscale funnel` na porta `443` (e instalar Tailscale no celular para `tailscale ping`).
+  4. Criar chaves de API gratuitas no Google AI Studio e na Groq (Passo 0.6) e registrar limites reais.
+  5. Após fechar o Passo 0 e obter aprovação do usuário/auditor, iniciar o **Sprint 1** (branch `sprint/1-infra-db`).
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline`
-- **Problemas e bloqueios:** Nenhum. Repositório 100% blindado e pronto para o Passo 0.
-- **Ultimo commit:** `3c2e49c` (feat(integrations): adiciona ponteiros CODEX.md, GROK.md, OLLAMA.md e expande provedores)
+  - `git log --oneline -n 5`
+  - `ollama ps`
+  - `& 'C:\Program Files\Tailscale\tailscale.exe' status`
+- **Problemas e bloqueios (pendências):**
+  - WSL2 + Docker Desktop ainda precisam ser instalados no PC (exige reinicialização do Windows após `wsl --install`).
+  - No modo B1 (Sprint 1 e 5): publicar `cloud-core` somente em `127.0.0.1:8080:8080`; HUD na Vercel deve tratar estado `"núcleo offline"`; `BriefingJob` precisa de lógica *catch-up*; backup externo (`rclone`) obrigatório.
+  - Oracle segue como meta futura (tentar novamente via suporte/chat Oracle para conta PF com CPF ou quando disponível).
+- **Ultimo commit:** ver `git log --oneline -n 1` (anterior: `92e6881`)

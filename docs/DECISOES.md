@@ -57,3 +57,17 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 - **Status:** Aprovado
 - **Decisão:** A modelagem das tabelas de conversas (`chat_conversations` e `chat_messages`) fica apenas descrita conceitualmente no `CONTEXTO_PROJETO.md` na etapa de setup. O código SQL correspondente será consolidado junto ao `init.sql` durante a Sprint 1.
 - **Motivo:** Respeitar o congelamento da etapa de pré-código (Passo 0), garantindo que nenhum script SQL ou container de banco seja criado antes da validação de viabilidade.
+
+---
+
+### ADR-008: Núcleo Provisório no PC Local (Plano B1) com Tailscale Funnel
+- **Data:** 30/11/2026
+- **Status:** Aprovado (Ponte Provisória — Oracle Cloud segue como destino final)
+- **Decisão:** Adotar o **Plano B1** (rodar `01-cloud-core` e Postgres 16 + `pgvector` via Docker no próprio PC Windows) a custo R$ 0,00 enquanto o cadastro na Oracle Cloud (bloqueado por exigência de CNPJ no formulário brasileiro) não for desbloqueado. O Plano B2 (Google Cloud `e2-micro` + Neon) foi rejeitado (1 GB RAM insuficiente; Postgres externo viola seção 3.3) e o Plano B3 (VPS paga) foi descartado pela restrição de custo extra R$ 0,00.
+  - **Exposição HTTPS pública (sem domínio pago):** Utilizar **Tailscale Funnel** em vez de Cloudflare Tunnel (que exige domínio próprio para túnel nomeado). Confirmado na documentação oficial (`tailscale.com/kb/1223/funnel`) que o Funnel está incluído em **todos os planos, incluindo o plano gratuito Personal ($0/mês)**, e permite apenas as portas públicas **`443`**, **`8443`** e **`10000`** com certificado TLS válido (`*.ts.net`), dispensando DuckDNS e Caddy enquanto no modo PC.
+  - **Isolamento de portas no PC:** O container `cloud-core` deve publicar exclusivamente em `127.0.0.1:8080:8080` (nunca `0.0.0.0`). O Postgres continua sem `ports` (rede interna Docker) e o Ollama apenas em `localhost:11434`. O Funnel expõe **somente** o núcleo; o worker (porta `8000`) segue restrito à rede Tailscale (`100.64.0.0/10`) com `X-API-Key` em `/api/internal/*`.
+  - **Recursos no PC (16 GB RAM total):** Manter `mem_limit: 1g` no `cloud-core` e configurar `C:\Users\danie\.wslconfig` com limite de 4 GB RAM, 4 núcleos e 2 GB swap para evitar disputa de memória com jogos (validar impacto em jogo no Passo 0).
+  - **PC desligado:** O HUD na Vercel deve exibir estado gracioso `"núcleo offline"` em vez de erro genérico. O `BriefingJob` (06:30 America/Cuiaba) deve implementar lógica de *catch-up* ("briefing atrasado") na inicialização caso o PC seja ligado após o horário.
+  - **Backup obrigatório:** Como PC e disco local passam a ser ponto único de falha no B1, o `pg_dump` diário com cópia externa via `rclone` deixa de ser opcional e torna-se obrigatório.
+  - **Migração futura para Oracle:** Preservar compatibilidade com `docker-compose.cloud.yml` para que a migração futura exija apenas atualização de `.env` e execução do `deploy-oracle.sh`.
+- **Motivo:** Garantir avanço imediato a custo R$ 0,00 sem violar a arquitetura de segurança nem perder portabilidade para a nuvem quando a Oracle for liberada.
