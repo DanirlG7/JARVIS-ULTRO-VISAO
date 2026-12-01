@@ -36,8 +36,8 @@ com travas ativas contra estouro de cotas e consumo desenfreado de APIs.
 ## 5. Status das Sprints
 - [ ] **Passo 0 (Em andamento — Validação de Risco):**
   - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório remoto no GitHub (`DanirlG7/JARVIS-ULTRO-VISAO`).
-  - [x] `0.2` Ollama nativo (RX 6600): validado `100% GPU` com `qwen3:8b` (5.6 GB) e unload < 2s via `keep_alive: 0`. *(Pendente baixar `qwen2.5-coder:7b` e `nomic-embed-text`).*
-  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008: Docker no PC + Tailscale Funnel). *(Pendente instalar WSL2 + Docker Desktop + `.wslconfig` 4 GB e testar disputa de RAM em jogos; Oracle segue como destino final).*
+  - [x] `0.2` Ollama nativo (RX 6600): **100% validado!** `qwen2.5-coder:7b` (4.8 GB) e `nomic-embed-text:latest` (335 MB, 768 dimensões) rodando **`100% GPU`** via `ollama ps`, além de `qwen3:8b` (5.6 GB). Unload validado em < 2s *(achado para Sprint 3: `nomic-embed-text` exige `/api/embed` com `input` não vazio e `keep_alive: 0` ou `ollama stop`, pois `/api/generate` não descarrega modelo de embedding)*.
+  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008: Docker no PC + Tailscale Funnel). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) já criado. *(Pendente instalar WSL2 + Docker Desktop e testar disputa de RAM em jogos; Oracle segue como destino final).*
   - [x] `0.4` Tailscale no PC: instalado e autenticado (`cracudo`, IP `100.70.163.121`). Funnel confirmado na doc oficial como gratuito (portas `443`/`8443`/`10000`). *(Pendente ativar MagicDNS/HTTPS + Funnel no painel Tailscale e testar no celular).*
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel).
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação de cotas.
@@ -95,28 +95,25 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-008: Núcleo provisório no PC Local (Plano B1: Docker em `127.0.0.1:8080` + Tailscale Funnel gratuito portas `443`/`8443`/`10000` + `.wslconfig` 4 GB + `rclone` obrigatório), mantendo Oracle como destino final.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 30/11/2026 - Claude (Arquiteto/Auditor) + Antigravity (Executor)
-- **Sprint atual:** Pré-Sprint (Passo 0 — Validação de Risco, Go/No-Go concluído para Plano B1)
+- **Data / IA:** 30/11/2026 - Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — Validação de Risco, Passo 0.2 100% concluído)
 - **Concluido nesta sessao:**
-  - Confirmado bloqueio no cadastro Oracle Brasil (formulário exige CNPJ sem opção Individual).
-  - Decisão arquitetural do Claude registrada como **ADR-008** em `docs/DECISOES.md`: adotar **Plano B1** (núcleo provisório no PC via Docker) a custo R$ 0,00, mantendo Oracle como destino final; B2 (e2-micro + Neon) e B3 (VPS paga) rejeitados.
-  - **Confirmado na documentação oficial do Tailscale (`tailscale.com/kb/1223/funnel`):** Funnel está incluído em **todos os planos, incluindo o plano gratuito Personal ($0/mês)**, e permite apenas as portas públicas **`443`**, **`8443`** e **`10000`** fazendo proxy para qualquer porta local (ex: `127.0.0.1:8080`).
-  - Validado **Passo 0.2 (Ollama + RX 6600):** `qwen3:8b` (5.6 GB) rodou **`100% GPU`** via `ollama ps` e descarregou em < 2s via `keep_alive: 0`.
-  - Validado **Passo 0.4 (Tailscale no PC):** instalado e autenticado (`cracudo`, IP `100.70.163.121`).
-  - Inventário local do PC: **16 GB RAM total**; WSL2, Docker Desktop e `C:\Users\danie\.wslconfig` ainda **não** estão instalados.
+  - Baixados e validados no Ollama nativo (RX 6600): `qwen2.5-coder:7b` (4.8 GB, **`100% GPU`**) e `nomic-embed-text:latest` (335 MB, **`100% GPU`**, **768 dimensões** confirmadas).
+  - Descoberta prática para o Sprint 3 (`resource_governor.py`): `/api/generate` com `keep_alive: 0` descarrega modelos generativos em < 2s, mas modelos de embedding (`nomic-embed-text`) precisam de `/api/embed` com `input` não vazio e `keep_alive: 0` (ou `ollama stop`) para liberar a VRAM.
+  - Criado `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap, `localhostForwarding=true`) para limitar o WSL2/Docker antes da instalação.
+  - Integração nativa do GitHub no Claude confirmada para `DanirlG7/JARVIS-ULTRO-VISAO` (repositório privado).
 - **Proximo passo exato:**
-  1. Instalar WSL2 + Docker Desktop no Windows e criar `C:\Users\danie\.wslconfig` com limite de 4 GB RAM, 4 núcleos e 2 GB swap; testar disputa de RAM com jogo aberto.
-  2. Baixar modelos restantes do Passo 0.2: `ollama pull qwen2.5-coder:7b` e `ollama pull nomic-embed-text`.
-  3. Ativar MagicDNS + HTTPS Certificates no admin console do Tailscale e validar um teste de `tailscale funnel` na porta `443` (e instalar Tailscale no celular para `tailscale ping`).
-  4. Criar chaves de API gratuitas no Google AI Studio e na Groq (Passo 0.6) e registrar limites reais.
-  5. Após fechar o Passo 0 e obter aprovação do usuário/auditor, iniciar o **Sprint 1** (branch `sprint/1-infra-db`).
+  1. Instalar WSL2 (`wsl --install`) + reiniciar Windows + instalar Docker Desktop e testar impacto de RAM em jogos (Passo 0.3 / B1).
+  2. Ativar MagicDNS + HTTPS Certificates no admin console do Tailscale e validar teste de `tailscale funnel` na porta `443` + instalar Tailscale no celular (`tailscale ping`).
+  3. Criar chaves de API gratuitas no Google AI Studio e na Groq (Passo 0.6) e registrar cotas reais.
+  4. Após fechar o Passo 0 e aprovação do auditor/usuário, abrir branch `sprint/1-infra-db`.
 - **Comandos para validar:**
   - `git status`
   - `git log --oneline -n 5`
-  - `ollama ps`
+  - `ollama list` e `ollama ps`
   - `& 'C:\Program Files\Tailscale\tailscale.exe' status`
 - **Problemas e bloqueios (pendências):**
-  - WSL2 + Docker Desktop ainda precisam ser instalados no PC (exige reinicialização do Windows após `wsl --install`).
-  - No modo B1 (Sprint 1 e 5): publicar `cloud-core` somente em `127.0.0.1:8080:8080`; HUD na Vercel deve tratar estado `"núcleo offline"`; `BriefingJob` precisa de lógica *catch-up*; backup externo (`rclone`) obrigatório.
-  - Oracle segue como meta futura (tentar novamente via suporte/chat Oracle para conta PF com CPF ou quando disponível).
-- **Ultimo commit:** ver `git log --oneline -n 1` (anterior: `92e6881`)
+  - WSL2 + Docker Desktop ainda precisam ser instalados no PC (exige reinicialização do Windows).
+  - Sprint 3 (`resource_governor.py`): garantir unload de modelos de embedding via `/api/embed` (ou `ollama stop`) além de `/api/generate`.
+  - No modo B1 (Sprint 1 e 5): publicar `cloud-core` somente em `127.0.0.1:8080:8080`; HUD na Vercel deve tratar `"núcleo offline"`; `BriefingJob` com *catch-up*; backup externo (`rclone`) obrigatório.
+- **Ultimo commit:** ver `git log --oneline -n 1` (anterior: `888543a`)
