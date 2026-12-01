@@ -95,19 +95,13 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-007: Adiantamento do SQL da tabela de conversas para o Sprint 1 (`init.sql`).
 - ADR-008: Núcleo provisório no PC Local (Plano B1 com `docker-compose.pc.yml`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
 - ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, `host.docker.internal:8000` com firewall por interface `vEthernet (WSL*)` + Tailscale, Ollama estritamente em `127.0.0.1:11434`), rate limit de login em memória por cabeçalho real ou usuário (Sprint 2) e modelo local padrão `qwen2.5-coder:7b`.
+- ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama retornando `503` em estado `GAMING`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 30/11/2026 - Antigravity (Executor) aplicando ajustes do Claude + resultados reais do Passo 0.4
-- **Sprint atual:** Pré-Sprint (Passo 0 — ajustes ADR-009 + validação Tailscale/BIOS concluídos, sem código)
+- **Data / IA:** 30/11/2026 - Claude (Auditor) -> Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — ADR-010 registrada; aguardando BIOS `SVM Mode` + WSL2/Docker)
 - **Concluido nesta sessao:**
-  - Aplicados os 2 ajustes solicitados pelo Claude na **ADR-009** (`docs/DECISOES.md`):
-    1. Firewall da porta `8000` escopado por interface (`-InterfaceAlias "vEthernet (WSL*)"` + Tailscale `100.64.0.0/10`) em vez de sub-rede fixa do WSL, a validar na Sprint 3 (com nota sobre alternativa `networkingMode=mirrored`).
-    2. Rate limit de login em memória validará qual cabeçalho traz o IP real atrás do Funnel na Sprint 2; caso contrário, usará rate limit por usuário com bloqueio progressivo.
-  - Executado teste real do **Passo 0.4 (Tailscale + Funnel)**:
-    - MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; celular conectado e validado com `tailscale ping` (212 ms).
-    - Funnel testado com página HTML estática em `127.0.0.1:8080` (`HTTP/1.1 200 OK`) e encerrado em seguida com `tailscale funnel reset` (`No serve config`, porta fechada).
-    - **Achado empírico:** nos logs do servidor temporário, em segundos após emissão do certificado, bots da internet varreram `/.env`, `/.git/config`, `/console/`, `/graphql`, todos chegando ao socket local como `127.0.0.1` — confirmando a crítica do Claude sobre CT logs e rate limit por usuário.
-  - Diagnóstico de hardware para **Passo 0.3**: `VirtualizationFirmwareEnabled = False` no Ryzen 5 5600 / Gigabyte B450M AORUS ELITE (BIOS `F64`); necessário ativar `SVM Mode` na BIOS antes/no reboot do WSL2 + Docker Desktop.
+  - Registrada **ADR-010** aprovada pelo Claude em `docs/DECISOES.md`: desvios controlados dos templates 11.8 (`unload_all_models()` com suporte a embedding via `/api/embed` ou `ollama stop`) e 11.9 (endpoint autenticado `X-API-Key` para proxy Ollama retornando `503` em `GAMING`); restante dos templates segue literal (Regra 8).
 - **Proximo passo exato:**
   1. Ligar `SVM Mode` na BIOS (Gigabyte B450M AORUS ELITE) + instalar WSL2 (`wsl --install`) + Docker Desktop (`.wslconfig` 4 GB já criado) e testar disputa de RAM em jogo aberto (Passo 0.3).
   2. Testar Funnel com contêiner nginx ("olá") em `127.0.0.1:8080` pelo celular em 4G com Tailscale desligado e rodar `tailscale funnel reset` ao final (Passo 0.4).
@@ -121,4 +115,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `SVM Mode` desligado na BIOS bloqueia WSL2/Docker Desktop até o usuário ativar no reboot.
   - Oracle bloqueada por exigência de CNPJ no formulário Brasil (mantida como destino final).
   - Limites atuais das APIs gratuitas (Google AI Studio e Groq) ainda não confirmados.
-- **Ultimo commit:** `f0f30d9` (anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `9a5735a` (anterior a este commit; sem `--amend`)

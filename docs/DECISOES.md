@@ -83,3 +83,14 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   3. **Rate Limit de Login (Sprint 2):** Implementar proteção de rate limit no endpoint `POST /api/auth/login` **em memória** no próprio Spring Boot (sem adicionar dependências externas ou Redis). Atrás do Funnel, o IP do socket TCP chega ao backend como `127.0.0.1` (confirmado em teste real no Passo 0.4, onde bots de varredura apareceram como `127.0.0.1`), portanto limitar por IP do socket viraria bloqueio global. Na Sprint 2, validar qual cabeçalho HTTP traz o IP real do cliente (ex.: `X-Forwarded-For`); se não houver cabeçalho confiável, aplicar **rate limit por usuário com bloqueio progressivo** (adequado para login de usuário único).
   4. **Modelo local padrão:** Mantido **`qwen2.5-coder:7b`** como modelo local oficial (`ollama-qwen-7b`), alinhado ao `init.sql` do guia (com `nomic-embed-text` para embeddings de 768 dimensões). O `qwen3:8b` já existente na máquina foi usado apenas no teste exploratório inicial; qualquer troca futura de modelo padrão exigirá nova ADR.
 - **Motivo:** Fechar brechas de superfície de ataque no modo B1 (força bruta automatizada por bots após emissão do certificado em CT logs, quebra de firewall pós-reboot no WSL e exposição do Ollama em `0.0.0.0`) sem adicionar novas dependências.
+
+---
+
+### ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3)
+- **Data:** 30/11/2026
+- **Status:** Aprovado
+- **Decisão:**
+  1. `unload_all_models()` (11.8) mantém `/api/ps` + `/api/generate` com `keep_alive: 0` para modelos generativos e passa a descarregar modelos de embedding via `POST /api/embed` com `input` não vazio e `keep_alive: 0` (ou `ollama stop <modelo>`), com timeout curto e falhas ignoradas como no template.
+  2. O worker ganha um endpoint de inferência autenticado (`X-API-Key`, mesmo `require_key` do 11.9) para o núcleo em contêiner usar o Ollama sem expô-lo. Retorna 503 em estado GAMING.
+  3. Todo o restante dos templates segue literal (regra 8).
+- **Motivo:** Achado do Passo 0.2 (embedding não descarrega por `/api/generate`) e necessidade do caminho núcleo -> worker -> Ollama da ADR-009.

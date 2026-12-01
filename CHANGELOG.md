@@ -2,6 +2,10 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.1.6] - 2026-11-30
+### Adicionado
+- Registro da **ADR-010** em `docs/DECISOES.md` e `CONTEXTO_PROJETO.md`: desvios controlados dos templates 11.8 (`unload_all_models()` com suporte a embedding via `/api/embed` ou `ollama stop`) e 11.9 (endpoint autenticado `X-API-Key` para proxy Ollama retornando `503` em `GAMING`).
+
 ## [0.1.5] - 2026-11-30
 ### Ajustado / Validado (Auditoria Claude do `f0f30d9` + Passo 0.4)
 - Refinamento da **ADR-009** em `docs/DECISOES.md`: firewall da porta `8000` por interface (`-InterfaceAlias "vEthernet (WSL*)"` + Tailscale) em vez de sub-rede fixa do WSL; rate limit de login com validação do cabeçalho de IP real ou bloqueio progressivo por usuário.
