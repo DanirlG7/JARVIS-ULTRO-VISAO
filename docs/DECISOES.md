@@ -110,7 +110,7 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 
 ### ADR-011: Cotas por requisição e classificação de dados (Sprints 1–2)
 - **Data:** 01/12/2026
-- **Status:** Proposto (texto aprovado pelo auditor Claude em 01/12/2026; promoção para `Aprovado` depende de decisão do usuário)
+- **Status:** Aprovado (texto aprovado pelo auditor Claude e promoção autorizada pelo usuário em 01/12/2026)
 - **Decisão:**
   1. `ai_providers_pool` passa a ter **uma linha por modelo** e ganha colunas para os limites reais: `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`. Seeds com os valores verificados em `01/12/2026` (fonte: painel da conta), a reconferir mensalmente. Limites ficam no banco, nunca no código.
   2. `ai_token_ledger` passa a contar **tentativas e respostas `429`** (rate limit) além de tokens/latência; o `ResourceQuotaGovernor` alerta aos 80% do limite **mais restritivo** entre tokens e requisições, e escolhe o provedor considerando RPD.

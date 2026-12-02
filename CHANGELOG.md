@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.8] - 2026-12-01
+### Aprovado / Atualizado (ADR-011)
+- **ADR-011 promovida a `Aprovado`:** decisão oficial autorizada pelo usuário em `01/12/2026` após aprovação do texto pelo auditor Claude, enviada para `origin/main`.
+- **Regra 2 preservada:** limpeza de `GROK_API_KEY=` no `.env` local e confirmação visual nos painéis das APIs mantidas estritamente a cargo do usuário.
+
 ## [0.2.7] - 2026-12-01
 ### Aprovado / Atualizado (Auditoria Claude de 0860eed..8dc7b0d)
 - **Push liberado e concluído:** commits `5707932`..`8dc7b0d` aprovados pelo auditor e enviados para `origin/main` (sem `--amend`).

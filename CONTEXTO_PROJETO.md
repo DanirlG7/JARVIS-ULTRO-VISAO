@@ -112,22 +112,20 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-008: Núcleo provisório no PC Local (Plano B1 mantendo `docker-compose.cloud.yml` literal + override `docker-compose.pc.yml` com `caddy.profiles: ["so-oracle"]`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
 - ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, medição `container -> worker` na Sprint 3 antes de fixar firewall/loopback, Ollama estritamente em `127.0.0.1:11434`), hardening Sprint 2 (sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global em memória) e modelo local padrão `qwen2.5-coder:7b`.
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
-- ADR-011 (Proposto — texto aprovado pelo auditor em 01/12/2026; promoção aguarda usuário): **uma linha por modelo** em `ai_providers_pool` + colunas (`daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger`, roteamento `ResourceQuotaGovernor` pelo limite mais restritivo (80% tokens ou RPD, padrão `Flash Lite`, `8K TPM` validado na Groq) e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
+- ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool` + colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger`, roteamento `ResourceQuotaGovernor` pelo limite mais restritivo (80% tokens ou RPD, padrão `Flash Lite`, `8K TPM` validado na Groq) e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 01/12/2026 - Claude (Auditor, revisão `0860eed..8dc7b0d`) -> Antigravity (Executor)
-- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.3` e `0.6` abertos; Sprint 1 bloqueada até `0.3` e `0.6` fecharem e o usuário autorizar)
+- **Data / IA:** 01/12/2026 - Antigravity (Executor) -> próximo: Passo `0.6` (fechamento pelo usuário) e Passo `0.3` (Momento 3)
+- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.3` e `0.6` abertos; `ADR-011` aprovada; Sprint 1 bloqueada até `0.3` e `0.6` fecharem e o usuário autorizar)
 - **Concluido nesta sessao:**
-  - **Auditoria Claude de `0860eed..8dc7b0d` incorporada:**
-    - Commits `e8d2f2f`, `4e99e25` e `8dc7b0d` aprovados e enviados para `origin/main` (`git push` concluído sem `--amend`).
-    - Texto da **ADR-011** aprovado pelo auditor e atualizado em [docs/DECISOES.md](docs/DECISOES.md) com os 2 acréscimos obrigatórios (**uma linha por modelo** em `ai_providers_pool`; contar **tentativas e `429`** no `ai_token_ledger`), mantida em `Proposto` até decisão do usuário de promover a `Aprovado`.
-  - **Avaliação de `autoMemoryReclaim` (doc oficial Microsoft `learn.microsoft.com/en-us/windows/wsl/wsl-config`):** confirmada existência sob `[experimental]` com valores `disabled`, `gradual` (recuperação gradual de cache ocioso) e `dropCache` (liberação imediata, exigindo `wsl --shutdown`). Adoção em `.wslconfig` exige nova ADR por alterar o template `11.1`.
+  - **ADR-011 promovida para `Aprovado`** em [docs/DECISOES.md](docs/DECISOES.md) e [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md) com autorização expressa do usuário (`01/12/2026`).
+  - **Regra 2 preservada sem exceções no item 1 (`0.6`):** não lemos, editamos nem inspecionamos `.env` nem painéis com chaves; fornecidos comandos locais para o usuário zerar `GROK_API_KEY=` e confirmar ausência das chaves antigas nos painéis.
 - **Pendencias para fechar `0.3` (Go/No-Go do Plano B1) e `0.6`:**
-  - **`0.3` (alerta de RAM — critério `>= 2 GB` livres NÃO atendido ainda):** no Momento 2 havia apenas `0.90 GB` livres *sem* jogo, e `vmmemWSL` retém `~1.45 GB` após parar os contêineres. Executar **Momento 3** (contêineres descartáveis rodando + apps habituais abertos + **Valorant** primeiro + **1 jogo**) registrando RAM livre, FPS, comportamento do Vanguard/anti-cheat e `ollama ps` vazio para decidir **Go/No-Go do B1** (e se avalia `autoMemoryReclaim` via nova ADR). Confirmar também `"Start Docker Desktop when you sign in"` desmarcado.
-  - **`0.6` (fechamento):** (a) Regra 2 mantida sem exceções (testes de chave só pelo usuário); (b) remover valor duplicado de `GROK_API_KEY=` no `.env` local; (c) nenhuma chave nova passou pelo chat (sem nova rotação necessária); (d) provar chaves antigas fora do ar pelo painel (`aistudio.google.com/apikey` e `console.groq.com/keys` sem as antigas listadas; `curl` opcional).
+  - **`0.6` (aguardando apenas ação do usuário no PC/painel):** (1) remover valor duplicado em `GROK_API_KEY=` no `.env` local; (2) confirmar pelos painéis (`aistudio.google.com/apikey` e `console.groq.com/keys`) que só as chaves novas estão ativas e as antigas foram revogadas/removidas.
+  - **`0.3` (alerta de RAM — critério `>= 2 GB` livres NÃO atendido ainda):** executar **Momento 3** (contêineres descartáveis rodando + apps habituais abertos + **Valorant** primeiro + **1 jogo**) registrando RAM livre, FPS, comportamento do Vanguard/anti-cheat e `ollama ps` vazio para decidir **Go/No-Go do B1** (e se avalia `autoMemoryReclaim` via nova ADR). Confirmar também `"Start Docker Desktop when you sign in"` desmarcado.
   - **Vercel (antes da Sprint 5):** apagar Blob Store ocioso (`2,680 / 2K`, `"Limits Exceeded"` até `28/12/2026`) e reconfirmar ausência de pausa no time.
 - **Proximo passo exato:**
-  1. Usuário decidir promoção da `ADR-011` (`Proposto` -> `Aprovado`) + remover `GROK_API_KEY=` duplicado no `.env` local + confirmar pelo painel que as 2 chaves antigas estão ausentes/revogadas (fechando `0.6`).
+  1. Usuário executar localmente a limpeza de `GROK_API_KEY=` no `.env` e confirmar pelos painéis do Google AI Studio e da Groq que as chaves antigas sumiram (fechando `0.6`).
   2. Executar **Momento 3** do `0.3` (**Valorant** + **1 jogo**, com contêineres descartáveis rodando e apps habituais abertos), registrando RAM livre (`>= 2 GB`?), FPS, anti-cheat e `ollama ps` vazio para decidir **Go/No-Go do Plano B1** (e eventual ADR para `autoMemoryReclaim`).
 - **Comandos para validar:**
   - `git status`
@@ -139,8 +137,7 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `ollama ps`
 - **Problemas e bloqueios:**
   - `0.3` em risco de RAM no modo B1 (`0.90 GB` livres no Momento 2 sem jogo; `vmmemWSL` ~2x uso dos contêineres e retém `~1.45 GB` em repouso) — Momento 3 decide Go/No-Go.
-  - `0.6` aguardando remoção de `GROK_API_KEY` duplicada do `.env` e confirmação pelo painel de que as chaves antigas estão fora do ar.
+  - `0.6` aguardando usuário zerar `GROK_API_KEY=` no `.env` e confirmar painéis sem as chaves antigas.
   - Blob Store na Vercel com `"Limits Exceeded"` até `28/12/2026` (apagar se ocioso e reconfirmar antes da Sprint 5).
-  - `ADR-011` aguardando promoção de `Proposto` para `Aprovado` pelo usuário.
   - Oracle bloqueada no formulário Brasil (mantida como destino final após Plano B1).
-- **Ultimo commit:** `8dc7b0d` (sincronizado com `origin/main`; anterior a este commit; sem `--amend`)
+- **Ultimo commit:** `e633bed` (local; anterior a este commit; sem `--amend`)
