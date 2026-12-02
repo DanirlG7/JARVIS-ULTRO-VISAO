@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.7] - 2026-12-01
+### Aprovado / Atualizado (Auditoria Claude de 0860eed..8dc7b0d)
+- **Push liberado e concluído:** commits `5707932`..`8dc7b0d` aprovados pelo auditor e enviados para `origin/main` (sem `--amend`).
+- **ADR-011 (texto aprovado; `Proposto` até decisão do usuário):** acrescidos dois requisitos do auditor — **uma linha por modelo** em `ai_providers_pool` e contagem de **tentativas e `429`** no `ai_token_ledger`.
+- **Passo `0.3` (alerta de RAM e `autoMemoryReclaim`):** registrado que o critério `>= 2 GB` livres ainda não foi atendido (`0.90 GB` livres no Momento 2 *sem* jogo; `vmmemWSL` retém `~1.45 GB` após parar contêineres); verificada na doc oficial Microsoft (`learn.microsoft.com/en-us/windows/wsl/wsl-config`) a opção `[experimental] autoMemoryReclaim=gradual|dropCache` (+ `wsl --shutdown`), que exigirá nova ADR se adotada por alterar o template `11.1`.
+- **Passo `0.6`:** explicitada preservação estrita da Regra 2 (testes de chave só pelo usuário; nenhuma chave nova passou pelo chat), pendência de limpar `GROK_API_KEY=` duplicado no `.env` local e opção de comprovar revogação das antigas pelo painel (`curl` opcional).
+
 ## [0.2.6] - 2026-12-01
 ### Verificado (Passo 0.6 parcial — rotação local e faturamento Google)
 - **Chaves novas e `.env` local:** confirmado `.env` existente e ignorado pelo Git (`.gitignore:2:.env`), `.env.example` limpo, e testes locais com **`Gemini_NOVA HTTP 200`** e **`Groq_NOVA HTTP 200`**.
