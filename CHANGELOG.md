@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.9] - 2026-12-01
+### Registrado (Passo 0.6 — higiene .env e User Override)
+- **Limpeza local do `.env`:** confirmado `GEMINI len=53 | GROQ len=56 | GROK len=0` (linha `GROK_API_KEY=` zerada pelo usuário).
+- **Conferência dos painéis (`0.6`):** print do Google AI Studio mostrou chave de `30/11/2026` ainda ativa (não revogada), e print da Groq mostrou chave `ULTRON` (final cortado). Usuário optou explicitamente por **"usar mesmo assim"** (*user override* registrado sem marcar `[x]` unilateralmente; risco financeiro R$ 0,00 sem faturamento, Git 100% limpo, aguardando parecer do auditor Claude).
+
 ## [0.2.8] - 2026-12-01
 ### Aprovado / Atualizado (ADR-011)
 - **ADR-011 promovida a `Aprovado`:** decisão oficial autorizada pelo usuário em `01/12/2026` após aprovação do texto pelo auditor Claude, enviada para `origin/main`.
