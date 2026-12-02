@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.3.0] - 2026-12-01
+### Consolidado (Passo 0 — User Override no 0.3 e Handoff para Auditoria Final)
+- **`User Override` no Passo `0.3`:** usuário optou por dispensar a execução do teste em jogos (**Momento 3** — Valorant + 1 jogo) para concluir o Passo 0, assumindo o risco operacional de `16 GB` RAM (`0.90 GB` livres no Momento 2 *sem* jogo) e ausência de teste prévio de anti-cheat, com mitigação de desligar o Docker Desktop ao jogar.
+- **Handoff de encerramento do Passo 0:** `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo], `0.8` e `ADR-011` concluídos/aprovados; `0.3` e `0.6` registrados com *User Overrides* explícitos aguardando parecer final do auditor Claude para liberar a abertura da branch `sprint/1-infra-db`.
+
 ## [0.2.9] - 2026-12-01
 ### Registrado (Passo 0.6 — higiene .env e User Override)
 - **Limpeza local do `.env`:** confirmado `GEMINI len=53 | GROQ len=56 | GROK len=0` (linha `GROK_API_KEY=` zerada pelo usuário).
