@@ -105,3 +105,16 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - Cobertura com testes automatizados dos cenários **`401`**, **`503`** (`GAMING` e `ECO`) e **`200`**.
   3. Todo o restante dos templates segue literal (regra 8).
 - **Motivo:** Achado do Passo 0.2 (embedding não descarrega por `/api/generate`) e necessidade do caminho núcleo -> worker -> Ollama da ADR-009 com superfície e política de estados explícitas.
+
+---
+
+### ADR-011: Cotas por requisição e classificação de dados (Sprints 1–2)
+- **Data:** 01/12/2026
+- **Status:** Proposto
+- **Decisão:**
+  1. `ai_providers_pool` ganha colunas para os limites reais: `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`. Seeds com os valores verificados em `01/12/2026` (fonte: painel da conta), a reconferir mensalmente. Limites ficam no banco, nunca no código.
+  2. O `ResourceQuotaGovernor` alerta aos 80% do limite **mais restritivo** entre tokens e requisições, e escolhe o provedor considerando RPD.
+  3. Provedor padrão do AI Studio na Sprint 2: um modelo da faixa de maior cota diária (`Flash Lite`). Modelos de cota baixa (`20 RPD`) ficam fora do roteamento do dia a dia. A Arena de Debate completa gasta 3 chamadas e deve contar contra o RPD.
+  4. Groq: limite de TPM por requisição (`8K`) deve ser validado no tamanho do prompt antes de enviar.
+  5. **Dados sensíveis (e-mails, faturas, arquivos pessoais) nunca vão para provedores `FREE_POOL`**, porque o nível gratuito pode usar os dados para treino (já previsto na seção 6 do guia). Triagem de Gmail na Sprint 6 usa só o Ollama local.
+- **Motivo:** Os limites reais não cabem no esquema do template 11.4 (que possui apenas `daily_token_limit`), e adicionar colunas altera o template (exigindo ADR pela Regra 8).

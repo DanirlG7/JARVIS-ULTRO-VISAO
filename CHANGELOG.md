@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.3] - 2026-12-01
+### Adicionado / Ajustado (Auditoria Claude do 645f924)
+- **ADR-011 (`Proposto`):** adicionada em `docs/DECISOES.md` e resumida em `CONTEXTO_PROJETO.md` prevendo colunas por requisição/minuto em `ai_providers_pool` (`daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), roteamento pelo limite mais restritivo (RPD/tokens), modelo padrão `Flash Lite`, validação de `8K TPM` na Groq e restrição de dados sensíveis estritamente ao Ollama local.
+- **Critérios de incidente e disponibilidade (`0.6` e `0.7`):** formalizados os 5 requisitos de encerramento do `0.6` (revogação, novas chaves em `.env` local, confirmação de falha das antigas, projeto Google sem faturamento e `git log --all -G"gsk_|AQ\."` vazio) e separado o risco de pausa/disponibilidade na Vercel (Blob `2.7K / 2K`) para checagem antes da Sprint 5.
+- **Varredura de histórico:** confirmado que `git log --all --oneline -G"gsk_|AQ\."` e `git log --all --oneline -G"tail[a-z0-9]+\.ts\.net"` retornam vazios; push mantido bloqueado até auditoria final do histórico pelo Claude.
+
 ## [0.2.2] - 2026-12-01
 ### Verificado / Adicionado (Passo 0.3, 0.6 e 0.7)
 - **Passo `0.3`:** registrado `VirtualizationFirmwareEnabled = True` no `AMD Ryzen 5 5600 6-Core Processor` (`SVM Mode` ativo na BIOS); confirmado localmente que WSL2 (`wsl --status`) e Docker Desktop (`C:\Program Files\Docker\Docker\Docker Desktop.exe`) ainda estão ausentes e `winget` está disponível.
