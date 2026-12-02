@@ -39,24 +39,9 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Diagnóstico BIOS:** `VirtualizationFirmwareEnabled = True` confirmado em `01/12/2026` (`AMD Ryzen 5 5600 6-Core Processor`, `SVM Mode` ativo); pendente instalar WSL2 (`wsl --install` + reboot) + Docker Desktop e testar disputa de RAM em jogos (**incluindo anti-cheat**) com contêineres descartáveis. Oracle mantida como destino final.
   - [x] `0.4` Tailscale: **concluído!** Instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; teste real em **4G** (com Wi-Fi e app Tailscale desligados no celular) abriu `<h1>ola</h1>` via servidor isolado em `127.0.0.1:8080` (`200 OK`) e foi encerrado imediatamente com `tailscale funnel reset` (`No serve config`, pasta temporária removida). *(Achado real de segurança mantido na ADR-009: CT logs atraem bots em segundos com socket local `127.0.0.1`).*
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
-  - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais: **limites reais da conta verificados em `01/12/2026`** (ver resumo abaixo; reconferir mensalmente). **Incidente e critérios para fechar `0.6`:** chaves enviadas por engano em texto claro no chat — só fecha após (a) revogar as chaves antigas, (b) gerar chaves novas no `.env` local (fora do chat/Git), (c) confirmar que as antigas falham, (d) confirmar projeto Google sem faturamento vinculado e (e) `git log --all -G"gsk_|AQ\."` vazio.
-  - [x] `0.7` Travas de custo: **fechado para proteção de custo em `01/12/2026`** (`vercel.com`): plano **Hobby ativo**, **sem método de pagamento/cartão cadastrado**, AI Gateway Credit `$0.00` (`Auto-reload Off`) e *Spend Management* indisponível no Hobby (risco de cobrança = R$ 0,00). **Risco separado de disponibilidade (Sprint 5):** o painel exibe `"Exceeded free resources"` (`Blob Advanced Operations 2.7K / 2K`), e uma conta Hobby que excede o uso gratuito pode ficar pausada indefinidamente até ação do usuário (`vercel.com/docs/functions/usage-and-pricing/legacy-pricing`). Antes da Sprint 5, confirmar que a conta não está pausada ou restrita (se estiver, a hospedagem do HUD vira decisão arquitetural a registrar).
+  - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais: **limites reais da conta verificados em `01/12/2026`** (ver Seção `6.1` abaixo; reconferir mensalmente). **Incidente e critérios para fechar `0.6`:** chaves enviadas por engano em texto claro no chat — só fecha após (a) revogar as chaves antigas, (b) gerar chaves novas no `.env` local (fora do chat/Git), (c) confirmar que as antigas falham, (d) confirmar projeto Google sem faturamento vinculado e (e) `git log --all -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"` vazio.
+  - [x] `0.7` Travas de custo: **fechado para proteção de custo em `01/12/2026`** (`vercel.com`): plano **Hobby ativo**, **sem método de pagamento/cartão cadastrado**, AI Gateway Credit `$0.00` (`Auto-reload Off`) e *Spend Management* indisponível no Hobby (risco de cobrança = R$ 0,00). **Risco separado de disponibilidade (Sprint 5):** conferido no painel em `01/12/2026` que **não há banner de `paused`/`suspended` no time**; o alerta `"Exceeded free resources"` refere-se a **1 Blob Store público** (`2,680 / 2K` Blob Advanced Operations, `"Limits Exceeded"`, retomada em `28/12/2026`). Recomendado apagar o Blob Store se não estiver mais em uso e reconfirmar antes da Sprint 5 que a conta segue sem pausa/restrição (`vercel.com/docs/functions/usage-and-pricing/legacy-pricing`).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
-
-### Limites Reais Confirmados (Passo 0.6 — verificado em 01/12/2026; reconferir mensalmente)
-- **Google AI Studio (`aistudio.google.com/rate-limit`, Free Tier):**
-  - *Alta cota diária (Flash Lite):* `Gemini 3.5 Flash Lite` e `Gemini 3.1 Flash Lite` = **15 RPM / 250K TPM / 500 RPD**.
-  - *Flash padrão (cota diária restrita):* `Gemini 4 Hydrogen`, `Gemini 3.8 Flash`, `Gemini 3.6 Flash`, `Gemini 3 Flash` e `Gemini 2.5 Flash` = **5 RPM / 250K TPM / 20 RPD** (`Gemini 2.5 Flash Lite` = **10 RPM / 250K TPM / 20 RPD**).
-  - *Gemma abertos:* `Gemma 4 26B` e `Gemma 4 31B` = **30 RPM / 16K TPM / 14.4K RPD**.
-  - *Embeddings:* `Gemini Embedding 1` = **100 RPM / 30K TPM / 1K RPD**; `Gemini Embedding 2` = **100 RPM / 30K TPM** *(RPD não exibido na captura)*.
-  - *Modelos zerados no Free Tier (`0/0/0`):* `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Argon`, `Gemini 3.1 Pro`, `Gemini 2.5 Pro`, `Gemini 2 Flash`, `Gemini 2 Flash Lite`, `Deep Research Pro Preview`, `Computer Use Preview`.
-- **Groq (`console.groq.com/settings/limits`, Free Plan):**
-  - *Chat Completions principais:* `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` e `openai/gpt-oss-20b` = **30 RPM / 1K RPD / 8K TPM / 200K TPD**; `allam-2-7b` = **30 RPM / 7K RPD / 6K TPM / 500K TPD**; `openai/gpt-oss-safeguard-20b` = **3 RPM / 1K RPD / 2K TPM / 200K TPD**; `meta-llama/llama-prompt-guard-2-22m` e `86m` = **30 RPM / 14.4K RPD / 15K TPM / 500K TPD**.
-  - *Audio / TTS:* `whisper-large-v3` e `whisper-large-v3-turbo` = **20 RPM / 2K RPD / 7.2K s/h / 28.8K s/dia**; `canopylabs/orpheus-v1-english` e `orpheus-arabic-saudi` = **10 RPM / 100 RPD / 1.2K TPM / 3.6K TPD**.
-- **Notas para Sprints 1–2 (ver ADR-011):**
-  - Modelos mais fortes (`Neon`, `Carbon`, `Argon`) têm cota `0` no Free Tier, confirmando o trabalho pesado via `manual handoff`.
-  - A cota semanal do Antigravity (app/IDE) é separada das chaves de API de runtime do projeto.
-  - Substituir os *placeholders* do `init.sql` e adicionar colunas por requisição/minuto conforme **ADR-011**.
 - [ ] **Sprint 1:** Infraestrutura (branch `sprint/1-infra-db`; NÃO iniciar antes do Passo 0 fechar e autorização do usuário), `docker-compose.cloud.yml` literal (template 11.2) + override `docker-compose.pc.yml` (`caddy` com `profiles: ["so-oracle"]`), `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger). Validar com `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` (`caddy` ausente).
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
 - [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado aceitando `200` em `IDLE`/`WORK`/`ACTIVE` e retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`; medição real `container -> worker` antes de fixar firewall)
@@ -99,6 +84,22 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   CREATE INDEX idx_chat_messages_conv ON chat_messages (conversation_id, created_at);
   ```
 
+## 6.1 Limites de APIs (verificado em 01/12/2026)
+*(Fonte: painéis reais das contas em `01/12/2026`. Reconferir mensalmente conforme Regra 6 e ADR-011).*
+- **Google AI Studio (`aistudio.google.com/rate-limit`, Free Tier):**
+  - *Alta cota diária (Flash Lite):* `Gemini 3.5 Flash Lite` e `Gemini 3.1 Flash Lite` = **15 RPM / 250K TPM / 500 RPD**.
+  - *Flash padrão (cota diária restrita):* `Gemini 4 Hydrogen`, `Gemini 3.8 Flash`, `Gemini 3.6 Flash`, `Gemini 3 Flash` e `Gemini 2.5 Flash` = **5 RPM / 250K TPM / 20 RPD** (`Gemini 2.5 Flash Lite` = **10 RPM / 250K TPM / 20 RPD**).
+  - *Gemma abertos:* `Gemma 4 26B` e `Gemma 4 31B` = **30 RPM / 16K TPM / 14.4K RPD**.
+  - *Embeddings:* `Gemini Embedding 1` = **100 RPM / 30K TPM / 1K RPD**; `Gemini Embedding 2` = **100 RPM / 30K TPM** *(RPD não exibido na captura)*.
+  - *Modelos zerados no Free Tier (`0/0/0`):* `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Argon`, `Gemini 3.1 Pro`, `Gemini 2.5 Pro`, `Gemini 2 Flash`, `Gemini 2 Flash Lite`, `Deep Research Pro Preview`, `Computer Use Preview`.
+- **Groq (`console.groq.com/settings/limits`, Free Plan):**
+  - *Chat Completions principais:* `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` e `openai/gpt-oss-20b` = **30 RPM / 1K RPD / 8K TPM / 200K TPD**; `allam-2-7b` = **30 RPM / 7K RPD / 6K TPM / 500K TPD**; `openai/gpt-oss-safeguard-20b` = **3 RPM / 1K RPD / 2K TPM / 200K TPD**; `meta-llama/llama-prompt-guard-2-22m` e `86m` = **30 RPM / 14.4K RPD / 15K TPM / 500K TPD**.
+  - *Audio / TTS:* `whisper-large-v3` e `whisper-large-v3-turbo` = **20 RPM / 2K RPD / 7.2K s/h / 28.8K s/dia**; `canopylabs/orpheus-v1-english` e `orpheus-arabic-saudi` = **10 RPM / 100 RPD / 1.2K TPM / 3.6K TPD**.
+- **Notas para Sprints 1–2 (ver ADR-011):**
+  - Modelos mais fortes (`Neon`, `Carbon`, `Argon`) têm cota `0` no Free Tier, confirmando o trabalho pesado via `manual handoff`.
+  - A cota semanal do Antigravity (app/IDE) é separada das chaves de API de runtime do projeto.
+  - Substituir os *placeholders* do `init.sql` e adicionar colunas por requisição/minuto conforme **ADR-011**.
+
 ## 7. Decisões Arquiteturais
 Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md):
 - ADR-001: Governador de Hardware nativo no Windows (Win32 API).
@@ -114,30 +115,34 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-011 (Proposto): Cotas por requisição (`daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit` em `ai_providers_pool`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo (80% tokens ou RPD, padrão `Flash Lite`, `8K TPM` validado na Groq) e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 01/12/2026 - Claude (Auditor, revisão do `645f924`: APROVADO EM PARTE) -> Antigravity (Executor)
-- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.6` com limites reais registrados e fechado somente após rotação/verificação; `0.3` aberto com `SVM Mode` ativo; bloqueio Sprint 1 mantido até `0.3`, `0.6` e aprovação da `ADR-011`)
+- **Data / IA:** 01/12/2026 - Claude (Auditor, revisão de `645f924` e resumo de `abba589`) -> Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.3` e `0.6` abertos; bloqueio Sprint 1 mantido até `0.3` e `0.6` fecharem e o usuário autorizar)
 - **Concluido nesta sessao:**
-  - **Auditoria Claude do `645f924` incorporada:** aprovados `0.7 [x]` (proteção de custo: Hobby sem cartão), registro de limites `0.6` (`verificado em 01/12/2026`, reconferência mensal) e manutenção de `0.3` aberto.
-  - **ADR-011 (`Proposto`) registrada em [docs/DECISOES.md](docs/DECISOES.md):** novas colunas em `ai_providers_pool` (`daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), governança pelo limite mais restritivo (RPD/tokens), padrão `Flash Lite`, validação de `8K TPM` na Groq e bloqueio de dados sensíveis no `FREE_POOL` (Gmail/faturas só no Ollama local).
-  - **Varredura solicitada pelo auditor executada:** `git log --oneline 0860eed..HEAD`, `git diff 0860eed HEAD --stat`, diff completo do `645f924` extraído, e `git log --all --oneline -G"gsk_|AQ\."` + `git log --all --oneline -G"tail[a-z0-9]+\.ts\.net"` confirmados **vazios** (nenhum `git push` realizado ainda).
-- **Incidente (`0.6` só fecha após cumprir todos os 5 pontos):**
+  - **`645f924` aprovado pelo Claude** (docs, regras 2 e 7 OK, varreduras de histórico limpas, `0.7 [x]` para custo, `0.6` e `0.3` abertos).
+  - **Correções estruturais e de varredura aplicadas após revisão do `645f924`/`abba589`:**
+    1. Movidos os limites reais para subseção própria (`## 6.1 Limites de APIs (verificado em 01/12/2026)`), restaurando intacta a lista de Sprints em `## 5. Status das Sprints`.
+    2. Substituído o padrão literal curto pelo regex `{10,}` (`gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}`) para evitar auto-casamento nos arquivos de documentação.
+    3. Conferido no painel real da Vercel (`vercel.com`): **não há banner `paused`/`suspended` no time/conta**; o alerta `"Exceeded free resources"` está isolado em **1 Blob Store público** (`2,680 / 2K` Blob Advanced Operations, `"Limits Exceeded"`, retomada em `28/12/2026`).
+- **Pendencias para auditoria (`abba589` + este commit):**
+  - `abba589` ainda não aprovado (Claude não leu o texto da `ADR-011`, mantida em `Proposto`): enviar `git show --stat abba589`, `git show abba589 -- docs/DECISOES.md` e diff deste commit de correção.
+  - Push para `origin/main` liberado quanto a segredos após envio de `git show --stat abba589` (nunca usar `--amend` depois).
+  - Antes da Sprint 5: apagar Blob Store não utilizado na Vercel e reconfirmar que o time segue sem pausa.
+- **Incidente das chaves (`0.6` só fecha após cumprir todos os 5 pontos):**
   1. Revogar as duas chaves antigas (Google AI Studio e Groq) enviadas em texto claro no chat.
-  2. Gerar novas chaves e salvar apenas no `.env` local (fora do chat/Git).
-  3. Confirmar que as chaves antigas falham.
-  4. Confirmar que o projeto Google AI Studio não possui faturamento vinculado.
-  5. Confirmar `git log --all -G"gsk_|AQ\."` vazio (já verificado vazio em `645f924` e a reconfirmar antes do push).
-- **Pendencias:**
-  - Conta Vercel com alerta `"Exceeded free resources"` (`Blob Advanced Operations 2.7K / 2K`): confirmar que não está pausada/restrita antes da Sprint 5 (se estiver, hospedagem do HUD vira decisão arquitetural).
-  - Auditoria pelo Claude dos commits `0860eed..HEAD` (não vistos anteriormente) + diff completo do `645f924` + revisão final da `ADR-011` (`Proposto` -> `Aprovado`); **`git push` somente após aprovação da varredura do histórico**.
+  2. Gerar chaves novas e salvar apenas no `.env` local (fora do chat/Git).
+  3. Confirmar que as antigas falham.
+  4. Confirmar que o projeto Google AI Studio não possui faturamento ativado.
+  5. `git log --all -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"` vazio.
 - **Proximo passo exato:**
-  1. Enviar ao Claude os outputs de `git log --oneline 0860eed..HEAD`, `git diff 0860eed HEAD --stat`, diff completo do `645f924` e este commit da `ADR-011`.
-  2. Usuário executar a rotação das chaves (`0.6`: revogar antigas, testar falha das antigas, confirmar projeto Google sem faturamento, guardar novas localmente).
-  3. Em PowerShell como **Administrador**, executar `wsl --install`, reiniciar o Windows, instalar Docker Desktop (`winget install Docker.DockerDesktop`) e rodar teste descartável de disputa de RAM + jogos (incluindo anti-cheat) — `0.3`.
+  1. Enviar ao Claude `git show --stat abba589`, `git show abba589 -- docs/DECISOES.md` e o diff deste commit de correção (e, após OK final, rodar `git push`).
+  2. Usuário executar rotação das chaves (`0.6`: revogar antigas, testar falha das antigas, confirmar projeto Google sem faturamento, guardar novas só no `.env` local).
+  3. Em PowerShell como **Administrador**, executar `wsl --install` + reboot, instalar Docker Desktop (`winget install Docker.DockerDesktop`) e rodar teste descartável de RAM com jogos (**começando pelo Valorant**, anti-cheat em nível de kernel) — `0.3`.
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline 0860eed..HEAD`
-  - `git diff 0860eed HEAD --stat`
-  - `git log --all --oneline -G"gsk_|AQ\."`
+  - `git show --stat abba589`
+  - `git show abba589 -- docs/DECISOES.md`
+  - `git log --all --oneline -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"`
+  - `git log --all --oneline -G"tail[a-z0-9]+\.ts\.net"`
   - `wsl --status`
   - `docker --version`
   - `ollama ps`
@@ -145,7 +150,7 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - **Problemas e bloqueios:**
   - WSL2 e Docker Desktop ainda não instalados (`0.3` requer PowerShell Administrador para `wsl --install` + reboot).
   - Incidente das chaves Gemini/Groq aguardando confirmação dos 5 itens de encerramento (`0.6`).
-  - Conta Vercel Hobby com alerta `"Exceeded free resources"` (risco de disponibilidade/pausa a validar antes da Sprint 5).
-  - `ADR-011` em status `Proposto` aguardando aprovação do auditor/usuário antes da Sprint 1.
+  - Blob Store na Vercel com `"Limits Exceeded"` até `28/12/2026` (sem pausa no time/HUD estático; apagar Blob Store se ocioso e reconfirmar antes da Sprint 5).
+  - `ADR-011` mantida como `Proposto` até o Claude ler `git show abba589 -- docs/DECISOES.md`.
   - Oracle bloqueada no formulário Brasil (mantida como destino final após Plano B1).
-- **Ultimo commit:** `645f924` (local; anterior a este commit; sem `--amend`; não enviado ao `origin/main` ainda)
+- **Ultimo commit:** `abba589` (local; anterior a este commit; 2 à frente de `origin/main`; sem `--amend`)

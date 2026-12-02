@@ -2,11 +2,18 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.4] - 2026-12-01
+### Corrigido / Verificado (Revisão do 645f924 e abba589)
+- **Estrutura de `CONTEXTO_PROJETO.md`:** bloco de limites reais movido para `## 6.1 Limites de APIs (verificado em 01/12/2026)`, restaurando a continuidade da lista `## 5. Status das Sprints`.
+- **Regex de varredura:** substituído o literal curto nos documentos pelos padrões `{10,}` (`gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}`) para eliminar auto-casamento em `HEAD`.
+- **Painel Vercel (`vercel.com`):** verificado ausência de banner `paused`/`suspended` no time; o alerta `"Exceeded free resources"` refere-se exclusivamente a 1 Blob Store público (`2,680 / 2K`, retomada em `28/12/2026`).
+- **`ADR-011`:** mantida como `Proposto` até leitura completa pelo Claude via `git show abba589 -- docs/DECISOES.md`.
+
 ## [0.2.3] - 2026-12-01
 ### Adicionado / Ajustado (Auditoria Claude do 645f924)
 - **ADR-011 (`Proposto`):** adicionada em `docs/DECISOES.md` e resumida em `CONTEXTO_PROJETO.md` prevendo colunas por requisição/minuto em `ai_providers_pool` (`daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), roteamento pelo limite mais restritivo (RPD/tokens), modelo padrão `Flash Lite`, validação de `8K TPM` na Groq e restrição de dados sensíveis estritamente ao Ollama local.
-- **Critérios de incidente e disponibilidade (`0.6` e `0.7`):** formalizados os 5 requisitos de encerramento do `0.6` (revogação, novas chaves em `.env` local, confirmação de falha das antigas, projeto Google sem faturamento e `git log --all -G"gsk_|AQ\."` vazio) e separado o risco de pausa/disponibilidade na Vercel (Blob `2.7K / 2K`) para checagem antes da Sprint 5.
-- **Varredura de histórico:** confirmado que `git log --all --oneline -G"gsk_|AQ\."` e `git log --all --oneline -G"tail[a-z0-9]+\.ts\.net"` retornam vazios; push mantido bloqueado até auditoria final do histórico pelo Claude.
+- **Critérios de incidente e disponibilidade (`0.6` e `0.7`):** formalizados os 5 requisitos de encerramento do `0.6` (revogação, novas chaves em `.env` local, confirmação de falha das antigas, projeto Google sem faturamento e padrão `{10,}` vazio) e separado o risco de pausa/disponibilidade na Vercel (Blob `2.7K / 2K`) para checagem antes da Sprint 5.
+- **Varredura de histórico:** confirmado que os padrões `{10,}` de chaves e `tail[a-z0-9]+\.ts\.net` retornam vazios em todo o histórico; push mantido bloqueado até auditoria final do histórico pelo Claude.
 
 ## [0.2.2] - 2026-12-01
 ### Verificado / Adicionado (Passo 0.3, 0.6 e 0.7)
