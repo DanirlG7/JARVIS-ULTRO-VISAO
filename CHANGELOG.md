@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.2] - 2026-12-01
+### Verificado / Adicionado (Passo 0.3, 0.6 e 0.7)
+- **Passo `0.3`:** registrado `VirtualizationFirmwareEnabled = True` no `AMD Ryzen 5 5600 6-Core Processor` (`SVM Mode` ativo na BIOS); confirmado localmente que WSL2 (`wsl --status`) e Docker Desktop (`C:\Program Files\Docker\Docker\Docker Desktop.exe`) ainda estão ausentes e `winget` está disponível.
+- **Passo `0.7` concluído:** verificado diretamente no painel da Vercel (`vercel.com`) que a conta está no plano **Hobby (Active)**, sem método de pagamento/cartão cadastrado e com AI Gateway Credit `$0.00` (`Auto-reload Off`). Registrado alerta pré-existente de Blob (`2.7K / 2K`) para checagem antes da Sprint 5.
+- **Passo `0.6` (limites reais):** registrados os limites vigentes no Google AI Studio (`500 RPD` em `Gemini 3.5/3.1 Flash Lite`, `20 RPD` nos `Flash` padrão, `14.4K RPD / 16K TPM` em `Gemma 4 26B/31B`) e na Groq (`30 RPM / 1K RPD / 8K TPM / 200K TPD` em `qwen/qwen3.8-27b` e `gpt-oss-120b/20b`), com impacto documentado para `init.sql` e `ResourceQuotaGovernor`. Rotação local das chaves segue pendente de confirmação do usuário.
+
 ## [0.2.1] - 2026-12-01
 ### Corrigido / Verificado (Revisão do `0860eed`)
 - Aprovação oficial do **Passo `0.4`** pelo Claude (`PASSO 0.4 APROVADO`).
