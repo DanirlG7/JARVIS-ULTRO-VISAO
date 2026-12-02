@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.6] - 2026-12-01
+### Verificado (Passo 0.6 parcial — rotação local e faturamento Google)
+- **Chaves novas e `.env` local:** confirmado `.env` existente e ignorado pelo Git (`.gitignore:2:.env`), `.env.example` limpo, e testes locais com **`Gemini_NOVA HTTP 200`** e **`Groq_NOVA HTTP 200`**.
+- **Faturamento Google AI Studio:** confirmado visualmente em `aistudio.google.com/spend` que o projeto opera no **Nível gratuito** e **sem faturamento configurado**.
+- **Pendência para fechar `0.6`:** usuário já informou revogação das antigas; falta confirmar teste direto (`curl.exe`) com as 2 chaves antigas reais retornando erro (`400`/`401`/`403`).
+
 ## [0.2.5] - 2026-12-01
 ### Validado / Registrado (Passo 0.3 parcial — WSL2 + Docker Desktop)
 - **WSL2 e Docker Desktop operacionais:** instalados WSL2 (`3.0.5.0`, kernel `6.18.58.1-1`, `Ubuntu` v2) e Docker Desktop (`v4.101.0`, Docker `29.10.1`); confirmado limite de `4 GB` da `.wslconfig` (`MemTotal = 4108902400` bytes).
