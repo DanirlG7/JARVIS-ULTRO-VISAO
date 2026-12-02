@@ -36,7 +36,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 - [ ] **Passo 0 (Em andamento — Validação de Risco):**
   - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório privado remoto no GitHub.
   - [x] `0.2` Ollama nativo (RX 6600): **validado!** Modelo padrão `qwen2.5-coder:7b` (4.8 GB, **`100% GPU`**) e `nomic-embed-text:latest` (335 MB, **`100% GPU`**, 768 dimensões) confirmados via `ollama ps`, com unload < 2s *(achado Sprint 3: `nomic-embed-text` exige `/api/embed` com `input` não vazio + `keep_alive: 0` ou `ollama stop`)*. Modelo `qwen3:8b` já existente foi apenas exploratório; modelo padrão permanece `qwen2.5-coder:7b` (ADR-009).
-  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Diagnóstico BIOS:** `VirtualizationFirmwareEnabled = True` confirmado em `01/12/2026` (`AMD Ryzen 5 5600 6-Core Processor`, `SVM Mode` ativo); pendente instalar WSL2 (`wsl --install` + reboot) + Docker Desktop e testar disputa de RAM em jogos (**incluindo anti-cheat**) com contêineres descartáveis. Oracle mantida como destino final.
+  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Validado em `01/12/2026`:** `VirtualizationFirmwareEnabled = True`, **WSL2 (`3.0.5.0`, kernel `6.18.58.1-1`, `Ubuntu` v2)** e **Docker Desktop (`v4.101.0`, Docker `29.10.1`)** operando sob `.wslconfig` (`MemTotal = 4108902400` bytes / `3.827 GiB`). **Teste descartável pré-jogo (Momentos 1/2/4, fora do repo, sem portas e sem compose):** Momento 1 (`0` contêineres) `2.02 GB` livres de `15.93 GB` (`vmmemWSL 835.7–876.6 MB`); Momento 2 (`passo0-core-teste` `773.8 MiB / 1 GiB` + `passo0-pg-teste` `29.17–31.12 MiB`) `0.90 GB` livres (`vmmemWSL 2,419.8 MB`) devido a ~`8.9 GB` em apps abertos (`Antigravity`, `Rave`, `Chrome`, `Claude`, `ChatGPT`, `Discord`); Momento 4 (após limpeza, `docker ps -a` e `ollama ps` vazios) `2.15 GB` livres (`vmmemWSL 1,448.9 MB`). **Pendente:** desmarcar `"Start Docker Desktop when you sign in"` e executar **Momento 3** em outro momento (fechando apps pesados antes de abrir **Valorant** + 1 jogo; critério: sem aviso anti-cheat, sem stutter e `>= 2 GB` livres). Oracle mantida como destino final.
   - [x] `0.4` Tailscale: **concluído!** Instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; teste real em **4G** (com Wi-Fi e app Tailscale desligados no celular) abriu `<h1>ola</h1>` via servidor isolado em `127.0.0.1:8080` (`200 OK`) e foi encerrado imediatamente com `tailscale funnel reset` (`No serve config`, pasta temporária removida). *(Achado real de segurança mantido na ADR-009: CT logs atraem bots em segundos com socket local `127.0.0.1`).*
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
   - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais: **limites reais da conta verificados em `01/12/2026`** (ver Seção `6.1` abaixo; reconferir mensalmente). **Incidente e critérios para fechar `0.6`:** chaves enviadas por engano em texto claro no chat — só fecha após (a) revogar as chaves antigas, (b) gerar chaves novas no `.env` local (fora do chat/Git), (c) confirmar que as antigas falham, (d) confirmar projeto Google sem faturamento vinculado e (e) `git log --all -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"` vazio.
@@ -115,18 +115,20 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-011 (Proposto): Cotas por requisição (`daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit` em `ai_providers_pool`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo (80% tokens ou RPD, padrão `Flash Lite`, `8K TPM` validado na Groq) e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 01/12/2026 - Claude (Auditor, revisão de `645f924` e resumo de `abba589`) -> Antigravity (Executor)
-- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.3` e `0.6` abertos; bloqueio Sprint 1 mantido até `0.3` e `0.6` fecharem e o usuário autorizar)
+- **Data / IA:** 01/12/2026 - Antigravity (Executor)
+- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.3` e `0.6` abertos; bloqueio Sprint 1 mantido até `0.3`, `0.6` e aprovação da `ADR-011`)
 - **Concluido nesta sessao:**
-  - **`645f924` aprovado pelo Claude** (docs, regras 2 e 7 OK, varreduras de histórico limpas, `0.7 [x]` para custo, `0.6` e `0.3` abertos).
-  - **Correções estruturais e de varredura aplicadas após revisão do `645f924`/`abba589`:**
-    1. Movidos os limites reais para subseção própria (`## 6.1 Limites de APIs (verificado em 01/12/2026)`), restaurando intacta a lista de Sprints em `## 5. Status das Sprints`.
-    2. Substituído o padrão literal curto pelo regex `{10,}` (`gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}`) para evitar auto-casamento nos arquivos de documentação.
-    3. Conferido no painel real da Vercel (`vercel.com`): **não há banner `paused`/`suspended` no time/conta**; o alerta `"Exceeded free resources"` está isolado em **1 Blob Store público** (`2,680 / 2K` Blob Advanced Operations, `"Limits Exceeded"`, retomada em `28/12/2026`).
-- **Pendencias para auditoria (`abba589` + este commit):**
-  - `abba589` ainda não aprovado (Claude não leu o texto da `ADR-011`, mantida em `Proposto`): enviar `git show --stat abba589`, `git show abba589 -- docs/DECISOES.md` e diff deste commit de correção.
-  - Push para `origin/main` liberado quanto a segredos após envio de `git show --stat abba589` (nunca usar `--amend` depois).
-  - Antes da Sprint 5: apagar Blob Store não utilizado na Vercel e reconfirmar que o time segue sem pausa.
+  - **Passo `0.3` (infraestrutura local instalada e medições 1/2/4 concluídas):**
+    - Instalado **WSL2** (`3.0.5.0`, kernel `6.18.58.1-1`, distro padrão `Ubuntu` v2) e **Docker Desktop** (`v4.101.0`, Docker `29.10.1`, `docker-desktop` WSL2 ativo). Confirmado via `docker info` que `.wslconfig` limita a VM em **`4108902400` bytes (`3.827 GiB`)**.
+    - Executado teste descartável fora do repo, sem `-p` (portas) e sem compose (`passo0-pg-teste` `postgres:16-alpine` e `passo0-core-teste` `python:3.12-alpine --memory=1g`):
+      - *Momento 1 (Docker idle, `0` contêineres, `ollama ps` vazio):* `15.93 GB` total | `13.91 GB` usada (`87%`) | `2.02 GB` livre | `vmmemWSL = 835.7–876.6 MB`.
+      - *Momento 2 (2 contêineres ativos):* `passo0-core-teste` em `773.8 MiB / 1 GiB` (`75.56%`), `passo0-pg-teste` em `29.17–31.12 MiB` | `vmmemWSL = 2,419.8 MB` | `15.03 GB` usada (`94%`) | `0.90 GB` livre *(~`8.9 GB` ocupados por `Antigravity` `3.25 GB`, `Rave` `2.81 GB`, `Chrome` `2.25 GB`, `Claude` `1.15 GB`, `ChatGPT` `0.95 GB`, `Discord` `0.70 GB`)*.
+      - *Momento 4 (contêineres parados e removidos; `docker ps -a` e `ollama ps` vazios):* `13.78 GB` usada (`86%`) | `2.15 GB` livre | `vmmemWSL = 1,448.9 MB`.
+  - **Momento 3 (jogos):** adiado pelo usuário para outro momento.
+- **Pendencias para auditoria (`abba589`, `e8d2f2f` e este commit):**
+  - `ADR-011` mantida como `Proposto` até leitura do Claude (`git show abba589 -- docs/DECISOES.md`) e revisão dos commits `e8d2f2f` + este commit; **`git push` liberado apenas após confirmação final (sem `--amend`)**.
+  - Confirmar que `"Start Docker Desktop when you sign in to your computer"` foi desmarcado + aplicado em *Docker Desktop -> Settings -> General* (usuário estava na tela `General` antes de pausar).
+  - Antes da Sprint 5: apagar Blob Store não utilizado na Vercel (`2,680 / 2K`, `"Limits Exceeded"` até `28/12/2026`) e reconfirmar ausência de pausa no time.
 - **Incidente das chaves (`0.6` só fecha após cumprir todos os 5 pontos):**
   1. Revogar as duas chaves antigas (Google AI Studio e Groq) enviadas em texto claro no chat.
   2. Gerar chaves novas e salvar apenas no `.env` local (fora do chat/Git).
@@ -134,23 +136,25 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   4. Confirmar que o projeto Google AI Studio não possui faturamento ativado.
   5. `git log --all -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"` vazio.
 - **Proximo passo exato:**
-  1. Enviar ao Claude `git show --stat abba589`, `git show abba589 -- docs/DECISOES.md` e o diff deste commit de correção (e, após OK final, rodar `git push`).
-  2. Usuário executar rotação das chaves (`0.6`: revogar antigas, testar falha das antigas, confirmar projeto Google sem faturamento, guardar novas só no `.env` local).
-  3. Em PowerShell como **Administrador**, executar `wsl --install` + reboot, instalar Docker Desktop (`winget install Docker.DockerDesktop`) e rodar teste descartável de RAM com jogos (**começando pelo Valorant**, anti-cheat em nível de kernel) — `0.3`.
+  1. Enviar ao Claude `git show --stat abba589`, `git show abba589 -- docs/DECISOES.md`, `git show --stat e8d2f2f` e este commit, e rodar `git push` após OK final.
+  2. Usuário confirmar desmarque de `"Start Docker Desktop when you sign in"` + fechar o Docker Desktop enquanto não estiver testando.
+  3. Em outro momento (quando for testar jogos): fechar apps pesados (`Rave`, `Chrome`, `Claude`, `ChatGPT`), subir novamente 2 contêineres descartáveis fora do repo, abrir **Valorant** primeiro + **1 jogo** e registrar **Momento 3** (RAM livre `>= 2 GB`, `docker stats`, `ollama ps` vazio, zero aviso anti-cheat, zero stutter) para fechar `0.3`.
+  4. Usuário executar os 5 passos da rotação das chaves para fechar `0.6`.
 - **Comandos para validar:**
   - `git status`
+  - `git log --oneline 0860eed..HEAD`
   - `git show --stat abba589`
   - `git show abba589 -- docs/DECISOES.md`
   - `git log --all --oneline -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"`
   - `git log --all --oneline -G"tail[a-z0-9]+\.ts\.net"`
-  - `wsl --status`
-  - `docker --version`
+  - `wsl -l -v`
+  - `& 'C:\Program Files\Docker\Docker\resources\bin\docker.exe' ps -a`
   - `ollama ps`
   - `& 'C:\Program Files\Tailscale\tailscale.exe' funnel status`
 - **Problemas e bloqueios:**
-  - WSL2 e Docker Desktop ainda não instalados (`0.3` requer PowerShell Administrador para `wsl --install` + reboot).
+  - Teste em jogos (**Momento 3**: Valorant + 1 jogo) adiado pelo usuário para outro momento; apps pesados abertos simultaneamente consomem ~`8.9 GB` dos `16 GB` totais, exigindo fechá-los ao jogar com Docker ativo.
   - Incidente das chaves Gemini/Groq aguardando confirmação dos 5 itens de encerramento (`0.6`).
   - Blob Store na Vercel com `"Limits Exceeded"` até `28/12/2026` (sem pausa no time/HUD estático; apagar Blob Store se ocioso e reconfirmar antes da Sprint 5).
-  - `ADR-011` mantida como `Proposto` até o Claude ler `git show abba589 -- docs/DECISOES.md`.
+  - `ADR-011` mantida como `Proposto` até revisão do Claude.
   - Oracle bloqueada no formulário Brasil (mantida como destino final após Plano B1).
-- **Ultimo commit:** `abba589` (local; anterior a este commit; 2 à frente de `origin/main`; sem `--amend`)
+- **Ultimo commit:** `e8d2f2f` (local; anterior a este commit; 3 à frente de `origin/main`; sem `--amend`)

@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.2.5] - 2026-12-01
+### Validado / Registrado (Passo 0.3 parcial — WSL2 + Docker Desktop)
+- **WSL2 e Docker Desktop operacionais:** instalados WSL2 (`3.0.5.0`, kernel `6.18.58.1-1`, `Ubuntu` v2) e Docker Desktop (`v4.101.0`, Docker `29.10.1`); confirmado limite de `4 GB` da `.wslconfig` (`MemTotal = 4108902400` bytes).
+- **Medição descartável fora do repo, sem portas e sem compose (Momentos 1, 2 e 4):** medidos `2.02 GB` livres em repouso (`vmmemWSL 835.7–876.6 MB`), `0.90 GB` livres com `passo0-core-teste` (`773.8 MiB / 1 GiB`) + `passo0-pg-teste` (`29.17–31.12 MiB`) devido a ~`8.9 GB` em apps abertos simultaneamente, e `2.15 GB` livres após parar/remover os contêineres (`docker ps -a` e `ollama ps` vazios). Teste com **Valorant + 1 jogo** (Momento 3) adiado para outro momento.
+
 ## [0.2.4] - 2026-12-01
 ### Corrigido / Verificado (Revisão do 645f924 e abba589)
 - **Estrutura de `CONTEXTO_PROJETO.md`:** bloco de limites reais movido para `## 6.1 Limites de APIs (verificado em 01/12/2026)`, restaurando a continuidade da lista `## 5. Status das Sprints`.
