@@ -32,8 +32,8 @@ INSERT INTO ai_providers_pool (
   -- Gemma 4 abertos (14.4K RPD, 16K TPM)
   ('google:gemma-4-31b-it',         'FREE_POOL', NULL,   14400, 30,   16000,  'ACTIVE'),
   ('google:gemma-4-26b-a4b-it',     'FREE_POOL', NULL,   14400, 30,   16000,  'ACTIVE'),
-  -- Embedding Google (1K RPD, 30K TPM)
-  ('google:gemini-embedding-001',   'FREE_POOL', NULL,   1000,  100,  30000,  'ACTIVE'),
+  -- Embedding Google (1K RPD, 30K TPM): DISABLED pela ADR-011 ponto 5 (dados sensiveis/RAG 768d ficam so no ollama-nomic-embed-text local)
+  ('google:gemini-embedding-001',   'FREE_POOL', NULL,   1000,  100,  30000,  'DISABLED'),
   -- Modelos Flash padrao (20 RPD): fora do roteamento do dia a dia pela ADR-011
   ('google:gemini-4-hydrogen',      'FREE_POOL', NULL,   20,    5,    250000, 'DISABLED'),
   ('google:gemini-3.8-flash',       'FREE_POOL', NULL,   20,    5,    250000, 'DISABLED'),

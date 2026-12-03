@@ -42,7 +42,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - [x] `0.6` Chaves de API gratuitas (Google AI Studio e Groq — **fechado com risco aceito pelo usuário**): **limites reais verificados em `01/12/2026`** (Seção `6.1`; reconferir mensalmente). `.env` local ativo e ignorado (`.gitignore:2:.env`), `GROK len=0`, `Gemini HTTP 200` e `Groq HTTP 200`, Google sem faturamento, `git log --all` limpo. Chaves mantidas por decisão do usuário (*User Override*): **rotacionar antes de qualquer faturamento e confirmar nos painéis que as chaves antigas sumiram**. *(Pendência documental: decidir Regra 2 — teste de chave só pelo usuário OU exceção escrita).*
   - [x] `0.7` Travas de custo: **fechado para proteção de custo em `01/12/2026`** (`vercel.com`): plano **Hobby ativo**, **sem método de pagamento/cartão cadastrado**, AI Gateway Credit `$0.00` (`Auto-reload Off`) e *Spend Management* indisponível no Hobby (risco de cobrança = R$ 0,00). **Risco separado de disponibilidade (Sprint 5):** conferido no painel em `01/12/2026` que **não há banner de `paused`/`suspended` no time**; o alerta `"Exceeded free resources"` refere-se a **1 Blob Store público** (`2,680 / 2K` Blob Advanced Operations, `"Limits Exceeded"`, retomada em `28/12/2026`). Recomendado apagar o Blob Store se não estiver mais em uso e reconfirmar antes da Sprint 5 que a conta segue sem pausa/restrição (`vercel.com/docs/functions/usage-and-pricing/legacy-pricing`).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
-- [x] **Sprint 1:** Infraestrutura concluída na branch `sprint/1-infra-db` em `02/12/2026`: árvore de pastas (`.gitkeep` nos reservados), ponteiros, `.gitignore`, `.env.example`, `.wslconfig.template`, `docker-compose.cloud.yml` literal (template 11.2), `docker-compose.pc.yml` (`caddy` em `profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts: host.docker.internal`, `LOCAL_WORKER_URL`), `Caddyfile` e `scripts/init.sql` (template 11.4 + ADR-007 + ADR-011 + `latency_ms`). Validado com `config --services` (`caddy` ausente no modo PC) e Postgres `ultron-db` subido com `\dt` (10 tabelas) e `\dx` (`vector 0.8.7`).
+- [ ] **Sprint 1:** Infraestrutura em revisão na branch `sprint/1-infra-db` (aguardando aval final do auditor Claude para merge na `main`; NÃO marcar `[x]` antes dessa aprovação): árvore de pastas (`.gitkeep`), ponteiros, `.gitignore`, `.env.example`, `.wslconfig.template`, `docker-compose.cloud.yml` literal (template 11.2), `docker-compose.pc.yml` (`caddy` em `profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts`, `LOCAL_WORKER_URL`), `Caddyfile` e `scripts/init.sql` (template 11.4 + ADR-007 + ADR-011 + `latency_ms`, `google:gemini-embedding-001` `DISABLED`). **Nota de ciclo de vida do banco:** o `init.sql` roda só no primeiro start em volume vazio; mudanças de schema exigem migração ou recriar o volume (`down -v`).
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
 - [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado aceitando `200` em `IDLE`/`WORK`/`ACTIVE` e retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`; medição real `container -> worker` antes de fixar firewall)
 - [ ] **Sprint 4:** Automação de deploy, Tailscale Funnel (B1) / Oracle Cloud (final) e backup externo obrigatório (`rclone`)
@@ -50,10 +50,10 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 - [ ] **Sprint 6:** Integrações (Telegram, Gmail API read-only, Alexa e RAG com pgvector)
 
 ## 6. Modelo de Dados e Esquema de Tabelas
-*(Consolidado e validado em [scripts/init.sql](scripts/init.sql) na Sprint 1 — 10 tabelas e extensão `vector 0.8.7`).*
+*(Consolidado em [scripts/init.sql](scripts/init.sql) na Sprint 1 — 10 tabelas e extensão `vector 0.8.7`. **Importante:** o `init.sql` roda só no primeiro start com volume `pg_data` vazio; mudanças futuras de schema exigem migração explícita ou recriar o volume).*
 
-- `ai_providers_pool`: **uma linha por modelo** (ADR-011), tiers (`LOCAL`, `FREE_POOL`, `PAID`), cotas reais (`daily_token_limit` nullable com `NULL` como *placeholder* explícito onde não há TPD publicado, `daily_request_limit`, `rpm_limit`, `tpm_limit`) e status (`ACTIVE`, `COOLDOWN`, `DISABLED`).
-- `ai_token_ledger`: Contabilidade de tokens (`tokens_in`, `tokens_out`), **`latency_ms INT`** e auditoria de falhas (**`attempt_count`**, **`http_status`**, **`rate_limited_429_count`** pela ADR-011).
+- `ai_providers_pool`: **uma linha por modelo** (ADR-011), `provider_name VARCHAR(80)`, tiers (`LOCAL`, `FREE_POOL`, `PAID`), cotas reais (`daily_token_limit` nullable onde `NULL` significa **"não informado"**, nunca ilimitado nos `FREE_POOL`, `daily_request_limit`, `rpm_limit`, `tpm_limit`) e status (`ACTIVE`, `COOLDOWN`, `DISABLED`).
+- `ai_token_ledger`: Contabilidade de tokens (`tokens_in` e `tokens_out` com `DEFAULT 0`), **`latency_ms INT`** e auditoria de falhas (**`attempt_count`**, **`http_status`**, **`rate_limited_429_count`** pela ADR-011).
 - `user_overrides`: Registro de divergências onde o usuário ignorou conselhos do Jarvis ou Ultron.
 - `local_task_queue`: Fila de tarefas para o worker Windows (CODE_FACTORY, FILE_JANITOR, RAG_INDEX).
 - `node_heartbeat`: Telemetria de nós ativos e estados (GAMING, WORK, IDLE, ECO).
@@ -112,37 +112,31 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-008: Núcleo provisório no PC Local (Plano B1 mantendo `docker-compose.cloud.yml` literal + override `docker-compose.pc.yml` com `caddy.profiles: ["so-oracle"]`, `127.0.0.1:8080`, Tailscale Funnel gratuito portas `443`/`8443`/`10000` com limite de banda não publicado e atributo `funnel` na policy, `.wslconfig` 4 GB, `rclone` obrigatório), mantendo Oracle como destino final.
 - ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, medição `container -> worker` na Sprint 3 antes de fixar firewall/loopback, Ollama estritamente em `127.0.0.1:11434`), hardening Sprint 2 (sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global em memória) e modelo local padrão `qwen2.5-coder:7b`.
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
-- ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool` + colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger`, roteamento `ResourceQuotaGovernor` pelo limite mais restritivo (80% tokens ou RPD, padrão `Flash Lite`, `8K TPM` validado na Groq) e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
+- ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool`, `provider_name VARCHAR(80)`, `daily_token_limit` `NULL` = *"não informado"* nunca ilimitado nos `FREE_POOL`, colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger` (`tokens_in`/`tokens_out` `DEFAULT 0`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo, `Flash Lite` padrão e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 02/12/2026 - Antigravity (Executor) -> próximo: Auditoria Sprint 1 (Claude) e Sprint 2
-- **Sprint atual:** Sprint 1 concluída na branch `sprint/1-infra-db` (aguardando auditoria/merge para `main` antes de iniciar a Sprint 2)
-- **Concluido nesta sessao:**
-  - **Passo 0 registrado conforme parecer final do Claude (`02/12/2026`):** fechado com 2 riscos aceitos pelo usuário (`0.3` sem Momento 3 e `0.6` mantendo chaves atuais) + `ADR-011` aprovada.
-  - **Sprint 1 executada integralmente na branch `sprint/1-infra-db`:**
-    - Criada árvore de pastas e `.gitkeep`s: `prompts/`, `01-cloud-core/`, `02-web-hud/`, `03-local-worker/`, `04-knowledge-base/` (`01-arquitetura`, `02-gestao-pcp`, `03-marketing`, `04-financas`) e `05-integrations-vault/` (ponteiros, `.gitignore` e `.env.example` verificados; `.env` local intacto e nunca lido/impresso).
-    - Criados `.wslconfig.template` (template 11.1 literal), `Caddyfile` (template 11.2 literal), `docker-compose.cloud.yml` (template 11.2 literal) e `docker-compose.pc.yml` (`caddy` em `profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts: ["host.docker.internal:host-gateway"]` e `LOCAL_WORKER_URL: http://host.docker.internal:8000`).
-    - Criado `scripts/init.sql` (template 11.4 + `ADR-007` + `ADR-011` + `latency_ms`), com **18 linhas de modelos** em `ai_providers_pool`, `daily_token_limit = NULL` como *placeholder* explícito onde não há TPD publicado (Google AI Studio e Ollama local), `TPD` reais da Groq (`200000`/`500000`), modelos `20 RPD` marcados `DISABLED` para o dia a dia e `ai_token_ledger` com `attempt_count`, `http_status` e `rate_limited_429_count`.
-    - **Validações executadas:**
-      - `docker compose --env-file .env.example -f docker-compose.cloud.yml config --quiet` (`exit=0`) e `... -f docker-compose.pc.yml config --quiet` (`exit=0`); `--no-interpolate` conferido sem vazar `.env`.
-      - `docker compose -f docker-compose.cloud.yml config --services` -> `postgres`, `cloud-core`, `caddy`.
-      - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` -> `postgres`, `cloud-core` (`caddy` ausente).
-      - Subido **apenas `postgres`** (`ultron-db`, `pgvector/pgvector:pg16`, saudável sem `ports` expostas no host), executado `init.sql` sem erros e validado via `psql` (`\dt`: 10 tabelas; `\dx`: `vector 0.8.7`; 18 seeds em `ai_providers_pool`). Container parado ao final (`docker compose stop postgres`).
-- **Pendencias e riscos ativos:**
-  - **Regra 2:** formalizar decisão pendente (*teste de chave só pelo usuário OU exceção escrita*; não gravar trechos de chave no repo).
-  - **Risco `0.3` (gatilho de reversão):** monitorar travada ou aviso de anti-cheat na primeira sessão de jogo com Docker ligado.
-  - **Risco `0.6`:** rotacionar chaves antes de qualquer faturamento; confirmar nos painéis que as chaves antigas sumiram.
-  - **Vercel (antes da Sprint 5):** apagar Blob Store ocioso (`2,680 / 2K`, `"Limits Exceeded"` até `28/12/2026`) e confirmar ausência de pausa no time.
+- **Data / IA:** 02/12/2026 - Claude (Auditor, revisão Sprint 1 `5d1afba`: APROVADA COM CONDIÇÕES) -> Antigravity (Executor)
+- **Sprint atual:** Sprint 1 (`sprint/1-infra-db`) — correções obrigatórias aplicadas em sequência de `5d1afba`, aguardando revisão final e autorização de merge para `main` (ainda **não** marcada `[x]`)
+- **Concluido nesta sessao (correções Sprint 1):**
+  1. **Volume de teste e origem do `.env`:** no teste anterior (`5d1afba`), o `docker compose up` sem `--env-file` carregou automaticamente o `.env` da pasta (sem imprimir seu conteúdo). O volume de teste `jarvis-ultro-visao_pg_data` foi destruído com `down -v`, e o `scripts/init.sql` atualizado foi revalidado usando exclusivamente `--env-file .env.example`, seguido de novo `down -v` e conferência de `docker volume ls` vazio. Documentado que **o `init.sql` roda só no primeiro start; mudanças de schema exigem migração ou recriar o volume**.
+  2. **`google:gemini-embedding-001` alterado para `DISABLED`** em `scripts/init.sql` (aderência à ADR-011 ponto 5 e `vector(768)` exclusivo do `nomic-embed-text` local).
+  3. **Adendo na ADR-011 ([docs/DECISOES.md](docs/DECISOES.md)):** documentada semântica estrita de `NULL` em `daily_token_limit` (`"não informado"`, nunca ilimitado nos `FREE_POOL`) e desvios do template 11.4 (`provider_name VARCHAR(80)` e `DEFAULT 0` em `tokens_in`/`tokens_out`, pela Regra 8).
+  4. **Ajustes para Sprint 2 e proteção de bcrypt:** adicionado alerta em `.env.example` para escapar `$` em `HUD_ADMIN_PASSWORD_HASH` (aspas simples ou `$$`), validado `ports:` via `--env-file .env.example config` (`127.0.0.1:8080` sem expor segredos) e removida marcação prematura de `[x]` da Sprint 1.
+- **Pendencias para merge e pré-Sprint 2:**
+  - **Auditoria Claude (antes do merge na `main`):** revisar `git diff d74cbe0 5d1afba -- CONTEXTO_PROJETO.md CHANGELOG.md` + este novo commit de correções na branch `sprint/1-infra-db`. Push da branch `sprint/1-infra-db` liberado pelo auditor.
+  - **Regra 2 (decisão pendente do usuário antes da Sprint 2):** escolher entre (A) *apenas o usuário roda comandos que carregam o `.env`* ou (B) *exceção escrita na Regra 2 permitindo carregar `.env` em ferramentas locais sem ler, imprimir nem registrar conteúdo*.
+  - **Checklist obrigatório ao iniciar Sprint 2 (não assumir — Regra 6):** confirmar IDs reais dos modelos nas documentações/APIs oficiais (principalmente Groq e Gemma), conferir horário/fuso exato de `reset_at` por provedor, definir convenção única de fuso no Spring Boot (ex.: tudo em `UTC` no banco e conversão só na exibição), validar login com `$` do bcrypt sem imprimir `config`, e confirmar `127.0.0.1:8080->8080` em `docker ps` quando o `Dockerfile` existir.
+  - **Riscos aceitos do Passo 0 e Vercel:** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação `0.6` antes de faturamento + conferência dos painéis, e apagar Blob Store ocioso na Vercel antes da Sprint 5.
 - **Proximo passo exato:**
-  1. Auditoria da branch `sprint/1-infra-db` pelo Claude (`docker-compose.cloud.yml`, `docker-compose.pc.yml`, `Caddyfile`, `scripts/init.sql`, árvore `.gitkeep` e `git status`) e merge para `main`.
-  2. Em **nova sessão** e branch `sprint/2-cloud-core` (Regra 1): iniciar a **Sprint 2** (`prompts/*.md`, projeto Spring Boot 3 / Java 21 em `01-cloud-core/`, `AiClient`, `PersonaRouter`, `ResourceQuotaGovernor` seguindo `ADR-011`, `DualDebateEngine`, JWT + `ApiKeyFilter`, hardening `ADR-009` e testes de circuit breaker).
+  1. Enviar ao Claude `git diff d74cbe0 5d1afba -- CONTEXTO_PROJETO.md CHANGELOG.md` e o diff deste commit de correções (`sprint/1-infra-db`), e fazer `git push -u origin sprint/1-infra-db`.
+  2. Usuário decidir a redação da Regra 2 (Opção A ou B).
+  3. Após aval do Claude, fazer merge de `sprint/1-infra-db` na `main`, marcar Sprint 1 `[x]` e só então iniciar a **Sprint 2** em nova sessão e branch `sprint/2-cloud-core`.
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline -n 5`
-  - `docker compose -f docker-compose.cloud.yml config --services`
-  - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`
-  - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --wait postgres`
-  - `@'\n\dt\n\dx\n'@ | docker exec -i ultron-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
+  - `git volume` -> `docker volume ls` (sem volumes do projeto)
+  - `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`
+  - `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config | Select-String -Context 0,3 "ports:"`
+  - `git diff d74cbe0 5d1afba -- CONTEXTO_PROJETO.md CHANGELOG.md`
 - **Problemas e bloqueios:**
-  - Sem bloqueios técnicos na Sprint 1; mantidos os 2 riscos aceitos no Passo 0 (`0.3` e `0.6`), a pendência documental da Regra 2 e o bloqueio de cadastro da Oracle (Plano B1 ativo).
-- **Ultimo commit:** `d74cbe0` (na `main`, anterior a este commit; sem `--amend`)
+  - Merge da Sprint 1 na `main` aguardando revisão dos diffs de docs e correções pelo Claude; Sprint 2 aguardando decisão da Regra 2 e autorização do usuário.
+- **Ultimo commit:** `5d1afba` (branch `sprint/1-infra-db`; anterior a este commit; sem `--amend`)

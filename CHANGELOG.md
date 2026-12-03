@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.4.1] - 2026-12-02
+### Corrigido / Ajustado (Auditoria Claude do 5d1afba — `sprint/1-infra-db`)
+- **`scripts/init.sql`:** `google:gemini-embedding-001` alterado para `DISABLED` (ADR-011 ponto 5 e `vector(768)` exclusivo do `nomic-embed-text` local).
+- **Volume de teste (`down -v`):** destruído o volume de teste criado no `5d1afba`, revalidado `init.sql` usando apenas `--env-file .env.example` e removido novamente com `down -v` (`docker volume ls` sem volumes do projeto). Documentado que `init.sql` roda apenas no primeiro start em volume vazio.
+- **`ADR-011` e `.env.example`:** formalizado adendo (Regra 8) para `NULL` = *"não informado"* (nunca ilimitado nos `FREE_POOL`), `provider_name VARCHAR(80)` e `DEFAULT 0` em `tokens_in`/`tokens_out`; adicionado alerta sobre escape de `$` em hashes bcrypt no `.env.example`.
+- **Governança:** removida marcação prematura de `[x]` da Sprint 1 até revisão final do auditor e registrados os itens de verificação obrigatória para a Sprint 2 + pendência da Regra 2.
+
 ## [0.4.0] - 2026-12-02
 ### Adicionado / Validado (Sprint 1 — `sprint/1-infra-db`)
 - **Passo 0 encerrado com 2 riscos aceitos pelo usuário** (`0.3` sem Momento 3 com gatilho de reversão em jogo/anti-cheat; `0.6` com rotação pendente antes de faturamento) e Sprint 1 liberada pelo auditor Claude.
