@@ -1,5 +1,6 @@
 package com.danirlg7.core;
 
+import com.danirlg7.core.ai.AiProperties;
 import com.danirlg7.core.security.SecurityProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -10,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 import java.time.Clock;
 
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
-@EnableConfigurationProperties(SecurityProperties.class)
+@EnableConfigurationProperties({SecurityProperties.class, AiProperties.class})
 public class Application {
 
     public static void main(String[] args) {

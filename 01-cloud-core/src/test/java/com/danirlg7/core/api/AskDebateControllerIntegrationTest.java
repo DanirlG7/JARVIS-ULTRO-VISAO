@@ -1,0 +1,310 @@
+package com.danirlg7.core.api;
+
+import com.danirlg7.core.ai.AiGenerationResult;
+import com.danirlg7.core.ai.AiProviderException;
+import com.danirlg7.core.ai.GeminiClient;
+import com.danirlg7.core.finops.AiProviderPool;
+import com.danirlg7.core.finops.AiProviderPoolRepository;
+import com.danirlg7.core.finops.AiTokenLedger;
+import com.danirlg7.core.finops.AiTokenLedgerRepository;
+import com.danirlg7.core.finops.Persona;
+import com.danirlg7.core.finops.ProviderStatus;
+import com.danirlg7.core.finops.ProviderTier;
+import com.danirlg7.core.orchestrator.ChatConversationRepository;
+import com.danirlg7.core.orchestrator.ChatMessage;
+import com.danirlg7.core.orchestrator.ChatMessageRepository;
+import com.danirlg7.core.orchestrator.UserOverride;
+import com.danirlg7.core.orchestrator.UserOverrideRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class AskDebateControllerIntegrationTest {
+
+    private static final String TEST_PASSWORD = "AskDebatePassword#2026!";
+    private static final String TEST_PASSWORD_HASH = new BCryptPasswordEncoder().encode(TEST_PASSWORD);
+
+    @DynamicPropertySource
+    static void registerProps(DynamicPropertyRegistry registry) {
+        registry.add("app.security.admin-user", () -> "daniel");
+        registry.add("app.security.admin-password-hash", () -> TEST_PASSWORD_HASH);
+        registry.add("app.security.worker-api-key", () -> "test-worker-api-key-0123456789abcdef");
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private AiProviderPoolRepository providerRepo;
+
+    @Autowired
+    private AiTokenLedgerRepository ledgerRepo;
+
+    @Autowired
+    private ChatConversationRepository conversationRepo;
+
+    @Autowired
+    private ChatMessageRepository messageRepo;
+
+    @Autowired
+    private UserOverrideRepository overrideRepo;
+
+    @MockitoBean
+    private GeminiClient geminiClient;
+
+    @BeforeEach
+    void setUp() {
+        messageRepo.deleteAll();
+        conversationRepo.deleteAll();
+        ledgerRepo.deleteAll();
+        overrideRepo.deleteAll();
+        providerRepo.deleteAll();
+
+        providerRepo.save(new AiProviderPool(
+                "google:gemini-3.5-flash-lite",
+                ProviderTier.FREE_POOL,
+                null,
+                500,
+                35, // permite testar circuit breaker de 30 chamadas antes de bater RPM
+                250_000,
+                ProviderStatus.ACTIVE,
+                Instant.now().plus(1, ChronoUnit.DAYS)
+        ));
+    }
+
+    @Test
+    void askRequiresJwtAndPersistsConversationMessagesAndLedger() throws Exception {
+        mockMvc.perform(post("/api/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"persona\":\"JARVIS\",\"message\":\"Status?\"}"))
+                .andExpect(status().isUnauthorized());
+
+        String token = authenticateAndGetToken();
+
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult(
+                        "google:gemini-3.5-flash-lite",
+                        "gemini-3.5-flash-lite",
+                        "Senhor, backup concluido.",
+                        35,
+                        18,
+                        120,
+                        1,
+                        200,
+                        0
+                ));
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Status do backup?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.persona").value("JARVIS"))
+                .andExpect(jsonPath("$.provider").value("google:gemini-3.5-flash-lite"))
+                .andExpect(jsonPath("$.reply").value("Senhor, backup concluido."))
+                .andExpect(jsonPath("$.tokensIn").value(35))
+                .andExpect(jsonPath("$.tokensOut").value(18));
+
+        assertThat(conversationRepo.count()).isEqualTo(1L);
+        List<ChatMessage> messages = messageRepo.findAll();
+        assertThat(messages).hasSize(2);
+        assertThat(messages).extracting(ChatMessage::getRole).containsExactly("user", "assistant");
+
+        List<AiTokenLedger> ledgers = ledgerRepo.findAll();
+        assertThat(ledgers).hasSize(1);
+        assertThat(ledgers.getFirst().getPersona()).isEqualTo(Persona.JARVIS);
+        assertThat(ledgers.getFirst().getTokensIn()).isEqualTo(35);
+        assertThat(ledgers.getFirst().getTokensOut()).isEqualTo(18);
+        assertThat(ledgers.getFirst().getHttpStatus()).isEqualTo(200);
+
+        AiProviderPool pool = providerRepo.findByProviderName("google:gemini-3.5-flash-lite").orElseThrow();
+        assertThat(pool.getRequestsUsedToday()).isEqualTo(1);
+        assertThat(pool.getTokensUsedToday()).isEqualTo(53L);
+    }
+
+    @Test
+    void askValidatesPersonaAndSupportsCriticalManualHandoff() throws Exception {
+        String token = authenticateAndGetToken();
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"INVALIDA","message":"Oi"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"ULTRON","message":"Refatorar nucleo","complexity":"CRITICAL"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("manual-handoff"));
+
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+    }
+
+    @Test
+    void askRecords429InLedgerMovesProviderToCooldownAndReturns503WithoutStackTrace() throws Exception {
+        String token = authenticateAndGetToken();
+
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+                .thenThrow(new AiProviderException(
+                        "Erro HTTP 429 na chamada ao modelo gemini-3.5-flash-lite",
+                        "google:gemini-3.5-flash-lite",
+                        429,
+                        1,
+                        1,
+                        85
+                ));
+
+        MvcResult res = mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Teste 429"}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.error").value("Service Unavailable"))
+                .andReturn();
+
+        assertThat(res.getResponse().getContentAsString()).doesNotContain("AiProviderException", "stackTrace");
+
+        List<AiTokenLedger> ledgers = ledgerRepo.findAll();
+        assertThat(ledgers).hasSize(1);
+        assertThat(ledgers.getFirst().getHttpStatus()).isEqualTo(429);
+        assertThat(ledgers.getFirst().getRateLimited429Count()).isEqualTo(1);
+
+        AiProviderPool pool = providerRepo.findByProviderName("google:gemini-3.5-flash-lite").orElseThrow();
+        assertThat(pool.getStatus()).isEqualTo(ProviderStatus.COOLDOWN);
+        assertThat(pool.getRequestsUsedToday()).isEqualTo(1);
+    }
+
+    @Test
+    void debateRecordsThreeIndividualLedgerRowsAndLoadsUserOverridesFromDb() throws Exception {
+        overrideRepo.save(new UserOverride(
+                "Deploy sem backup",
+                "Fazer dump antes",
+                "Mark I fragil",
+                "Deploy direto",
+                true,
+                Instant.now().minus(1, ChronoUnit.HOURS)
+        ));
+
+        String token = authenticateAndGetToken();
+
+        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.JARVIS), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Opcao A segura", 20, 10, 80, 1, 200, 0));
+        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.ULTRON), anyString(), contains("Deploy sem backup")))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Opcao B enxuta", 30, 15, 90, 1, 200, 0));
+        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.VISAO), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "2 caminhos", 25, 12, 70, 1, 200, 0));
+
+        mockMvc.perform(post("/api/debate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idea":"Automatizar deploy"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.optionA").value("Opcao A segura"))
+                .andExpect(jsonPath("$.optionB").value("Opcao B enxuta"))
+                .andExpect(jsonPath("$.synthesis").value("2 caminhos"))
+                .andExpect(jsonPath("$.callsCount").value(3))
+                .andExpect(jsonPath("$.totalTokensIn").value(75))
+                .andExpect(jsonPath("$.totalTokensOut").value(37));
+
+        List<AiTokenLedger> ledgers = ledgerRepo.findAll();
+        assertThat(ledgers).hasSize(3);
+        assertThat(ledgers).extracting(AiTokenLedger::getPersona)
+                .containsExactly(Persona.JARVIS, Persona.ULTRON, Persona.VISAO);
+
+        AiProviderPool pool = providerRepo.findByProviderName("google:gemini-3.5-flash-lite").orElseThrow();
+        assertThat(pool.getRequestsUsedToday()).isEqualTo(3);
+        assertThat(pool.getTokensUsedToday()).isEqualTo(112L);
+    }
+
+    @Test
+    void circuitBreakerBlocks31stAskCallWithin10Minutes() throws Exception {
+        String token = authenticateAndGetToken();
+
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok", 5, 5, 10, 1, 200, 0));
+
+        for (int i = 0; i < 30; i++) {
+            mockMvc.perform(post("/api/ask")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"persona":"JARVIS","message":"Ping"}
+                                    """))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Ping 31"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.error").value("Circuit Breaker Open"));
+    }
+
+    private String authenticateAndGetToken() throws Exception {
+        String loginBody = objectMapper.writeValueAsString(
+                Map.of("username", "daniel", "password", TEST_PASSWORD)
+        );
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
+        return json.get("token").asText();
+    }
+}

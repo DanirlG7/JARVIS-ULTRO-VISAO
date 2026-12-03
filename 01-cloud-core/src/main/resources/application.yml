@@ -54,5 +54,8 @@ app:
     dir: ${APP_PROMPTS_DIR:/app/prompts}
   ai:
     gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+    gemini-default-model: ${GEMINI_DEFAULT_MODEL:gemini-3.5-flash-lite}
+    gemini-timeout-seconds: ${GEMINI_TIMEOUT_SECONDS:30}
     groq-api-key: ${GROQ_API_KEY:}
     local-worker-url: ${LOCAL_WORKER_URL:http://127.0.0.1:8000}

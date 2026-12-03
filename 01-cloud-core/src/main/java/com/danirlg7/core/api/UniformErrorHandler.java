@@ -1,5 +1,6 @@
 package com.danirlg7.core.api;
 
+import com.danirlg7.core.ai.AiProviderException;
 import com.danirlg7.core.finops.CircuitBreakerOpenException;
 import com.danirlg7.core.finops.NoEligibleProviderException;
 import com.danirlg7.core.finops.SensitiveDataLocalRequiredException;
@@ -25,7 +26,8 @@ public class UniformErrorHandler {
     @ExceptionHandler({
             NoHandlerFoundException.class,
             NoResourceFoundException.class,
-            HttpRequestMethodNotSupportedException.class
+            HttpRequestMethodNotSupportedException.class,
+            ResourceNotFoundException.class
     })
     public ResponseEntity<UniformErrorResponse> handleNotFound() {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -53,6 +55,13 @@ public class UniformErrorHandler {
     @ExceptionHandler({SensitiveDataLocalRequiredException.class, NoEligibleProviderException.class})
     public ResponseEntity<UniformErrorResponse> handleServiceUnavailable(RuntimeException ex) {
         log.warn("Provider unavailable: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new UniformErrorResponse(503, "Service Unavailable"));
+    }
+
+    @ExceptionHandler(AiProviderException.class)
+    public ResponseEntity<UniformErrorResponse> handleUpstreamProviderFailure(AiProviderException ex) {
+        log.warn("Upstream AI provider error: provider={}, status={}", ex.getProviderName(), ex.getHttpStatus());
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new UniformErrorResponse(503, "Service Unavailable"));
     }

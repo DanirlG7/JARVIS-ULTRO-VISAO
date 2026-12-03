@@ -1,0 +1,217 @@
+package com.danirlg7.core.ai;
+
+import com.danirlg7.core.finops.Persona;
+import com.danirlg7.core.orchestrator.PersonaRouter;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.web.client.RestClientCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+@Service
+public class GeminiClient implements AiClient {
+
+    private static final String GOOGLE_PREFIX = "google:";
+    private static final Pattern SAFE_MODEL_ID = Pattern.compile("^[a-zA-Z0-9._-]+$");
+
+    private final AiProperties properties;
+    private final PersonaRouter personaRouter;
+    private final RestClient restClient;
+    private final Clock clock;
+
+    @Configuration
+    static class HttpTimeoutConfig {
+        @Bean
+        RestClientCustomizer geminiTimeoutCustomizer(AiProperties props) {
+            int timeoutSeconds = Math.max(1, props.getGeminiTimeoutSeconds());
+            return builder -> {
+                SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+                factory.setConnectTimeout(Duration.ofSeconds(Math.min(10, timeoutSeconds)));
+                factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
+                builder.requestFactory(factory);
+            };
+        }
+    }
+
+    @Autowired
+    public GeminiClient(
+            AiProperties properties,
+            PersonaRouter personaRouter,
+            RestClient.Builder restClientBuilder,
+            Clock clock
+    ) {
+        this.properties = properties;
+        this.personaRouter = personaRouter;
+        String baseUrl = properties.getGeminiBaseUrl() == null || properties.getGeminiBaseUrl().isBlank()
+                ? "https://generativelanguage.googleapis.com"
+                : properties.getGeminiBaseUrl().trim();
+        this.restClient = restClientBuilder.baseUrl(baseUrl).build();
+        this.clock = clock;
+    }
+
+    @Override
+    public String generate(String persona, String prompt) {
+        Persona parsed = personaRouter.parsePersona(persona);
+        String systemPrompt;
+        try {
+            systemPrompt = personaRouter.systemPrompt(parsed.name());
+        } catch (IOException ex) {
+            throw new AiProviderException(
+                    "Falha ao ler prompt da persona " + parsed.name(),
+                    GOOGLE_PREFIX + properties.getGeminiDefaultModel(),
+                    500,
+                    1,
+                    0,
+                    0
+            );
+        }
+        String providerName = GOOGLE_PREFIX + extractModelId(properties.getGeminiDefaultModel());
+        return generateWithMetadata(providerName, parsed, systemPrompt, prompt).content();
+    }
+
+    public AiGenerationResult generateWithMetadata(
+            String providerName,
+            Persona persona,
+            String systemPrompt,
+            String prompt
+    ) {
+        String modelId = extractModelId(providerName);
+        String normalizedProvider = GOOGLE_PREFIX + modelId;
+
+        String apiKey = properties.getGeminiApiKey();
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new AiProviderException(
+                    "GEMINI_API_KEY nao configurada",
+                    normalizedProvider,
+                    503,
+                    1,
+                    0,
+                    0
+            );
+        }
+
+        Map<String, Object> body = Map.of(
+                "system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt))))
+        );
+
+        Instant startedAt = clock.instant();
+        try {
+            JsonNode response = restClient.post()
+                    .uri("/v1beta/models/{model}:generateContent", modelId)
+                    .header("x-goog-api-key", apiKey.trim())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
+
+            int latencyMs = elapsedMillis(startedAt);
+            String text = extractText(response);
+            if (text.isBlank()) {
+                throw new AiProviderException(
+                        "Resposta vazia da API Gemini para modelo " + modelId,
+                        normalizedProvider,
+                        502,
+                        1,
+                        0,
+                        latencyMs
+                );
+            }
+
+            JsonNode usage = response.path("usageMetadata");
+            int tokensIn = Math.max(0, usage.path("promptTokenCount").asInt(0));
+            int tokensOut = Math.max(0, usage.path("candidatesTokenCount").asInt(0));
+
+            return new AiGenerationResult(
+                    normalizedProvider,
+                    modelId,
+                    text,
+                    tokensIn,
+                    tokensOut,
+                    latencyMs,
+                    1,
+                    200,
+                    0
+            );
+        } catch (RestClientResponseException ex) {
+            int latencyMs = elapsedMillis(startedAt);
+            int status = ex.getStatusCode().value();
+            int rateLimited = status == 429 ? 1 : 0;
+            throw new AiProviderException(
+                    "Erro HTTP " + status + " na chamada ao modelo " + modelId,
+                    normalizedProvider,
+                    status,
+                    1,
+                    rateLimited,
+                    latencyMs
+            );
+        } catch (ResourceAccessException ex) {
+            int latencyMs = elapsedMillis(startedAt);
+            throw new AiProviderException(
+                    "Timeout ou falha de rede ao chamar modelo " + modelId,
+                    normalizedProvider,
+                    504,
+                    1,
+                    0,
+                    latencyMs
+            );
+        }
+    }
+
+    public String extractModelId(String providerName) {
+        String candidate = providerName;
+        if (candidate != null && candidate.startsWith(GOOGLE_PREFIX)) {
+            candidate = candidate.substring(GOOGLE_PREFIX.length());
+        }
+        if (candidate == null || candidate.isBlank()) {
+            candidate = properties.getGeminiDefaultModel();
+        }
+        String trimmed = candidate == null ? "" : candidate.trim();
+        if (!SAFE_MODEL_ID.matcher(trimmed).matches()) {
+            throw new IllegalArgumentException("Identificador de modelo Gemini invalido");
+        }
+        return trimmed;
+    }
+
+    private int elapsedMillis(Instant startedAt) {
+        long ms = Duration.between(startedAt, clock.instant()).toMillis();
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, ms));
+    }
+
+    private static String extractText(JsonNode response) {
+        if (response == null) {
+            return "";
+        }
+        JsonNode candidates = response.path("candidates");
+        if (!candidates.isArray() || candidates.isEmpty()) {
+            return "";
+        }
+        JsonNode parts = candidates.get(0).path("content").path("parts");
+        if (!parts.isArray() || parts.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (JsonNode part : parts) {
+            JsonNode textNode = part.get("text");
+            if (textNode != null && textNode.isTextual()) {
+                sb.append(textNode.asText());
+            }
+        }
+        return sb.toString().trim();
+    }
+}

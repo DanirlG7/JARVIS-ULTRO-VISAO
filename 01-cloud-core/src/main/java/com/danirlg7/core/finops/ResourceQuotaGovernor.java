@@ -82,6 +82,18 @@ public class ResourceQuotaGovernor {
         checkCircuitBreaker(1);
     }
 
+    public synchronized void verifyCircuitBreakerHeadroom(int requiredCalls) {
+        int callsNeeded = Math.max(1, requiredCalls);
+        Instant now = clock.instant();
+        Instant limit = now.minus(CIRCUIT_BREAKER_WINDOW);
+        while (!recentCalls.isEmpty() && recentCalls.peekFirst().isBefore(limit)) {
+            recentCalls.pollFirst();
+        }
+        if (recentCalls.size() + callsNeeded > MAX_CALLS_IN_WINDOW) {
+            throw new CircuitBreakerOpenException("CIRCUIT_BREAKER_OPEN: mais de 30 chamadas em 10 min");
+        }
+    }
+
     public synchronized void checkCircuitBreaker(int requiredCalls) {
         int callsToReserve = Math.max(1, requiredCalls);
         Instant now = clock.instant();
