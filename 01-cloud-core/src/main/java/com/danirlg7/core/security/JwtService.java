@@ -1,6 +1,7 @@
 package com.danirlg7.core.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -18,6 +19,8 @@ import java.util.Optional;
 public class JwtService {
 
     private static final String ROLE_ADMIN = "ADMIN";
+    private static final String REQUIRED_ALGORITHM = "HS256";
+    private static final long MAX_EXPIRATION_MINUTES = 1440;
 
     private final SecretKey secretKey;
     private final long expirationMinutes;
@@ -25,15 +28,15 @@ public class JwtService {
 
     public JwtService(SecurityProperties properties, Clock clock) {
         String rawSecret = properties.getJwtSecret();
-        if (rawSecret == null || rawSecret.isBlank()) {
-            throw new IllegalStateException("JWT_SECRET must be configured");
+        if (SecurityUtils.isPlaceholderSecret(rawSecret)) {
+            throw new IllegalStateException("JWT_SECRET must be configured with a non-placeholder value");
         }
-        byte[] keyBytes = rawSecret.getBytes(StandardCharsets.UTF_8);
+        byte[] keyBytes = rawSecret.trim().getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < 32) {
-            throw new IllegalStateException("JWT_SECRET must be at least 32 bytes");
+            throw new IllegalStateException("JWT_SECRET must be at least 32 bytes (256 bits)");
         }
-        if (properties.getJwtExpirationMinutes() <= 0) {
-            throw new IllegalStateException("JWT expiration minutes must be positive");
+        if (properties.getJwtExpirationMinutes() <= 0 || properties.getJwtExpirationMinutes() > MAX_EXPIRATION_MINUTES) {
+            throw new IllegalStateException("JWT expiration minutes must be between 1 and " + MAX_EXPIRATION_MINUTES);
         }
         this.secretKey = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMinutes = properties.getJwtExpirationMinutes();
@@ -51,7 +54,7 @@ public class JwtService {
                 .claim("role", ROLE_ADMIN)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
-                .signWith(secretKey)
+                .signWith(secretKey, Jwts.SIG.HS256)
                 .compact();
     }
 
@@ -64,12 +67,15 @@ public class JwtService {
             return Optional.empty();
         }
         try {
-            Claims claims = Jwts.parser()
+            Jws<Claims> jws = Jwts.parser()
                     .verifyWith(secretKey)
                     .clock(() -> Date.from(clock.instant()))
                     .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+                    .parseSignedClaims(token);
+            if (!REQUIRED_ALGORITHM.equals(jws.getHeader().getAlgorithm())) {
+                return Optional.empty();
+            }
+            Claims claims = jws.getPayload();
             String subject = claims.getSubject();
             String role = claims.get("role", String.class);
             if (subject == null || subject.isBlank() || !ROLE_ADMIN.equals(role)) {

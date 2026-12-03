@@ -101,7 +101,7 @@ public class LoginRateLimiter {
             int exp = Math.min(globalConsecutiveLockouts, 10);
             long lockoutSeconds = Math.min(
                     config.getGlobalLockoutSeconds() * (1L << exp),
-                    config.getMaxLockoutSeconds()
+                    config.getMaxGlobalLockoutSeconds()
             );
             globalConsecutiveLockouts++;
             globalBlockedUntil = now.plusSeconds(lockoutSeconds);

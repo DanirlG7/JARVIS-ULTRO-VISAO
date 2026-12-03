@@ -18,6 +18,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,6 +51,12 @@ class ResourceQuotaGovernorTest {
 
         lenient().when(providerRepo.save(any(AiProviderPool.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(providerRepo.resetDailyCountersAtomic(anyString(), any(), any(), any()))
+                .thenReturn(1);
+        lenient().when(providerRepo.incrementUsageAtomic(anyString(), anyLong(), anyInt()))
+                .thenReturn(1);
+        lenient().when(providerRepo.markCooldownIfActive(anyString()))
+                .thenReturn(1);
         lenient().when(ledgerRepo.save(any(AiTokenLedger.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(heartbeatRepo.findAll()).thenReturn(List.of());
@@ -336,8 +346,49 @@ class ResourceQuotaGovernorTest {
     }
 
     @Test
-    void resetOccursOnlyWhenUtcClockPassesResetAtAnd429TriggersCooldown() {
+    void debateRequiredCallsReservesSlotsInRpmAndCircuitBreaker() {
+        AiProviderPool flashLite = new AiProviderPool(
+                "google:gemini-3.5-flash-lite",
+                ProviderTier.FREE_POOL,
+                null,
+                500,
+                4, // 4 RPM
+                250_000,
+                ProviderStatus.ACTIVE,
+                futureReset
+        );
+        AiProviderPool groq = new AiProviderPool(
+                "groq:openai/gpt-oss-20b",
+                ProviderTier.FREE_POOL,
+                200_000L,
+                1_000,
+                30,
+                8_000,
+                ProviderStatus.ACTIVE,
+                futureReset
+        );
+        when(providerRepo.findAll()).thenReturn(List.of(flashLite, groq));
+
+        // 1 debate completo consome 3 slots no RPM da Flash Lite e no circuit breaker
+        assertThat(governor.selectRouting(RoutingRequest.of("NORMAL", false, 300, 3, false)).providerName())
+                .isEqualTo("google:gemini-3.5-flash-lite");
+
+        // 2o debate exige 3 slots (3 + 3 = 6 > 4 RPM): pula Flash Lite para Groq
+        assertThat(governor.selectRouting(RoutingRequest.of("NORMAL", false, 300, 3, false)).providerName())
+                .isEqualTo("groq:openai/gpt-oss-20b");
+
+        // Ao todo foram 6 chamadas reservadas no circuit breaker; mais 24 completam 30 e a 31a bloqueia
+        for (int i = 0; i < 24; i++) {
+            governor.checkCircuitBreaker();
+        }
+        assertThatThrownBy(() -> governor.checkCircuitBreaker())
+                .isInstanceOf(CircuitBreakerOpenException.class);
+    }
+
+    @Test
+    void resetOccursOnlyWhenUtcClockPassesResetAtAnd429TriggersAtomicIncrementAndCooldown() {
         Instant now = clock.instant();
+        Instant expiredReset = now.minusSeconds(10);
         AiProviderPool groq = new AiProviderPool(
                 "groq:qwen/qwen3.8-27b",
                 ProviderTier.FREE_POOL,
@@ -346,7 +397,7 @@ class ResourceQuotaGovernorTest {
                 30,
                 8_000,
                 ProviderStatus.COOLDOWN,
-                now.minusSeconds(10) // reset_at ja venceu em UTC
+                expiredReset
         );
         groq.setTokensUsedToday(150_000L);
         groq.setRequestsUsedToday(900);
@@ -354,6 +405,12 @@ class ResourceQuotaGovernorTest {
 
         RoutingDecision decision = governor.selectRouting(RoutingRequest.of("NORMAL", false, 500, 1, false));
         assertThat(decision.providerName()).isEqualTo("groq:qwen/qwen3.8-27b");
+        verify(providerRepo).resetDailyCountersAtomic(
+                eq("groq:qwen/qwen3.8-27b"),
+                eq(expiredReset),
+                eq(expiredReset.plus(1, ChronoUnit.DAYS)),
+                eq(now)
+        );
         assertThat(groq.getTokensUsedToday()).isZero();
         assertThat(groq.getRequestsUsedToday()).isZero();
         assertThat(groq.getStatus()).isEqualTo(ProviderStatus.ACTIVE);
@@ -367,8 +424,7 @@ class ResourceQuotaGovernorTest {
         assertThat(ledgerCaptor.getValue().getAttemptCount()).isEqualTo(2);
         assertThat(ledgerCaptor.getValue().getHttpStatus()).isEqualTo(429);
         assertThat(ledgerCaptor.getValue().getRateLimited429Count()).isEqualTo(1);
-        assertThat(groq.getStatus()).isEqualTo(ProviderStatus.COOLDOWN);
-        assertThat(groq.getRequestsUsedToday()).isEqualTo(2);
-        assertThat(groq.getTokensUsedToday()).isEqualTo(120L);
+        verify(providerRepo).incrementUsageAtomic("groq:qwen/qwen3.8-27b", 120L, 2);
+        verify(providerRepo).markCooldownIfActive("groq:qwen/qwen3.8-27b");
     }
 }

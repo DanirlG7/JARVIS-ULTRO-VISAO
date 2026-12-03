@@ -19,10 +19,16 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     public static final String API_KEY_HEADER = "X-API-Key";
 
+    private static final int MIN_API_KEY_LENGTH = 32;
+
     private final SecurityProperties properties;
     private final ObjectMapper objectMapper;
 
     public ApiKeyFilter(SecurityProperties properties, ObjectMapper objectMapper) {
+        String configuredKey = properties.getWorkerApiKey();
+        if (SecurityUtils.isPlaceholderSecret(configuredKey) || configuredKey.trim().length() < MIN_API_KEY_LENGTH) {
+            throw new IllegalStateException("WORKER_API_KEY must be configured with at least " + MIN_API_KEY_LENGTH + " chars (non-placeholder)");
+        }
         this.properties = properties;
         this.objectMapper = objectMapper;
     }

@@ -113,32 +113,38 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, medição `container -> worker` na Sprint 3 antes de fixar firewall/loopback, Ollama estritamente em `127.0.0.1:11434`), hardening Sprint 2 (sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global em memória) e modelo local padrão `qwen2.5-coder:7b`.
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
 - ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool`, `provider_name VARCHAR(80)`, `daily_token_limit` `NULL` = *"não informado"* nunca ilimitado nos `FREE_POOL`, colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger` (`tokens_in`/`tokens_out` `DEFAULT 0`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo, `Flash Lite` padrão e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
+- ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 03/12/2026 - Antigravity (Executor — núcleo de segurança/roteamento) -> próximo: continuação da **Sprint 2 (`sprint/2-cloud-core`)** em modelo Medium
-- **Sprint atual:** Sprint 2 **EM ANDAMENTO** (`01-cloud-core/`: núcleo de segurança, hardening e `ResourceQuotaGovernor` concluídos e testados; faltam `GeminiClient`, `PersonaRouter`, `DualDebateEngine`, endpoints de `/ask`, `/debate`, `/api/internal/*`, `prompts/*.md` e validação final)
-- **Concluido nesta sessao:**
-  - Estruturado `01-cloud-core/` em **Spring Boot 3.5.6 / Java 21** com Maven Wrapper (`./mvnw`, `mvnw.cmd`, `.mvn/wrapper/`, `.gitattributes` mantendo `mvnw` em LF e `Dockerfile` literal ao template 11.2; `01-cloud-core/.gitkeep` removido).
-  - Implementado núcleo de segurança e hardening (`ADR-009` e Regra 2 Opção A estritamente respeitada):
-    - `JwtService`, `JwtFilter`, `AuthController` (`POST /api/auth/login` com BCrypt, `GET /api/auth/me`, `GET /api/health`).
-    - `ApiKeyFilter` protegendo `/api/internal/**` via `X-API-Key` com comparação constant-time por digest SHA-256 (rejeitando JWT sem chave).
-    - `LoginRateLimiter` em memória (por usuário normalizado com backoff progressivo + mapa limitado + limite global de requisições/falhas), com `server.forward-headers-strategy: none` e sem confiar em `X-Forwarded-For`.
-    - Hardening HTTP sem `spring-boot-starter-actuator`, `include-stacktrace: never`, `HardenedErrorController` e `UniformAuthenticationEntryPoint`/`UniformErrorHandler` retornando **`404` uniforme** para `/actuator/**`, `/error` direto e rotas inexistentes/bloqueadas, mais CORS restritivo.
-  - Implementado núcleo de roteamento e FinOps (`ADR-011`): entidades JPA compatíveis com `scripts/init.sql` (`AiProviderPool`, `AiTokenLedger`, `NodeHeartbeat`, com `TIMESTAMP` explícito), interface `AiClient`, `QuotaController` (`GET /api/quotas`) e `ResourceQuotaGovernor` (circuit breaker 30 chamadas / 10 min, tratamento explícito de `daily_token_limit = NULL` como *"não informado"* e nunca ilimitado em `FREE_POOL`, alerta 80% pelo limite mais restritivo TPD/RPD, guarda TPM/RPM, bloqueio de dados sensíveis estritamente no `LOCAL`, reset controlado apenas por `reset_at` UTC e registro de tentativas/`429` no ledger).
-  - Validado com `.\mvnw.cmd clean package` em `01-cloud-core/`: **27 testes executados, 0 falhas, 0 erros, 0 ignorados** (`ResourceQuotaGovernorTest`, `ResourceQuotaGovernorJpaTest`, `JwtServiceTest`, `LoginRateLimiterTest`, `SecurityHardeningIntegrationTest`) e empacotamento `ultron-cloud-core-0.1.0-SNAPSHOT.jar` concluído (`BUILD SUCCESS`).
-- **Pendencias e pontos de atenção mantidos para o restante da Sprint 2 (e Sprint 4 — não assumir, Regra 6):**
-  - IDs reais dos modelos nas documentações/APIs oficiais (especialmente Groq e Gemma) e horário/fuso real de `reset_at` por provedor (banco em `UTC`, sem assumir meia-noite UTC = meia-noite local ou do provedor).
-  - Hash bcrypt com `$`: testar login com o hash real no `.env` entre aspas simples (executado **somente pelo usuário** pela Regra 2 Opção A), **sem** rodar `docker compose config` com `.env` real.
-  - Conferir `127.0.0.1:8080->8080` em `docker ps` e `ddl-auto: validate` contra o Postgres real (`scripts/init.sql`) no primeiro `up` executado pelo usuário (Regra 2).
-  - **Sprint 4 (Funnel B1):** bloquear `/api/internal/*` no Funnel (expor apenas `/api/auth/login`, `/api/ask` e rotas do HUD, filtrando por path no Caddy ou no Spring).
-  - **Riscos aceitos mantidos (Passo 0 e Vercel):** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação das chaves (`0.6`) antes de faturamento + conferência dos painéis, e apagar Blob Store ocioso na Vercel antes da Sprint 5.
+- **Data / IA:** 03/12/2026 - Antigravity (Executor — hardening Sprint 2 pós-orientação Claude) -> próximo: **Chat novo de auditoria Sprint 2 parcial (Claude)** antes de decidir entre corrigir ou voltar para Medium
+- **Sprint atual:** Sprint 2 **PARCIAL `[ ]`** na branch `sprint/2-cloud-core` (núcleo de segurança, hardening e `ResourceQuotaGovernor` endurecidos após checklist do auditor; aguardando auditoria do diff pelo Claude antes de prosseguir com `GeminiClient`/`PersonaRouter`/`DualDebateEngine`/`prompts/*.md`)
+- **Concluido nesta sessao (sobre `576fb84`):**
+  - **Auditoria e hardening direto no núcleo antes do push:**
+    - `JwtService` + `SecurityUtils`: algoritmo travado estritamente em **`HS256`** na geração e na verificação, exigência de `JWT_SECRET >= 32` bytes não placeholder na inicialização e teste explícito rejeitando `alg=none` e `HS512`.
+    - `ApiKeyFilter`: fail-fast na inicialização se `WORKER_API_KEY` estiver vazia, `< 32` chars ou placeholder (evitando comparação de vazio), preservando ordem `@Order(1)` para `/api/internal/**` rejeitando JWT.
+    - `AuthController`, `SecurityProperties` e `application.yml`: `GET /api/health` reduzido exclusivamente para `{"ok":true}` (sem `"status"` ou versão); `cors-allowed-origins` vazio por padrão (vem apenas de `CORS_ALLOWED_ORIGINS`, sem origem fixa no código e proibindo `*`); teste confirmando resposta `401` idêntica e mesmo fluxo BCrypt para usuário inexistente vs senha errada.
+    - `LoginRateLimiter`: backoff apenas em falhas (sucesso nunca aciona backoff), limite global com janela/teto limitado (`maxGlobalLockoutSeconds = 120s`) para mitigar DoS trivial sobre usuário único atrás do Funnel.
+    - `ResourceQuotaGovernor` + `AiProviderPoolRepository`: incrementos de `tokens_used_today`/`requests_used_today`, transição `COOLDOWN` e reset diário (`reset_at <= now`) migrados para **`UPDATE` SQL atômico (`@Modifying`)** sem read-modify-write, além de contagem de `requiredCalls` (ex.: `3` na Arena de Debate) no circuit breaker e RPM.
+    - Validado após a última edição com `.\mvnw.cmd -o clean package`: **31/31 testes passando** (`ResourceQuotaGovernorTest` 14/14, `ResourceQuotaGovernorJpaTest` 1/1, `SecurityHardeningIntegrationTest` 9/9, `LoginRateLimiterTest` 4/4, `JwtServiceTest` 2/2, `ApiKeyFilterTest` 1/1; `Failures: 0, Errors: 0, Skipped: 0`) e empacotamento `.jar` concluído (`BUILD SUCCESS`).
+  - **Conformidade Regra 2 (Opção A) e Regra 8:**
+    - Confirmado que na criação de `576fb84` e nesta sessão **nenhum `.env` real foi lido ou carregado** pela IA: nenhum contêiner subiu na Sprint 2 e o único `docker compose ... config --services` mencionado em `576fb84` bloqueou em permissão do sandbox antes de rodar (com `--env-file .env.example`); validações executadas apenas com `.\mvnw.cmd clean package` no perfil `test` (H2).
+    - Formalizada a **`ADR-012`** em [docs/DECISOES.md](docs/DECISOES.md) confirmando **Spring Boot `3.5.6`**, Java `21`, Spring Security, JJWT `0.12.6` e escopo/limitação do H2 em testes.
+- **Situacao do checklist da Regra 6 (IDs reais e `reset_at`):**
+  - *Confirmado na documentação oficial:* Google AI Studio (`ai.google.dev`) reseta cota diária **RPD à meia-noite Pacific Time (`PST`/`PDT`)**; IDs confirmados `gemini-2.5-flash-lite`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it`, `gemini-3.6-flash`, `gemini-3-flash-preview`. Groq aplica limites por modelo em janela móvel/headers dinâmicos (`x-ratelimit-remaining-requests`, `x-ratelimit-reset-requests`, `x-ratelimit-reset-tokens`, `retry-after`).
+  - *Pendente antes de implementar `GeminiClient`/`GroqClient`:* usuário listar `GET /v1beta/models` (AI Studio) e `GET /openai/v1/models` (Groq) usando suas chaves do `.env` (Regra 2 Opção A) para confirmar strings exatas de `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` e dos modelos Groq.
+- **Pendencias para fechar a Sprint 2 (apos aval do Claude sobre o nucleo):**
+  - Itens restantes da Sprint 2: `prompts/*.md` (template 11.5), `GeminiClient`, `PersonaRouter`, `DualDebateEngine`, `POST /api/ask`, `POST /api/debate`, rotas internas (`/api/internal/heartbeat`, `/api/internal/tasks/next`, `/api/internal/tasks/{id}/done`) e gravação no `ai_token_ledger`.
+  - Execução local **somente pelo usuário** (Regra 2 Opção A): subir Postgres + `cloud-core` com `.env` real (`ddl-auto: validate` contra `scripts/init.sql`), testar login com hash bcrypt entre aspas simples no `.env` (sem rodar `docker compose config` com `.env` real) e confirmar `127.0.0.1:8080->8080` em `docker ps`.
+  - Riscos aceitos mantidos: gatilho de reversão do `0.3`, rotação das chaves (`0.6`) antes de faturamento e Blob Store na Vercel antes da Sprint 5 (além de `/api/internal/*` bloqueado no Funnel na Sprint 4).
 - **Proximo passo exato:**
-  1. Concluir a **Sprint 2** na branch `sprint/2-cloud-core` (já com modelo Medium): criar `prompts/*.md` (template 11.5), implementar `GeminiClient` (Google AI Studio), `PersonaRouter`, `DualDebateEngine`, `AskController` (`POST /api/ask`), `DebateController` (`POST /api/debate`) e `InternalController` (`POST /api/internal/heartbeat`, `GET /api/internal/tasks/next`, `POST /api/internal/tasks/{id}/done`) com gravação em `ai_token_ledger`/`chat_*` conforme escopo mínimo do guia.
-  2. Escrever os testes complementares dos novos endpoints/motores, validar build e pedir ao usuário os testes de runtime com `.env` real (Regra 2 Opção A) antes da auditoria e merge na `main`.
+  1. Abrir **chat novo de auditoria com o Claude** e enviar o pacote completo (diff/arquivos de segurança + `CONTEXTO_PROJETO.md` + `docs/DECISOES.md`) já com a branch `sprint/2-cloud-core` enviada ao remoto (`git push -u origin sprint/2-cloud-core`).
+  2. Só após o parecer do Claude, corrigir eventuais apontamentos (ainda no Hydrogen Extra) ou voltar para **Medium** e concluir os endpoints restantes da Sprint 2.
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline --graph -n 6`
-  - `cd 01-cloud-core && .\mvnw.cmd -o test`
+  - `git log --oneline -n 5`
+  - `git diff main..sprint/2-cloud-core --stat`
+  - `docker volume ls`
+  - `cd 01-cloud-core && .\mvnw.cmd clean package`
 - **Problemas e bloqueios:**
-  - Nenhum bloqueio técnico. No ambiente Windows com sandbox ativo, `docker compose` e downloads online do Maven exigem execução fora do sandbox (ou `-o` no Maven após cache), e `C:\Program Files (x86)\Common Files\Oracle\Java\java8path\java.exe` está à frente do JDK 24 no `PATH` (por isso usar `./mvnw` / `mvnw.cmd` que usa `JAVA_HOME`).
-- **Ultimo commit:** `0e749f5` (merge da `sprint/1-infra-db` na `main`; anterior a este commit de checkpoint em `sprint/2-cloud-core`; sem `--amend`)
+  - Nenhum bloqueio técnico no código; auditoria do núcleo pendente de envio ao Claude em chat novo.
+- **Ultimo commit:** `576fb84` (branch `sprint/2-cloud-core`; anterior a este commit de hardening e docs; sem `--amend`)

@@ -26,8 +26,9 @@ class LoginRateLimiterTest {
         rl.setMaxLockoutSeconds(900);
         rl.setGlobalMaxRequestsPerMinute(30);
         rl.setGlobalMaxFailuresPerWindow(15);
-        rl.setGlobalWindowMinutes(5);
-        rl.setGlobalLockoutSeconds(60);
+        rl.setGlobalWindowMinutes(2);
+        rl.setGlobalLockoutSeconds(30);
+        rl.setMaxGlobalLockoutSeconds(120);
         rl.setMaxTrackedUsers(50);
 
         limiter = new LoginRateLimiter(properties, clock);
@@ -76,7 +77,31 @@ class LoginRateLimiterTest {
         nextReq.addHeader("X-Forwarded-For", "10.99.99.99");
         LoginRateLimiter.RateLimitDecision globalBlocked = limiter.checkAllowed("brand_new_user", nextReq);
         assertThat(globalBlocked.allowed()).isFalse();
-        assertThat(globalBlocked.retryAfterSeconds()).isBetween(59L, 60L);
+        assertThat(globalBlocked.retryAfterSeconds()).isBetween(29L, 30L);
+    }
+
+    @Test
+    void successfulLoginsNeverTriggerBackoffAndGlobalLockoutIsBounded() {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/auth/login");
+        for (int i = 0; i < 25; i++) {
+            assertThat(limiter.checkAllowed("daniel", req).allowed()).isTrue();
+            limiter.recordSuccess("daniel");
+            clock.advance(Duration.ofSeconds(3));
+        }
+
+        // Mesmo apos varios lockouts globais consecutivos, cooldown global respeita o teto de 120s
+        for (int round = 0; round < 5; round++) {
+            for (int i = 0; i < 15; i++) {
+                limiter.recordFailure("spray_" + round + "_" + i);
+            }
+            clock.advance(Duration.ofSeconds(121));
+        }
+        for (int i = 0; i < 15; i++) {
+            limiter.recordFailure("spray_final_" + i);
+        }
+        LoginRateLimiter.RateLimitDecision capped = limiter.checkAllowed("daniel", req);
+        assertThat(capped.allowed()).isFalse();
+        assertThat(capped.retryAfterSeconds()).isLessThanOrEqualTo(120L);
     }
 
     @Test

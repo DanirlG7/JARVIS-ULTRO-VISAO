@@ -53,11 +53,13 @@ class ResourceQuotaGovernorJpaTest {
         assertThat(sensitive.providerName()).isEqualTo("ollama-qwen-7b");
 
         governor.recordExecution("google:gemini-3.5-flash-lite", Persona.JARVIS, 250, 120, 410, 1, 200, 0);
+        governor.recordExecution("google:gemini-3.5-flash-lite", Persona.ULTRON, 100, 80, 290, 2, 429, 1);
 
         AiProviderPool updated = providerRepo.findByProviderName("google:gemini-3.5-flash-lite").orElseThrow();
         assertThat(updated.getDailyTokenLimit()).isNull();
-        assertThat(updated.getTokensUsedToday()).isEqualTo(370L);
-        assertThat(updated.getRequestsUsedToday()).isEqualTo(1);
-        assertThat(ledgerRepo.count()).isEqualTo(1L);
+        assertThat(updated.getTokensUsedToday()).isEqualTo(550L);
+        assertThat(updated.getRequestsUsedToday()).isEqualTo(3);
+        assertThat(updated.getStatus()).isEqualTo(ProviderStatus.COOLDOWN);
+        assertThat(ledgerRepo.count()).isEqualTo(2L);
     }
 }

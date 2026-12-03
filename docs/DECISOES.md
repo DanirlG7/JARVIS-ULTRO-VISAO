@@ -121,3 +121,15 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 - **Adendo Sprint 1 (02/12/2026 — Regra 8):**
   - `daily_token_limit` aceita `NULL` com semântica estrita de **"não informado"** pelo provedor — **nunca** deve ser interpretado como ilimitado nos `FREE_POOL` (nessas linhas, o `ResourceQuotaGovernor` controla por `daily_request_limit` e `tpm_limit`).
   - Desvios de esquema sobre o template 11.4 formalizados pela Regra 8: `provider_name` ampliado de `VARCHAR(50)` para `VARCHAR(80)` (comporta `provedor:modelo`) e `tokens_in` / `tokens_out` em `ai_token_ledger` com `DEFAULT 0` (permite gravar tentativas e `429` sem consumo de tokens).
+
+---
+
+### ADR-012: Stack Java 21 / Spring Boot 3.5.6, Spring Security, JJWT e H2 em Testes (Sprint 2)
+- **Data:** 03/12/2026
+- **Status:** Proposto (em auditoria na Sprint 2)
+- **Decisão:** Formalizar as escolhas concretas do módulo `01-cloud-core/` que o Guia Mestre v4 deixou abertas fora do `pom.xml`:
+  1. **Versão confirmada do núcleo:** Java `21`, **Spring Boot `3.5.6`** (`spring-boot-starter-web`, `data-jpa`, `validation`), `postgresql` em runtime e **Maven Wrapper (`./mvnw` / `mvnw.cmd`)** alinhado ao `Dockerfile` do template 11.2 (`eclipse-temurin:21-jdk` -> `jre`).
+  2. **Spring Security (`spring-boot-starter-security`):** cadeia stateless em duas ordens (`@Order(1)` em `/api/internal/**` exigindo `X-API-Key` com digest SHA-256/`MessageDigest.isEqual` e fail-fast na inicialização se `WORKER_API_KEY` estiver vazia, curta ou placeholder; `@Order(2)` com `JwtFilter`, BCrypt para usuário único, `LoginRateLimiter` em memória sem confiar em `X-Forwarded-For` e hardening `404` uniforme sem `spring-boot-starter-actuator`, sem stack trace e CORS sem `*` nem origem padrão fixa no código).
+  3. **JJWT `0.12.6` (`jjwt-api`, `jjwt-impl`, `jjwt-jackson`):** assinatura e verificação travadas estritamente em **`HS256`**, exigindo `JWT_SECRET >= 256 bits` não placeholder na inicialização e rejeição explícita de tokens sem assinatura (`alg=none`) ou de outro algoritmo.
+  4. **H2 (`com.h2database:h2`) em escopo `test`:** adotado com `MODE=PostgreSQL` apenas para testes unitários, Web/MockMvc e JPA rápidos sem subir banco externo. **Limitação explícita:** o H2 **não** valida tipos nativos `vector(768)`, `JSONB` nem `ddl-auto: validate` contra o schema real de `scripts/init.sql`; essa validação continua obrigatória contra o Postgres real (`ultron-db`) executado pelo usuário pela Regra 2 Opção A.
+- **Motivo:** O Guia Mestre v4 (seção 11) informa expressamente que `pom.xml`, segurança (JWT/ApiKey) e testes são lacunas a completar na Sprint 2; registrar a versão e as limitações do H2 garante auditabilidade e compatibilidade antes do merge.

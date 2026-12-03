@@ -66,8 +66,8 @@ public class AuthController {
     }
 
     @GetMapping("/api/health")
-    public Map<String, String> health() {
-        return Map.of("status", "UP");
+    public Map<String, Object> health() {
+        return Map.of("ok", true);
     }
 
     @GetMapping("/api/auth/me")

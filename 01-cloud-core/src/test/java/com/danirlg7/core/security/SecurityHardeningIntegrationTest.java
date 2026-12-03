@@ -103,7 +103,31 @@ class SecurityHardeningIntegrationTest {
     void healthEndpointIsPublicAndMinimal() throws Exception {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.version").doesNotExist());
+    }
+
+    @Test
+    void invalidUserAndWrongPasswordReturnUniform401Response() throws Exception {
+        MvcResult wrongPassword = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"daniel","password":"wrong-password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+
+        MvcResult unknownUser = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"unknown-user","password":"wrong-password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+
+        assertThat(unknownUser.getResponse().getContentAsString())
+                .isEqualTo(wrongPassword.getResponse().getContentAsString());
     }
 
     @Test

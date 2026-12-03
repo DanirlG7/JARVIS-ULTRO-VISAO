@@ -13,7 +13,7 @@ public class SecurityProperties {
     private String adminUser = "";
     private String adminPasswordHash = "";
     private String workerApiKey = "";
-    private List<String> corsAllowedOrigins = new ArrayList<>(List.of("http://localhost:5173"));
+    private List<String> corsAllowedOrigins = new ArrayList<>();
     private RateLimit rateLimit = new RateLimit();
 
     public String getJwtSecret() {
@@ -78,9 +78,10 @@ public class SecurityProperties {
         private long baseLockoutSeconds = 30;
         private long maxLockoutSeconds = 900;
         private int globalMaxRequestsPerMinute = 30;
-        private int globalMaxFailuresPerWindow = 15;
-        private int globalWindowMinutes = 5;
-        private long globalLockoutSeconds = 60;
+        private int globalMaxFailuresPerWindow = 20;
+        private int globalWindowMinutes = 2;
+        private long globalLockoutSeconds = 30;
+        private long maxGlobalLockoutSeconds = 120;
         private int maxTrackedUsers = 1000;
 
         public int getMaxAttemptsPerUser() {
@@ -145,6 +146,14 @@ public class SecurityProperties {
 
         public void setGlobalLockoutSeconds(long globalLockoutSeconds) {
             this.globalLockoutSeconds = globalLockoutSeconds;
+        }
+
+        public long getMaxGlobalLockoutSeconds() {
+            return maxGlobalLockoutSeconds;
+        }
+
+        public void setMaxGlobalLockoutSeconds(long maxGlobalLockoutSeconds) {
+            this.maxGlobalLockoutSeconds = maxGlobalLockoutSeconds;
         }
 
         public int getMaxTrackedUsers() {

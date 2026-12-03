@@ -79,15 +79,22 @@ public class ResourceQuotaGovernor {
     }
 
     public synchronized void checkCircuitBreaker() {
+        checkCircuitBreaker(1);
+    }
+
+    public synchronized void checkCircuitBreaker(int requiredCalls) {
+        int callsToReserve = Math.max(1, requiredCalls);
         Instant now = clock.instant();
         Instant limit = now.minus(CIRCUIT_BREAKER_WINDOW);
         while (!recentCalls.isEmpty() && recentCalls.peekFirst().isBefore(limit)) {
             recentCalls.pollFirst();
         }
-        if (recentCalls.size() >= MAX_CALLS_IN_WINDOW) {
+        if (recentCalls.size() + callsToReserve > MAX_CALLS_IN_WINDOW) {
             throw new CircuitBreakerOpenException("CIRCUIT_BREAKER_OPEN: mais de 30 chamadas em 10 min");
         }
-        recentCalls.addLast(now);
+        for (int i = 0; i < callsToReserve; i++) {
+            recentCalls.addLast(now);
+        }
     }
 
     @Transactional
@@ -97,12 +104,12 @@ public class ResourceQuotaGovernor {
 
     @Transactional
     public RoutingDecision selectRouting(RoutingRequest request) {
-        checkCircuitBreaker();
-        Instant now = clock.instant();
-
         String normalizedComplexity = request.complexity() == null
                 ? "NORMAL"
                 : request.complexity().trim().toUpperCase(Locale.ROOT);
+        int calls = "CRITICAL".equals(normalizedComplexity) ? 1 : Math.max(1, request.requiredCalls());
+        checkCircuitBreaker(calls);
+        Instant now = clock.instant();
 
         boolean localOnline = request.localOnlineOverride() != null
                 ? request.localOnlineOverride()
@@ -139,9 +146,9 @@ public class ResourceQuotaGovernor {
 
         if ("LOW".equals(normalizedComplexity)) {
             if (localOnline && !localCandidates.isEmpty()) {
-                return acceptDecision(localCandidates.getFirst(), null, now);
+                return acceptDecision(localCandidates.getFirst(), null, calls, now);
             }
-            return chooseBestFreePoolOrFail(freePoolCandidates, false, now);
+            return chooseBestFreePoolOrFail(freePoolCandidates, false, calls, now);
         }
 
         // Roteamento padrao (NORMAL / MEDIUM): prefere FREE_POOL saudavel (< 80%)
@@ -151,7 +158,7 @@ public class ResourceQuotaGovernor {
                 .toList();
 
         if (!healthyFreePool.isEmpty()) {
-            return acceptDecision(healthyFreePool.getFirst(), null, now);
+            return acceptDecision(healthyFreePool.getFirst(), null, calls, now);
         }
 
         // Secao 6 / ADR-011: ao atingir 80% da cota do pool gratuito, alerta e muda para local ou proximo provedor
@@ -159,18 +166,10 @@ public class ResourceQuotaGovernor {
             ProviderQuotaAssessment local = localCandidates.getFirst();
             String msg = "Pool gratuito >= 80% da cota ou indisponivel; roteando para Ollama local";
             log.warn(msg);
-            return new RoutingDecision(
-                    local.provider().getProviderName(),
-                    ProviderTier.LOCAL,
-                    true,
-                    msg,
-                    local.maxUtilizationRatio(),
-                    local.remainingRequests(),
-                    local.remainingTokens()
-            );
+            return acceptDecision(local, msg, calls, now);
         }
 
-        return chooseBestFreePoolOrFail(freePoolCandidates, true, now);
+        return chooseBestFreePoolOrFail(freePoolCandidates, true, calls, now);
     }
 
     @Transactional
@@ -198,17 +197,16 @@ public class ResourceQuotaGovernor {
         );
         AiTokenLedger saved = ledgerRepo.save(entry);
 
-        providerRepo.findByProviderName(providerName).ifPresent(pool -> {
-            resetIfDue(pool, now);
-            long totalTokens = Math.max(0L, (long) tokensIn) + Math.max(0L, (long) tokensOut);
-            pool.setTokensUsedToday(pool.getTokensUsedToday() + totalTokens);
-            pool.setRequestsUsedToday(pool.getRequestsUsedToday() + Math.max(1, attemptCount));
-            if (rateLimited429Count > 0 || Integer.valueOf(429).equals(httpStatus)) {
-                pool.setStatus(ProviderStatus.COOLDOWN);
-                log.warn("Provider {} moved to COOLDOWN after HTTP 429 rate limit", providerName);
-            }
-            providerRepo.save(pool);
-        });
+        int attempts = Math.max(1, attemptCount);
+        long totalTokens = Math.max(0L, (long) tokensIn) + Math.max(0L, (long) tokensOut);
+
+        providerRepo.findByProviderName(providerName).ifPresent(pool -> resetIfDue(pool, now));
+        providerRepo.incrementUsageAtomic(providerName, totalTokens, attempts);
+
+        if (rateLimited429Count > 0 || Integer.valueOf(429).equals(httpStatus)) {
+            providerRepo.markCooldownIfActive(providerName);
+            log.warn("Provider {} moved to COOLDOWN after HTTP 429 rate limit", providerName);
+        }
 
         return saved;
     }
@@ -274,13 +272,14 @@ public class ResourceQuotaGovernor {
         }
 
         // Validacao de RPM em janela deslizante de 60s
+        int callsNeeded = Math.max(1, requiredCalls);
         Integer rpmLimit = provider.getRpmLimit();
         if (rpmLimit != null) {
             int callsLastMinute = countRecentProviderCalls(provider.getProviderName(), now);
-            if (rpmLimit <= 0 || callsLastMinute >= rpmLimit) {
+            if (rpmLimit <= 0 || callsLastMinute + callsNeeded > rpmLimit) {
                 return ProviderQuotaAssessment.ineligible(
                         provider,
-                        "rpm_limit atingido (" + callsLastMinute + "/" + rpmLimit + ")"
+                        "rpm_limit atingido (" + callsLastMinute + "+" + callsNeeded + "/" + rpmLimit + ")"
                 );
             }
         }
@@ -337,12 +336,13 @@ public class ResourceQuotaGovernor {
                     "Nenhum provedor LOCAL elegivel para dados sensiveis; envio externo bloqueado"
             );
         }
-        return acceptDecision(localCandidates.getFirst(), null, now);
+        return acceptDecision(localCandidates.getFirst(), null, Math.max(1, request.requiredCalls()), now);
     }
 
     private RoutingDecision chooseBestFreePoolOrFail(
             List<ProviderQuotaAssessment> freePoolCandidates,
             boolean preferAlertMessage,
+            int requiredCalls,
             Instant now
     ) {
         List<ProviderQuotaAssessment> ordered = freePoolCandidates.stream()
@@ -358,7 +358,7 @@ public class ResourceQuotaGovernor {
         if (warning != null) {
             log.warn("{} ({})", warning, chosen.provider().getProviderName());
         }
-        return acceptDecision(chosen, warning, now);
+        return acceptDecision(chosen, warning, requiredCalls, now);
     }
 
     private List<ProviderQuotaAssessment> evaluateTier(
@@ -377,12 +377,16 @@ public class ResourceQuotaGovernor {
     private synchronized RoutingDecision acceptDecision(
             ProviderQuotaAssessment assessment,
             String warningOverride,
+            int requiredCalls,
             Instant now
     ) {
+        int callsToReserve = Math.max(1, requiredCalls);
         String providerName = assessment.provider().getProviderName();
         Deque<Instant> calls = recentProviderCalls.computeIfAbsent(providerName, ignored -> new ArrayDeque<>());
         pruneProviderCalls(calls, now.minusSeconds(60));
-        calls.addLast(now);
+        for (int i = 0; i < callsToReserve; i++) {
+            calls.addLast(now);
+        }
 
         String warning = warningOverride != null
                 ? warningOverride
@@ -390,10 +394,11 @@ public class ResourceQuotaGovernor {
                 ? "Alerta FinOps: cota >= 80% em " + providerName
                 : null);
 
+        boolean burnAlert = assessment.burnRateAlert() || warningOverride != null;
         return new RoutingDecision(
                 providerName,
                 assessment.provider().getTier(),
-                assessment.burnRateAlert(),
+                burnAlert,
                 warning,
                 assessment.maxUtilizationRatio(),
                 assessment.remainingRequests(),
@@ -455,13 +460,15 @@ public class ResourceQuotaGovernor {
         while (!nextReset.isAfter(now)) {
             nextReset = nextReset.plus(1, ChronoUnit.DAYS);
         }
-        provider.setTokensUsedToday(0L);
-        provider.setRequestsUsedToday(0);
-        provider.setResetAt(nextReset);
-        if (provider.getStatus() == ProviderStatus.COOLDOWN) {
-            provider.setStatus(ProviderStatus.ACTIVE);
+        int updated = providerRepo.resetDailyCountersAtomic(provider.getProviderName(), resetAt, nextReset, now);
+        if (updated > 0) {
+            provider.setTokensUsedToday(0L);
+            provider.setRequestsUsedToday(0);
+            provider.setResetAt(nextReset);
+            if (provider.getStatus() == ProviderStatus.COOLDOWN) {
+                provider.setStatus(ProviderStatus.ACTIVE);
+            }
         }
-        providerRepo.save(provider);
     }
 
     private static Comparator<ProviderQuotaAssessment> freePoolComparator() {
