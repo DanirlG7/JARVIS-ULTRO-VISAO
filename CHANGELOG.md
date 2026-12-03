@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.4.0] - 2026-12-02
+### Adicionado / Validado (Sprint 1 — `sprint/1-infra-db`)
+- **Passo 0 encerrado com 2 riscos aceitos pelo usuário** (`0.3` sem Momento 3 com gatilho de reversão em jogo/anti-cheat; `0.6` com rotação pendente antes de faturamento) e Sprint 1 liberada pelo auditor Claude.
+- **Árvore do monorepo e templates base:** criados `.gitkeep`s em `prompts/`, `01-cloud-core/`, `02-web-hud/`, `03-local-worker/`, `04-knowledge-base/` (`01-arquitetura`, `02-gestao-pcp`, `03-marketing`, `04-financas`) e `05-integrations-vault/`, além de `.wslconfig.template` (template 11.1 literal) e `Caddyfile` (template 11.2 literal).
+- **Docker Compose (ADR-008 e ADR-009):** criado `docker-compose.cloud.yml` literal ao template 11.2 e `docker-compose.pc.yml` (`caddy.profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts: host.docker.internal`, `LOCAL_WORKER_URL`). Validado com `config --services` (`caddy` ausente no modo PC).
+- **Banco de Dados (`scripts/init.sql`):** consolidado template 11.4 + `ADR-007` (`chat_conversations`, `chat_messages`) + `ADR-011` (`ai_providers_pool` com uma linha por modelo, 18 seeds baseados em `01/12/2026` e `daily_token_limit = NULL` onde não há TPD informado; `ai_token_ledger` com `latency_ms`, `attempt_count`, `http_status` e `rate_limited_429_count`). Validado em `pgvector/pgvector:pg16` (`ultron-db`) com `\dt` (10 tabelas) e `\dx` (`vector 0.8.7`).
+
 ## [0.3.0] - 2026-12-01
 ### Consolidado (Passo 0 — User Override no 0.3 e Handoff para Auditoria Final)
 - **`User Override` no Passo `0.3`:** usuário optou por dispensar a execução do teste em jogos (**Momento 3** — Valorant + 1 jogo) para concluir o Passo 0, assumindo o risco operacional de `16 GB` RAM (`0.90 GB` livres no Momento 2 *sem* jogo) e ausência de teste prévio de anti-cheat, com mitigação de desligar o Docker Desktop ao jogar.

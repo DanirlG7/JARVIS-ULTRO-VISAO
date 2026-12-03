@@ -33,16 +33,16 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 9. **Padrão do Worker FastAPI:** No worker Python, declare `app = FastAPI(title="ultron-local-worker", lifespan=lifespan)` logo após a definição da função `lifespan`.
 
 ## 5. Status das Sprints
-- [ ] **Passo 0 (Em andamento — Validação de Risco):**
+- [x] **Passo 0 (FECHADO COM 2 RISCOS ACEITOS PELO USUÁRIO — não "validado" em `0.3`/`0.6`):**
   - [x] `0.1` Pasta `C:\JARVIS-ULTRO-VISAO`, Git e repositório privado remoto no GitHub.
   - [x] `0.2` Ollama nativo (RX 6600): **validado!** Modelo padrão `qwen2.5-coder:7b` (4.8 GB, **`100% GPU`**) e `nomic-embed-text:latest` (335 MB, **`100% GPU`**, 768 dimensões) confirmados via `ollama ps`, com unload < 2s *(achado Sprint 3: `nomic-embed-text` exige `/api/embed` com `input` não vazio + `keep_alive: 0` ou `ollama stop`)*. Modelo `qwen3:8b` já existente foi apenas exploratório; modelo padrão permanece `qwen2.5-coder:7b` (ADR-009).
-  - [ ] `0.3` Núcleo (Go/No-Go): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado. **Validado em `01/12/2026`:** `VirtualizationFirmwareEnabled = True`, **WSL2 (`3.0.5.0`, kernel `6.18.58.1-1`, `Ubuntu` v2)** e **Docker Desktop (`v4.101.0`, Docker `29.10.1`)** operando sob `.wslconfig` (`MemTotal = 4108902400` bytes / `3.827 GiB`). **Medição pré-jogo (Momentos 1/2/4, fora do repo, sem portas e sem compose):** Momento 1 (`0` contêineres) `2.02 GB` livres (`vmmemWSL 835.7–876.6 MB`); Momento 2 (`passo0-core-teste` `773.8 MiB / 1 GiB` + `passo0-pg-teste` `29.17–31.12 MiB`) **`0.90 GB` livres SEM jogo** (`vmmemWSL 2,419.8 MB`, ~2x o uso dos contêineres, com ~`8.9 GB` em apps abertos); Momento 4 (após limpeza, `docker ps -a` e `ollama ps` vazios) `2.15 GB` livres (`vmmemWSL` retém `~1.45 GB` após parar). **Decisão explícita do usuário (`User Override` em `01/12/2026`):** usuário optou por dispensar o **Momento 3** (teste em jogos / Valorant) para concluir o Passo 0, assumindo o risco de `16 GB` RAM (`>= 2 GB` livres não comprovado) e ausência de teste prévio de anti-cheat, mitigado por desligar/fechar o Docker Desktop ao jogar e eventual adoção futura de `autoMemoryReclaim` (`gradual`|`dropCache` em `[experimental]` no `.wslconfig` + `wsl --shutdown`, via nova ADR). Mantido `[ ]` aguardando parecer final do auditor para liberar a Sprint 1. Oracle mantida como destino final.
+  - [x] `0.3` Núcleo (Go/No-Go — **fechado com risco aceito pelo usuário, não "validado" em jogo**): Oracle Brasil exigindo CNPJ -> adotado **Plano B1 provisório** (ADR-008/009: Docker no PC com `docker-compose.pc.yml`). `C:\Users\danie\.wslconfig` (4 GB RAM, 4 núcleos, 2 GB swap) criado; `VirtualizationFirmwareEnabled = True`, **WSL2 (`3.0.5.0`, kernel `6.18.58.1-1`, `Ubuntu` v2)** e **Docker Desktop (`v4.101.0`, Docker `29.10.1`)** operando sob `.wslconfig` (`MemTotal = 4108902400` bytes). **Momento 3 (jogo + anti-cheat) não executado** (Momento 2 deu `0.90 GB` livres sem jogo). **Gatilho de reversão:** travada ou aviso de anti-cheat na primeira sessão de jogo com Docker ligado (mitigação: desligar Docker ao jogar; eventual `autoMemoryReclaim` via nova ADR). Oracle mantida como destino final.
   - [x] `0.4` Tailscale: **concluído!** Instalado no PC e no celular; `tailscale ping` PC <-> celular validado (212 ms). MagicDNS, HTTPS Certificates (ACME) e atributo `funnel` ativados; teste real em **4G** (com Wi-Fi e app Tailscale desligados no celular) abriu `<h1>ola</h1>` via servidor isolado em `127.0.0.1:8080` (`200 OK`) e foi encerrado imediatamente com `tailscale funnel reset` (`No serve config`, pasta temporária removida). *(Achado real de segurança mantido na ADR-009: CT logs atraem bots em segundos com socket local `127.0.0.1`).*
   - [x] `0.5` Domínio público: dispensado no B1 (coberto por `*.ts.net` do Tailscale Funnel; DuckDNS retorna na migração Oracle).
-  - [ ] `0.6` Chaves de API gratuitas (Google AI Studio e Groq) e confirmação dos limites atuais nas páginas oficiais: **limites reais da conta verificados em `01/12/2026`** (ver Seção `6.1` abaixo; reconferir mensalmente). **Regra 2 preservada sem exceções:** `.env` local ativo e ignorado (`.gitignore:2:.env`), `GROK len=0` confirmado, **`Gemini HTTP 200`** e **`Groq HTTP 200`**, Google AI Studio confirmado em **Nível gratuito / sem faturamento**, e varredura `git log --all -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"` vazia. **Decisão explícita do usuário (`User Override` em `01/12/2026`):** o print do AI Studio evidenciou que a chave criada em `30/11/2026` (exposta no chat) permanece ativa (e no print da Groq o final da chave `ULTRON` ficou cortado); usuário optou por **"usar mesmo assim"** assumindo o risco de histórico do chat (risco financeiro R$ 0,00 sem cartão/faturamento; Git 100% limpo). Mantido `[ ]` até o auditor Claude decidir se aceita o *override* com ressalva ou exige rotação antes da Sprint 1.
+  - [x] `0.6` Chaves de API gratuitas (Google AI Studio e Groq — **fechado com risco aceito pelo usuário**): **limites reais verificados em `01/12/2026`** (Seção `6.1`; reconferir mensalmente). `.env` local ativo e ignorado (`.gitignore:2:.env`), `GROK len=0`, `Gemini HTTP 200` e `Groq HTTP 200`, Google sem faturamento, `git log --all` limpo. Chaves mantidas por decisão do usuário (*User Override*): **rotacionar antes de qualquer faturamento e confirmar nos painéis que as chaves antigas sumiram**. *(Pendência documental: decidir Regra 2 — teste de chave só pelo usuário OU exceção escrita).*
   - [x] `0.7` Travas de custo: **fechado para proteção de custo em `01/12/2026`** (`vercel.com`): plano **Hobby ativo**, **sem método de pagamento/cartão cadastrado**, AI Gateway Credit `$0.00` (`Auto-reload Off`) e *Spend Management* indisponível no Hobby (risco de cobrança = R$ 0,00). **Risco separado de disponibilidade (Sprint 5):** conferido no painel em `01/12/2026` que **não há banner de `paused`/`suspended` no time**; o alerta `"Exceeded free resources"` refere-se a **1 Blob Store público** (`2,680 / 2K` Blob Advanced Operations, `"Limits Exceeded"`, retomada em `28/12/2026`). Recomendado apagar o Blob Store se não estiver mais em uso e reconfirmar antes da Sprint 5 que a conta segue sem pausa/restrição (`vercel.com/docs/functions/usage-and-pricing/legacy-pricing`).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
-- [ ] **Sprint 1:** Infraestrutura (branch `sprint/1-infra-db`; NÃO iniciar antes do Passo 0 fechar e autorização do usuário), `docker-compose.cloud.yml` literal (template 11.2) + override `docker-compose.pc.yml` (`caddy` com `profiles: ["so-oracle"]`), `Caddyfile` e `scripts/init.sql` (inclui tabelas de conversas e `latency_ms` no ledger). Validar com `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` (`caddy` ausente).
+- [x] **Sprint 1:** Infraestrutura concluída na branch `sprint/1-infra-db` em `02/12/2026`: árvore de pastas (`.gitkeep` nos reservados), ponteiros, `.gitignore`, `.env.example`, `.wslconfig.template`, `docker-compose.cloud.yml` literal (template 11.2), `docker-compose.pc.yml` (`caddy` em `profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts: host.docker.internal`, `LOCAL_WORKER_URL`), `Caddyfile` e `scripts/init.sql` (template 11.4 + ADR-007 + ADR-011 + `latency_ms`). Validado com `config --services` (`caddy` ausente no modo PC) e Postgres `ultron-db` subido com `\dt` (10 tabelas) e `\dx` (`vector 0.8.7`).
 - [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
 - [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado aceitando `200` em `IDLE`/`WORK`/`ACTIVE` e retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`; medição real `container -> worker` antes de fixar firewall)
 - [ ] **Sprint 4:** Automação de deploy, Tailscale Funnel (B1) / Oracle Cloud (final) e backup externo obrigatório (`rclone`)
@@ -50,10 +50,10 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 - [ ] **Sprint 6:** Integrações (Telegram, Gmail API read-only, Alexa e RAG com pgvector)
 
 ## 6. Modelo de Dados e Esquema de Tabelas
-*(Nota: O script `scripts/init.sql` **NÃO** existe nesta etapa de setup. Ele será gerado na Sprint 1 consolidando todas as definições abaixo).*
+*(Consolidado e validado em [scripts/init.sql](scripts/init.sql) na Sprint 1 — 10 tabelas e extensão `vector 0.8.7`).*
 
-- `ai_providers_pool`: Provedores, tiers (LOCAL, FREE_POOL, PAID), cotas diárias e status (ACTIVE, COOLDOWN, DISABLED).
-- `ai_token_ledger`: Contabilidade de tokens com `tokens_in`, `tokens_out` e **`latency_ms INT`** para auditoria de desempenho.
+- `ai_providers_pool`: **uma linha por modelo** (ADR-011), tiers (`LOCAL`, `FREE_POOL`, `PAID`), cotas reais (`daily_token_limit` nullable com `NULL` como *placeholder* explícito onde não há TPD publicado, `daily_request_limit`, `rpm_limit`, `tpm_limit`) e status (`ACTIVE`, `COOLDOWN`, `DISABLED`).
+- `ai_token_ledger`: Contabilidade de tokens (`tokens_in`, `tokens_out`), **`latency_ms INT`** e auditoria de falhas (**`attempt_count`**, **`http_status`**, **`rate_limited_429_count`** pela ADR-011).
 - `user_overrides`: Registro de divergências onde o usuário ignorou conselhos do Jarvis ou Ultron.
 - `local_task_queue`: Fila de tarefas para o worker Windows (CODE_FACTORY, FILE_JANITOR, RAG_INDEX).
 - `node_heartbeat`: Telemetria de nós ativos e estados (GAMING, WORK, IDLE, ECO).
@@ -115,32 +115,34 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool` + colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger`, roteamento `ResourceQuotaGovernor` pelo limite mais restritivo (80% tokens ou RPD, padrão `Flash Lite`, `8K TPM` validado na Groq) e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 01/12/2026 - Antigravity (Executor) -> Claude (Auditor: parecer final de encerramento do Passo 0)
-- **Sprint atual:** Pré-Sprint (Passo 0 — `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8` concluídos; `0.3` e `0.6` com `User Override` explícito do usuário; `ADR-011` aprovada; Sprint 1 aguardando apenas parecer final do auditor e confirmação para abrir `sprint/1-infra-db`)
+- **Data / IA:** 02/12/2026 - Antigravity (Executor) -> próximo: Auditoria Sprint 1 (Claude) e Sprint 2
+- **Sprint atual:** Sprint 1 concluída na branch `sprint/1-infra-db` (aguardando auditoria/merge para `main` antes de iniciar a Sprint 2)
 - **Concluido nesta sessao:**
-  - **Passo 0 consolidado para fechamento:**
-    - `0.1`, `0.2`, `0.4`, `0.5`, `0.7` [custo] e `0.8`: concluídos e validados.
-    - `ADR-011`: promovida para **`Aprovado`** (`94c867a`).
-    - `0.3`: infraestrutura completa instalada e validada (`VirtualizationFirmwareEnabled = True`, `WSL2 3.0.5.0`, `Docker Desktop 29.10.1` sob `.wslconfig` 4 GB, Momentos 1/2/4 medidos, `docker ps -a` e `ollama ps` vazios). **User Override (`01/12/2026`):** usuário pediu para encerrar o Passo 0 dispensando o teste em jogos (**Momento 3** — Valorant + 1 jogo), assumindo o risco de RAM em `16 GB` (e ausência de teste prévio de anti-cheat) com mitigação de desligar o Docker ao jogar.
-    - `0.6`: limites reais registrados em `## 6.1`, `.env` local validado (`GEMINI len=53 | GROQ len=56 | GROK len=0`, `HTTP 200` ambos, Google em **Nível gratuito / sem faturamento**, `git log --all` limpo). **User Override (`01/12/2026`):** usuário decidiu manter as chaves atuais assumindo risco de histórico do chat (risco financeiro R$ 0,00).
-- **Pendencias para liberar Sprint 1 (auditoria final do Passo 0):**
-  - **Claude (Auditor):** revisar os commits `e633bed`..`HEAD` e dar o parecer final se aceita os dois **User Overrides** (`0.3` sem Momento 3 + `0.6` mantendo chaves atuais com ressalva) para encerrar o Passo 0 e liberar a criação da branch `sprint/1-infra-db` na próxima sessão.
-  - **Operacional (usuário):** confirmar que `"Start Docker Desktop when you sign in"` está desmarcado + fechar Docker Desktop quando não usar; antes da Sprint 5, apagar Blob Store ocioso na Vercel (`2,680 / 2K`, `"Limits Exceeded"` até `28/12/2026`) e reconfirmar ausência de pausa no time.
+  - **Passo 0 registrado conforme parecer final do Claude (`02/12/2026`):** fechado com 2 riscos aceitos pelo usuário (`0.3` sem Momento 3 e `0.6` mantendo chaves atuais) + `ADR-011` aprovada.
+  - **Sprint 1 executada integralmente na branch `sprint/1-infra-db`:**
+    - Criada árvore de pastas e `.gitkeep`s: `prompts/`, `01-cloud-core/`, `02-web-hud/`, `03-local-worker/`, `04-knowledge-base/` (`01-arquitetura`, `02-gestao-pcp`, `03-marketing`, `04-financas`) e `05-integrations-vault/` (ponteiros, `.gitignore` e `.env.example` verificados; `.env` local intacto e nunca lido/impresso).
+    - Criados `.wslconfig.template` (template 11.1 literal), `Caddyfile` (template 11.2 literal), `docker-compose.cloud.yml` (template 11.2 literal) e `docker-compose.pc.yml` (`caddy` em `profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts: ["host.docker.internal:host-gateway"]` e `LOCAL_WORKER_URL: http://host.docker.internal:8000`).
+    - Criado `scripts/init.sql` (template 11.4 + `ADR-007` + `ADR-011` + `latency_ms`), com **18 linhas de modelos** em `ai_providers_pool`, `daily_token_limit = NULL` como *placeholder* explícito onde não há TPD publicado (Google AI Studio e Ollama local), `TPD` reais da Groq (`200000`/`500000`), modelos `20 RPD` marcados `DISABLED` para o dia a dia e `ai_token_ledger` com `attempt_count`, `http_status` e `rate_limited_429_count`.
+    - **Validações executadas:**
+      - `docker compose --env-file .env.example -f docker-compose.cloud.yml config --quiet` (`exit=0`) e `... -f docker-compose.pc.yml config --quiet` (`exit=0`); `--no-interpolate` conferido sem vazar `.env`.
+      - `docker compose -f docker-compose.cloud.yml config --services` -> `postgres`, `cloud-core`, `caddy`.
+      - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` -> `postgres`, `cloud-core` (`caddy` ausente).
+      - Subido **apenas `postgres`** (`ultron-db`, `pgvector/pgvector:pg16`, saudável sem `ports` expostas no host), executado `init.sql` sem erros e validado via `psql` (`\dt`: 10 tabelas; `\dx`: `vector 0.8.7`; 18 seeds em `ai_providers_pool`). Container parado ao final (`docker compose stop postgres`).
+- **Pendencias e riscos ativos:**
+  - **Regra 2:** formalizar decisão pendente (*teste de chave só pelo usuário OU exceção escrita*; não gravar trechos de chave no repo).
+  - **Risco `0.3` (gatilho de reversão):** monitorar travada ou aviso de anti-cheat na primeira sessão de jogo com Docker ligado.
+  - **Risco `0.6`:** rotacionar chaves antes de qualquer faturamento; confirmar nos painéis que as chaves antigas sumiram.
+  - **Vercel (antes da Sprint 5):** apagar Blob Store ocioso (`2,680 / 2K`, `"Limits Exceeded"` até `28/12/2026`) e confirmar ausência de pausa no time.
 - **Proximo passo exato:**
-  1. Enviar ao Claude o pacote final do Passo 0 (`e633bed`..`HEAD`) para parecer sobre os dois *User Overrides* (`0.3` e `0.6`).
-  2. Com o sinal verde do auditor e autorização do usuário, iniciar a **Sprint 1** em **nova sessão** na branch `sprint/1-infra-db` (Regra 1 + Regra 4 + Regra 7): `docker-compose.cloud.yml` literal (template 11.2) + `docker-compose.pc.yml` (`caddy.profiles: ["so-oracle"]`) + `Caddyfile` + `scripts/init.sql` (incorporando `ADR-007` e `ADR-011`).
+  1. Auditoria da branch `sprint/1-infra-db` pelo Claude (`docker-compose.cloud.yml`, `docker-compose.pc.yml`, `Caddyfile`, `scripts/init.sql`, árvore `.gitkeep` e `git status`) e merge para `main`.
+  2. Em **nova sessão** e branch `sprint/2-cloud-core` (Regra 1): iniciar a **Sprint 2** (`prompts/*.md`, projeto Spring Boot 3 / Java 21 em `01-cloud-core/`, `AiClient`, `PersonaRouter`, `ResourceQuotaGovernor` seguindo `ADR-011`, `DualDebateEngine`, JWT + `ApiKeyFilter`, hardening `ADR-009` e testes de circuit breaker).
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline 8dc7b0d..HEAD`
-  - `git diff 8dc7b0d HEAD --stat`
-  - `git log --all --oneline -G"gsk_[A-Za-z0-9]{10,}|AQ\.[A-Za-z0-9_-]{10,}"`
-  - `git log --all --oneline -G"tail[a-z0-9]+\.ts\.net"`
-  - `Test-Path .env` e `git check-ignore -v .env`
-  - `wsl -l -v` e `& 'C:\Program Files\Docker\Docker\resources\bin\docker.exe' ps -a`
-  - `ollama ps`
+  - `git log --oneline -n 5`
+  - `docker compose -f docker-compose.cloud.yml config --services`
+  - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`
+  - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --wait postgres`
+  - `@'\n\dt\n\dx\n'@ | docker exec -i ultron-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
 - **Problemas e bloqueios:**
-  - `0.3` encerrado pelo usuário via *User Override* sem execução do Momento 3 (critério `>= 2 GB` livres com jogo + anti-cheat não comprovado; exige fechar Docker Desktop ao jogar com apps pesados abertos).
-  - `0.6` encerrado pelo usuário via *User Override* mantendo chaves que passaram pelo chat (risco apenas de cota gratuita; R$ 0,00 financeiro).
-  - Blob Store na Vercel com `"Limits Exceeded"` até `28/12/2026` (apagar se ocioso e reconfirmar antes da Sprint 5).
-  - Oracle bloqueada no formulário Brasil (mantida como destino final após Plano B1).
-- **Ultimo commit:** `c5bce26` (sincronizado com `origin/main`; anterior a este commit; sem `--amend`)
+  - Sem bloqueios técnicos na Sprint 1; mantidos os 2 riscos aceitos no Passo 0 (`0.3` e `0.6`), a pendência documental da Regra 2 e o bloqueio de cadastro da Oracle (Plano B1 ativo).
+- **Ultimo commit:** `d74cbe0` (na `main`, anterior a este commit; sem `--amend`)
