@@ -27,6 +27,7 @@ public interface LocalTaskQueueRepository extends JpaRepository<LocalTaskQueue, 
                SET t.status = :status,
                    t.completedAt = :completedAt
              WHERE t.id = :id
+               AND t.status = com.danirlg7.core.node.TaskStatus.RUNNING
             """)
     int completeTask(
             @Param("id") Long id,

@@ -116,35 +116,33 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 03/12/2026 - Antigravity (Executor — conclusão de código e testes da Sprint 2) -> próximo: **Validação local em runtime pelo usuário (Regra 2 Opção A) + Auditoria final da Sprint 2 (Claude)**
-- **Sprint atual:** Sprint 2 **implementada e empacotada `[ ]`** na branch `sprint/2-cloud-core` (código completo, hardening pós-revisão + `prompts/*.md`, `GeminiClient`, `PersonaRouter`, `DualDebateEngine`, `/api/ask`, `/api/debate`, `/api/internal/*` e `47/47` testes passando em `.\mvnw.cmd -o clean package`; aguardando apenas subida local do Postgres/`cloud-core` pelo usuário com `.env` real e auditoria final antes do merge em `main`)
-- **Concluido nesta sessao (sobre `41c593b`):**
-  - Base herdada do commit `41c593b` (hardening HS256, `ApiKeyFilter` fail-fast, `UPDATE` atômico e `ADR-012`) revisada e preservada integralmente.
-  - **Personas, Roteamento, Engine de Debate e Endpoints REST (Sprint 2):**
-    - `prompts/jarvis.md`, `prompts/ultron.md` e `prompts/visao.md` criados conforme Template `11.5` (`.gitkeep` removido); `PersonaRouter` com enum estrito `Persona` e proteção contra path traversal.
-    - **Regra 6 (`ai.google.dev`):** confirmado endpoint oficial Gemini API v1beta `POST https://generativelanguage.googleapis.com/v1beta/models/{modelId}:generateContent` (auth via header `x-goog-api-key`, `system_instruction`, `contents`, `usageMetadata`) e modelos `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it`.
-    - `GeminiClient` + `AiProperties` + `AiExecutionService`: cliente HTTP via `RestClient` com timeouts configuráveis, leitura de `usageMetadata` e método não transacional `AiExecutionService` garantindo que erros HTTP `429` persistam cooldown e registro no `ai_token_ledger` sem rollback.
-    - `DualDebateEngine`: Arena de Debate com **3 chamadas independentes** (Jarvis Proponente -> Ultron Crítico -> Visão Consolidador), cada uma selecionando rota no `ResourceQuotaGovernor` e contabilizando individualmente RPD, RPM, circuit breaker e `ai_token_ledger`.
-    - Endpoints completos: `AskController` (`POST /api/ask`), `DebateController` (`POST /api/debate`) e `InternalController` (`POST /api/internal/heartbeat`, `GET /api/internal/tasks/next`, `POST /api/internal/tasks/{id}/done`) com persistência em `ai_token_ledger`, `chat_conversations`, `chat_messages`, `user_overrides` e `local_task_queue` + tratamento uniforme `404`/`503` sem stack trace em `UniformErrorHandler`.
-  - **Suíte de Testes e Empacotamento:**
-    - `.\mvnw.cmd -o clean package` executado após a edição final: **47/47 testes passando** (`GeminiClientTest` 3, `AskDebateControllerIntegrationTest` 5, `InternalControllerIntegrationTest` 3, `ResourceQuotaGovernorJpaTest` 1, `ResourceQuotaGovernorTest` 14, `DualDebateEngineTest` 3, `PersonaRouterTest` 2, `ApiKeyFilterTest` 1, `JwtServiceTest` 2, `LoginRateLimiterTest` 4, `SecurityHardeningIntegrationTest` 9; `Failures: 0, Errors: 0, Skipped: 0`) e `.jar` empacotado com sucesso (`BUILD SUCCESS`).
+- **Data / IA:** 03/12/2026 - Antigravity (Executor — revisão pós-`ec538be` da Sprint 2) -> próximo: **Validação local em runtime pelo usuário (Regra 2 Opção A) + Auditoria final da Sprint 2 (Claude)**
+- **Sprint atual:** Sprint 2 **implementada, endurecida e empacotada `[ ]`** na branch `sprint/2-cloud-core` (aguardando testes de runtime locais pelo usuário com `.env` real e auditoria final do Claude antes do merge em `main`)
+- **Concluido nesta sessao (sobre `ec538be`):**
+  - Revisão completa do commit `ec538be` (`prompts/*.md`, `GeminiClient`, `AiExecutionService`, `DualDebateEngine`, `PersonaRouter`, `AskController`, `DebateController`, `InternalController` e entidades JPA).
+  - **Regra 6 validada na documentação oficial (`ai.google.dev`):** confirmadas as strings exatas `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite` (sem `-preview`), além de `gemini-2.5-flash-lite`, `gemma-4-31b-it` e `gemma-4-26b-a4b-it`; Groq (`groq:*`) mantido como pendência da Regra 6 até a listagem oficial antes da sprint do `GroqClient`.
+  - **Correções aplicadas após revisão do `ec538be`:**
+    - `RoutingRequest` + `ResourceQuotaGovernor` + `AiExecutionService`: filtragem explícita dos provedores suportados na Sprint 2 (`google:` quando `!sensitive`, mantendo `sensitive == true -> LOCAL` estrito com `503`), evitando queda indevida caso haja heartbeat `IDLE` (`ollama-qwen-7b`) ou `groq:*` ativo no pool enquanto `OllamaClient`/`GroqClient` ainda não existem.
+    - `LocalTaskQueueRepository.completeTask`: restrito a `AND status = RUNNING` (impede finalizar tarefa ainda `PENDING` ou sobrescrever tarefa já `DONE`/`FAILED`).
+    - Adicionado [01-cloud-core/.dockerignore](01-cloud-core/.dockerignore) (`target/`, `.git/`) para otimizar o `docker build` sem alterar o `Dockerfile` literal do template 11.2 (`01-cloud-core/mvnw` verificado com modo `100755` e LF puro).
+    - Corrigido o comando de subida local no `HANDOFF`: removido `--profile core` inexistente e restaurado `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build`.
   - **Conformidade Regra 2 (Opção A):** nenhum `.env` real foi lido, criado, alterado ou carregado em contêiner pela IA.
 - **Pendencias para fechar a Sprint 2 (somente usuário em runtime + auditoria):**
   - Execução local **exclusivamente pelo usuário** (Regra 2 Opção A):
-    - Subir Postgres + `cloud-core` com `.env` real (`docker compose --profile core up -d --build`) verificando `ddl-auto: validate` contra `scripts/init.sql` e `127.0.0.1:8080->8080` em `docker ps` (sem rodar `docker compose config` com `.env` real; usar hash bcrypt entre aspas simples no `.env`).
-    - Validar `POST /api/auth/login`, `POST /api/ask`, `POST /api/debate` e `GET /api/internal/tasks/next` (`401` sem `X-API-Key`, `200` com `X-API-Key`) e verificar registros em `ai_token_ledger` no Postgres.
-    - Opcional (Regra 6 em runtime com chave real): consultar `GET /v1beta/models` (AI Studio) e `GET /openai/v1/models` (Groq) se quiser ajustar strings de modelo no `seed`.
-  - Auditoria final da Sprint 2 (Claude) antes do merge `sprint/2-cloud-core -> main` e marcação `[x]` no roadmap.
+    - Subir Postgres + `cloud-core` com `.env` real (`docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build`) verificando `ddl-auto: validate` contra `scripts/init.sql` (especialmente `JSONB` em `local_task_queue`, `text` e `TIMESTAMP`), login com hash bcrypt entre aspas simples no `.env` (sem rodar `docker compose config` com `.env` real) e `127.0.0.1:8080->8080` em `docker ps`.
+    - Validar manualmente `GET /api/health` (`{"ok":true}`), `POST /api/auth/login`, `POST /api/ask`, `POST /api/debate`, `GET /api/internal/tasks/next` (`401` sem `X-API-Key`, `204`/`200` com `X-API-Key`) e conferir linha gravada em `ai_token_ledger` no Postgres.
+  - Push da branch (`git push -u origin sprint/2-cloud-core`, se falhar por certificado/sandbox executar no PowerShell do usuário) e auditoria final do Claude sobre `main..sprint/2-cloud-core` antes de marcar Sprint 2 `[x]` e fazer merge na `main`.
   - Riscos aceitos mantidos: gatilho de reversão do `0.3`, rotação das chaves (`0.6`) antes de faturamento, Blob Store na Vercel antes da Sprint 5 e bloqueio de `/api/internal/*` no Funnel na Sprint 4.
 - **Proximo passo exato:**
-  1. Usuário executar localmente `docker compose --profile core up -d --build` e os testes `curl` com JWT/`X-API-Key` reais (fora do contexto da IA, Regra 2 Opção A).
-  2. Abrir auditoria final da Sprint 2 com o Claude enviando o diff `main..sprint/2-cloud-core`; após aprovação e validação em runtime, marcar Sprint 2 `[x]`, fazer merge em `main` e iniciar a **Sprint 3 (Node Agent Python)**.
+  1. Usuário subir localmente `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build`, conferir `docker ps` (`127.0.0.1:8080->8080`) e testar os endpoints com `.env` real (reportando apenas resultados/HTTP codes pela Regra 2 Opção A).
+  2. Enviar o diff final `main..sprint/2-cloud-core` + resultados dos testes locais para auditoria final do Claude antes do merge na `main` e da **Sprint 3**.
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline -n 5`
+  - `git log --oneline -n 6`
   - `git diff main..sprint/2-cloud-core --stat`
-  - `cd 01-cloud-core && .\mvnw.cmd clean package`
-  - `docker compose --profile core up -d --build && docker ps` *(executar apenas pelo usuário com `.env` real)*
+  - `cd 01-cloud-core && .\mvnw.cmd -o clean package`
+  - `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`
+  - *(Somente pelo usuário com `.env` real)* `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build && docker ps`
 - **Problemas e bloqueios:**
-  - Nenhum bloqueio técnico no código ou build; apenas validação em runtime com Postgres/`.env` real pendente de execução direta pelo usuário (Regra 2 Opção A).
-- **Ultimo commit:** `41c593b` (branch `sprint/2-cloud-core`; anterior ao commit de fechamento da Sprint 2; sem `--amend`)
+  - Nenhum bloqueio técnico no código ou build; validação em runtime com Postgres/`.env` real pendente de execução direta pelo usuário (Regra 2 Opção A).
+- **Ultimo commit:** `ec538be` (branch `sprint/2-cloud-core`; anterior a este commit de revisão/correções; sem `--amend`)

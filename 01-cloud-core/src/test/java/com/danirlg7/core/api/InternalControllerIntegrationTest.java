@@ -177,6 +177,32 @@ class InternalControllerIntegrationTest {
         assertThat(done.getStatus()).isEqualTo(TaskStatus.DONE);
         assertThat(done.getCompletedAt()).isNotNull();
 
+        // Nao permite concluir novamente tarefa ja DONE -> 404 uniforme
+        mockMvc.perform(post("/api/internal/tasks/" + saved.getId() + "/done")
+                        .header("X-API-Key", TEST_API_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"FAILED","result":"duplicado"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        // Nao permite concluir tarefa que ainda esteja PENDING -> 404 uniforme
+        LocalTaskQueue pending = taskQueueRepo.save(new LocalTaskQueue(
+                "CODE_FACTORY",
+                Map.of("goal", "teste"),
+                TaskStatus.PENDING,
+                Instant.now()
+        ));
+        mockMvc.perform(post("/api/internal/tasks/" + pending.getId() + "/done")
+                        .header("X-API-Key", TEST_API_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"DONE","result":"pulou claim"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
         // Status invalido -> 400
         mockMvc.perform(post("/api/internal/tasks/" + saved.getId() + "/done")
                         .header("X-API-Key", TEST_API_KEY)

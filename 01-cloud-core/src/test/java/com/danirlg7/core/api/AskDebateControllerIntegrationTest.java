@@ -10,6 +10,8 @@ import com.danirlg7.core.finops.AiTokenLedgerRepository;
 import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ProviderStatus;
 import com.danirlg7.core.finops.ProviderTier;
+import com.danirlg7.core.node.NodeHeartbeat;
+import com.danirlg7.core.node.NodeHeartbeatRepository;
 import com.danirlg7.core.orchestrator.ChatConversationRepository;
 import com.danirlg7.core.orchestrator.ChatMessage;
 import com.danirlg7.core.orchestrator.ChatMessageRepository;
@@ -86,6 +88,9 @@ class AskDebateControllerIntegrationTest {
     @Autowired
     private UserOverrideRepository overrideRepo;
 
+    @Autowired
+    private NodeHeartbeatRepository heartbeatRepo;
+
     @MockitoBean
     private GeminiClient geminiClient;
 
@@ -95,6 +100,7 @@ class AskDebateControllerIntegrationTest {
         conversationRepo.deleteAll();
         ledgerRepo.deleteAll();
         overrideRepo.deleteAll();
+        heartbeatRepo.deleteAll();
         providerRepo.deleteAll();
 
         providerRepo.save(new AiProviderPool(
@@ -293,6 +299,42 @@ class AskDebateControllerIntegrationTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.status").value(429))
                 .andExpect(jsonPath("$.error").value("Circuit Breaker Open"));
+    }
+
+    @Test
+    void lowComplexityWithLocalAndGroqActiveRoutesToGoogleAndSensitiveBlocksWithoutLocalClient() throws Exception {
+        Instant reset = Instant.now().plus(1, ChronoUnit.DAYS);
+        providerRepo.save(new AiProviderPool(
+                "ollama-qwen-7b", ProviderTier.LOCAL, null, null, null, null, ProviderStatus.ACTIVE, reset
+        ));
+        providerRepo.save(new AiProviderPool(
+                "groq:allam-2-7b", ProviderTier.FREE_POOL, 500_000L, 7_000, 30, 6_000, ProviderStatus.ACTIVE, reset
+        ));
+        heartbeatRepo.save(new NodeHeartbeat("pc-cuiaba", "IDLE", Instant.now()));
+
+        String token = authenticateAndGetToken();
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Rota Google ok", 12, 8, 40, 1, 200, 0));
+
+        // Nao sensivel em LOW na Sprint 2 ainda nao usa ollama/groq sem cliente implementado; usa google:*
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Resumo rapido","complexity":"LOW","sensitive":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("google:gemini-3.5-flash-lite"));
+
+        // Dado sensivel exige estritamente LOCAL e retorna 503 se nenhum cliente LOCAL estiver habilitado (ADR-011)
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Fatura confidencial","complexity":"LOW","sensitive":true}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
     }
 
     private String authenticateAndGetToken() throws Exception {

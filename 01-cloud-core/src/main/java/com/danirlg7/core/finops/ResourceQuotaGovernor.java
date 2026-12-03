@@ -381,9 +381,20 @@ public class ResourceQuotaGovernor {
     ) {
         return providers.stream()
                 .filter(p -> p.getTier() == tier)
+                .filter(p -> matchesSupportedPrefix(p.getProviderName(), request.supportedPrefixes()))
                 .map(p -> evaluateProvider(p, request.estimatedPromptTokens(), request.requiredCalls(), now))
                 .filter(ProviderQuotaAssessment::eligible)
                 .toList();
+    }
+
+    private static boolean matchesSupportedPrefix(String providerName, Set<String> supportedPrefixes) {
+        if (supportedPrefixes == null || supportedPrefixes.isEmpty()) {
+            return true;
+        }
+        if (providerName == null) {
+            return false;
+        }
+        return supportedPrefixes.stream().anyMatch(providerName::startsWith);
     }
 
     private synchronized RoutingDecision acceptDecision(

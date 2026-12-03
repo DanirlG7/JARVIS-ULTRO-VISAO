@@ -24,6 +24,7 @@ import java.util.Set;
 public class AiExecutionService {
 
     private static final Set<String> ALLOWED_COMPLEXITIES = Set.of("LOW", "NORMAL", "MEDIUM", "CRITICAL");
+    private static final Set<String> SPRINT2_NON_SENSITIVE_PROVIDERS = Set.of("google:");
 
     public record AskCommandResult(
             Long conversationId,
@@ -215,8 +216,9 @@ public class AiExecutionService {
         }
 
         int estimatedTokens = Math.max(1, (systemPrompt.length() + prompt.length()) / 4);
+        Set<String> supportedPrefixes = sensitive ? Set.of() : SPRINT2_NON_SENSITIVE_PROVIDERS;
         RoutingDecision decision = governor.selectRouting(
-                RoutingRequest.of(complexity, sensitive, estimatedTokens, 1)
+                RoutingRequest.of(complexity, sensitive, estimatedTokens, 1, supportedPrefixes)
         );
         String providerName = decision.providerName();
 
