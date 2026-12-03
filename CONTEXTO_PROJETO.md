@@ -115,28 +115,30 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool`, `provider_name VARCHAR(80)`, `daily_token_limit` `NULL` = *"não informado"* nunca ilimitado nos `FREE_POOL`, colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger` (`tokens_in`/`tokens_out` `DEFAULT 0`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo, `Flash Lite` padrão e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 02/12/2026 - Claude (Auditor, revisão Sprint 1 `5d1afba`: APROVADA COM CONDIÇÕES) -> Antigravity (Executor)
-- **Sprint atual:** Sprint 1 (`sprint/1-infra-db`) — correções obrigatórias aplicadas em sequência de `5d1afba`, aguardando revisão final e autorização de merge para `main` (ainda **não** marcada `[x]`)
-- **Concluido nesta sessao (correções Sprint 1):**
-  1. **Volume de teste e origem do `.env`:** no teste anterior (`5d1afba`), o `docker compose up` sem `--env-file` carregou automaticamente o `.env` da pasta (sem imprimir seu conteúdo). O volume de teste `jarvis-ultro-visao_pg_data` foi destruído com `down -v`, e o `scripts/init.sql` atualizado foi revalidado usando exclusivamente `--env-file .env.example`, seguido de novo `down -v` e conferência de `docker volume ls` vazio. Documentado que **o `init.sql` roda só no primeiro start; mudanças de schema exigem migração ou recriar o volume**.
-  2. **`google:gemini-embedding-001` alterado para `DISABLED`** em `scripts/init.sql` (aderência à ADR-011 ponto 5 e `vector(768)` exclusivo do `nomic-embed-text` local).
-  3. **Adendo na ADR-011 ([docs/DECISOES.md](docs/DECISOES.md)):** documentada semântica estrita de `NULL` em `daily_token_limit` (`"não informado"`, nunca ilimitado nos `FREE_POOL`) e desvios do template 11.4 (`provider_name VARCHAR(80)` e `DEFAULT 0` em `tokens_in`/`tokens_out`, pela Regra 8).
-  4. **Ajustes para Sprint 2 e proteção de bcrypt:** adicionado alerta em `.env.example` para escapar `$` em `HUD_ADMIN_PASSWORD_HASH` (aspas simples ou `$$`), validado `ports:` via `--env-file .env.example config` (`127.0.0.1:8080` sem expor segredos) e removida marcação prematura de `[x]` da Sprint 1.
+- **Data / IA:** 02/12/2026 - Claude (Auditor, revisão final Sprint 1 `c62d783`: APROVADA COM AJUSTES DOCUMENTAIS) -> Antigravity (Executor)
+- **Sprint atual:** Sprint 1 (`sprint/1-infra-db`), aprovada para merge após ajustes documentais; push concluído, aguardando decisão da Regra 2 e merge na `main` (mantida `[ ]` até o commit de merge)
+- **Concluido nesta sessao:**
+  - Revisão final do Claude sobre `c62d783`: correções obrigatórias verificadas e aceitas (volume limpo, `google:gemini-embedding-001` `DISABLED`, adendo `ADR-011`, alerta bcrypt, `ports:` apenas em `127.0.0.1:8080`).
+  - Aplicados os ajustes documentais no `HANDOFF`: `Ultimo commit` atualizado para `c62d783`, removido `git volume` (mantido apenas `docker volume ls`), confirmada Sprint 1 em `[ ]` até o commit de merge e status atualizado para **push concluído; aguardando merge**.
 - **Pendencias para merge e pré-Sprint 2:**
-  - **Auditoria Claude (antes do merge na `main`):** revisar `git diff d74cbe0 5d1afba -- CONTEXTO_PROJETO.md CHANGELOG.md` + este novo commit de correções na branch `sprint/1-infra-db`. Push da branch `sprint/1-infra-db` liberado pelo auditor.
-  - **Regra 2 (decisão pendente do usuário antes da Sprint 2):** escolher entre (A) *apenas o usuário roda comandos que carregam o `.env`* ou (B) *exceção escrita na Regra 2 permitindo carregar `.env` em ferramentas locais sem ler, imprimir nem registrar conteúdo*.
-  - **Checklist obrigatório ao iniciar Sprint 2 (não assumir — Regra 6):** confirmar IDs reais dos modelos nas documentações/APIs oficiais (principalmente Groq e Gemma), conferir horário/fuso exato de `reset_at` por provedor, definir convenção única de fuso no Spring Boot (ex.: tudo em `UTC` no banco e conversão só na exibição), validar login com `$` do bcrypt sem imprimir `config`, e confirmar `127.0.0.1:8080->8080` em `docker ps` quando o `Dockerfile` existir.
-  - **Riscos aceitos do Passo 0 e Vercel:** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação `0.6` antes de faturamento + conferência dos painéis, e apagar Blob Store ocioso na Vercel antes da Sprint 5.
+  - **Regra 2 (decisão do usuário antes do merge/Sprint 2):** escolher e registrar a redação da Regra 2 em `CONTEXTO_PROJETO.md` (**Opção A recomendada pelo Claude**: IAs usam apenas `--env-file .env.example` / `--no-interpolate`; comandos que carregam `.env` real são executados apenas pelo usuário, que reporta só o resultado).
+  - **Riscos aceitos mantidos (Passo 0 e Vercel):** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação das chaves (`0.6`) antes de faturamento + conferência dos painéis, e apagar Blob Store ocioso na Vercel antes da Sprint 5.
+  - **Atenção obrigatória na Sprint 2 (e Sprint 4 — não assumir, Regra 6):**
+    - `daily_token_limit = NULL`: tratar explicitamente no `ResourceQuotaGovernor` como *"sem teto de tokens informado, controlar por RPD/TPM"* (evitar `COALESCE(..., 0)` ou comparação ingênua com `NULL`) + **teste unitário**.
+    - IDs reais dos modelos nas documentações/APIs oficiais e horário/fuso real de `reset_at` por provedor (banco em `UTC`, sem assumir meia-noite UTC = meia-noite local ou do provedor).
+    - Hash bcrypt com `$`: testar login com o hash real no `.env` entre aspas simples, **sem** rodar `docker compose config` com `.env` real.
+    - Rate limit de login (por usuário + global em memória): **não confiar cegamente em `X-Forwarded-For`** atrás do Caddy/Funnel.
+    - Conferir `127.0.0.1:8080->8080` em `docker ps` quando o `Dockerfile` existir.
+    - **Sprint 4 (Funnel B1):** bloquear `/api/internal/*` no Funnel (expor apenas `/api/auth/login`, `/api/ask` e rotas do HUD, filtrando por path no Caddy ou no Spring).
 - **Proximo passo exato:**
-  1. Enviar ao Claude `git diff d74cbe0 5d1afba -- CONTEXTO_PROJETO.md CHANGELOG.md` e o diff deste commit de correções (`sprint/1-infra-db`), e fazer `git push -u origin sprint/1-infra-db`.
-  2. Usuário decidir a redação da Regra 2 (Opção A ou B).
-  3. Após aval do Claude, fazer merge de `sprint/1-infra-db` na `main`, marcar Sprint 1 `[x]` e só então iniciar a **Sprint 2** em nova sessão e branch `sprint/2-cloud-core`.
+  1. Usuário confirmar a escolha da **Regra 2** (Opção A recomendada) para registro em `CONTEXTO_PROJETO.md`.
+  2. Fazer merge de `sprint/1-infra-db` na `main` marcando **Sprint 1 `[x]`** no commit de merge (e push da `main`).
+  3. Em **nova sessão**, abrir a branch `sprint/2-cloud-core` para iniciar a Sprint 2.
 - **Comandos para validar:**
   - `git status`
-  - `git volume` -> `docker volume ls` (sem volumes do projeto)
+  - `git log --oneline -n 5`
+  - `docker volume ls`
   - `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`
-  - `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config | Select-String -Context 0,3 "ports:"`
-  - `git diff d74cbe0 5d1afba -- CONTEXTO_PROJETO.md CHANGELOG.md`
 - **Problemas e bloqueios:**
-  - Merge da Sprint 1 na `main` aguardando revisão dos diffs de docs e correções pelo Claude; Sprint 2 aguardando decisão da Regra 2 e autorização do usuário.
-- **Ultimo commit:** `5d1afba` (branch `sprint/1-infra-db`; anterior a este commit; sem `--amend`)
+  - Nenhum bloqueio técnico. Pendente apenas a confirmação da Regra 2 pelo usuário para realizar o merge da Sprint 1 na `main`.
+- **Ultimo commit:** `c62d783` (branch `sprint/1-infra-db`; anterior a este commit; sem `--amend`)
