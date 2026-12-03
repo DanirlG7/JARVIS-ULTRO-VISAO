@@ -1,0 +1,11 @@
+services:
+  cloud-core:
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      LOCAL_WORKER_URL: http://host.docker.internal:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  caddy:
+    profiles: ["so-oracle"]

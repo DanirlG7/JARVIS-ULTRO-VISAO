@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ultron-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jarvis_ultron
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d jarvis_ultron"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [ultron-net]            # sem "ports": banco nao fica exposto
+
+  cloud-core:
+    build: ./01-cloud-core
+    container_name: ultron-core
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 1g
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xmx768m"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/jarvis_ultron
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      HUD_ADMIN_USER: ${HUD_ADMIN_USER}
+      HUD_ADMIN_PASSWORD_HASH: ${HUD_ADMIN_PASSWORD_HASH}
+      WORKER_API_KEY: ${WORKER_API_KEY}
+      LOCAL_WORKER_URL: http://${TAILSCALE_PC_IP}:8000
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      TZ: America/Cuiaba
+    volumes:
+      - ./prompts:/app/prompts:ro
+    expose: ["8080"]                          # so a rede interna; quem publica e o Caddy
+    networks: [ultron-net]
+
+  caddy:
+    image: caddy:2
+    container_name: ultron-caddy
+    restart: unless-stopped
+    depends_on: [cloud-core]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks: [ultron-net]
+
+volumes:
+  pg_data:
+  caddy_data:
+networks:
+  ultron-net:
+    driver: bridge

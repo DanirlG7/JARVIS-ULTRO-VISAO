@@ -118,3 +118,6 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   4. Groq: limite de TPM por requisição (`8K`) deve ser validado no tamanho do prompt antes de enviar.
   5. **Dados sensíveis (e-mails, faturas, arquivos pessoais) nunca vão para provedores `FREE_POOL`**, porque o nível gratuito pode usar os dados para treino (já previsto na seção 6 do guia). Triagem de Gmail na Sprint 6 usa só o Ollama local.
 - **Motivo:** Os limites reais variam por modelo e não cabem no esquema do template 11.4 (que possui apenas `daily_token_limit`), e adicionar colunas altera o template (exigindo ADR pela Regra 8).
+- **Adendo Sprint 1 (02/12/2026 — Regra 8):**
+  - `daily_token_limit` aceita `NULL` com semântica estrita de **"não informado"** pelo provedor — **nunca** deve ser interpretado como ilimitado nos `FREE_POOL` (nessas linhas, o `ResourceQuotaGovernor` controla por `daily_request_limit` e `tpm_limit`).
+  - Desvios de esquema sobre o template 11.4 formalizados pela Regra 8: `provider_name` ampliado de `VARCHAR(50)` para `VARCHAR(80)` (comporta `provedor:modelo`) e `tokens_in` / `tokens_out` em `ai_token_ledger` com `DEFAULT 0` (permite gravar tentativas e `429` sem consumo de tokens).
