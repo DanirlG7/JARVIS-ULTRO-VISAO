@@ -116,8 +116,8 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 03/12/2026 - Antigravity (Executor — registro pós-`cc1b0d9` e `GET /v1beta/models`) -> próximo: **Validação runtime pós-rebuild (`502`/`503` + ledger + novo login JWT) e leitura dos 11 arquivos pelo Claude**
-- **Sprint atual:** Sprint 2 **publicada em `cc1b0d9` `[ ]`** na branch `sprint/2-cloud-core` (chaves rotacionadas no `.env` pelo usuário, container recriado e `UTF-8` validado em runtime; aguardando apenas smoke test de `502`/`503`/novo login e veredito final do Claude sobre os 11 arquivos antes do merge em `main`)
+- **Data / IA:** 03/12/2026 - Antigravity (Executor — registro de pendência "Modo profundo do Ultron" pós-`022ee74`) -> próximo: **Push do `022ee74`/este HANDOFF + Envio dos 5 arquivos prioritários (Leva 1) e 6 restantes (Leva 2) ao Claude + Validação runtime `502`/`503`/novo login JWT**
+- **Sprint atual:** Sprint 2 **congelada para auditoria `[ ]`** na branch `sprint/2-cloud-core` (`cc1b0d9` publicado, nenhuma alteração de código nesta sessão; aguardando envio dos arquivos e veredito final do Claude antes do merge em `main`)
 - **Concluido nesta sessao (sobre `cc1b0d9` e delta `53dcdac -> cc1b0d9`):**
   - **Confirmacao oficial dos IDs Gemini via `GET /v1beta/models` (03/12/2026, usuario em runtime):**
     - Todos os **11 IDs** do Google AI Studio em `scripts/init.sql` confirmados literalmente na conta real: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it`, `gemini-embedding-001`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`.
@@ -129,7 +129,10 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - **Pendencias para fechar a Sprint 2:**
   - **Validação em runtime pelo usuário pós-rebuild `cc1b0d9` (Regra 2 Opção A):** fazer novo `POST /api/auth/login` com o `JWT_SECRET` rotacionado e validar `502`/`503` + linha de falha gravada em `ai_token_ledger`.
   - **Leitura de código pelo Claude:** enviar os **5 arquivos prioritários (Leva 1)** e depois os **outros 6 (Leva 2)** como texto para o veredito final antes de marcar Sprint 2 `[x]` e fazer merge em `main`.
-  - **Em aberto (Sprints futuras / backlog):** listagem de IDs do **Groq** (`GET /openai/v1/models`), ajuste fino de `reset_at` por provedor, avaliação de modelos Gemini `3.6`/`3.7`/`3.8` e revisão final da `ADR-012` em [docs/DECISOES.md](docs/DECISOES.md) (JJWT `0.12.6`, H2 em `test`, Spring Security).
+  - **Em aberto (Sprints futuras / backlog):**
+    - **ADR futura (Sprint 3 ou 5) — "Modo profundo do Ultron" (sem implementar na Sprint 2):** modelo avançado sob demanda exclusivamente para `ULTRON` (acionamento explícito via botão "Análise profunda" / `POST /api/ask`, **1 chamada** fora da Arena de 3 chamadas que segue em modelos baratos, linha própria em `ai_providers_pool` com limites reais, fallback degradado para `flash-lite` com `warning: "modo profundo indisponível"`, dados sensíveis mantendo estritamente Ollama local pela `ADR-011`, e apenas modelos gratuitos/sem custo).
+    - **Pré-requisito obrigatório antes de ativar `Argon`/`Carbon`/`Neon`/`Hydrogen`:** conferir cota gratuita real (RPD/RPM/TPM) e preço de cada um na página/painel oficial da conta antes de qualquer decisão (nunca escolher pelo nome; se pago, permanece `DISABLED`).
+    - Listagem de IDs do **Groq** (`GET /openai/v1/models`), ajuste fino de `reset_at` por provedor, avaliação de modelos Gemini `3.6`/`3.7`/`3.8` (20 RPD) e revisão final da `ADR-012` em [docs/DECISOES.md](docs/DECISOES.md) (JJWT `0.12.6`, H2 em `test`, Spring Security).
   - Riscos aceitos mantidos: gatilho de reversão do `0.3`, rotação das chaves (`0.6`) antes de faturamento, Blob Store na Vercel antes da Sprint 5 e bloqueio de `/api/internal/*` no Funnel na Sprint 4.
 - **Proximo passo exato:**
   1. Usuário executar em runtime novo login com o `JWT_SECRET` rotacionado, validar `502`/`503` + linha de falha no `ai_token_ledger` e publicar este HANDOFF (`git push origin sprint/2-cloud-core`).
@@ -142,4 +145,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `docker exec ultron-db psql -U <DB_USER> -d jarvis_ultron -c "SELECT id, provider_name, persona, http_status FROM ai_token_ledger ORDER BY id DESC LIMIT 10;"`
 - **Problemas e bloqueios:**
   - Nenhum bloqueio técnico no código ou build (`53/53` testes); leitura de código pelo Claude pendente.
-- **Ultimo commit:** `cc1b0d9` (branch `sprint/2-cloud-core`; anterior a esta atualização documental do HANDOFF; sem `--amend`)
+- **Ultimo commit:** `022ee74` (branch `sprint/2-cloud-core`; anterior ao registro da pendência do modo profundo do Ultron; sem `--amend`)
