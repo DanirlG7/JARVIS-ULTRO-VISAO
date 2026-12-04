@@ -3,6 +3,8 @@ package com.danirlg7.core.ai;
 import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.orchestrator.PersonaRouter;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.client.RestClientCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +14,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.io.IOException;
@@ -25,6 +28,7 @@ import java.util.regex.Pattern;
 @Service
 public class GeminiClient implements AiClient {
 
+    private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
     private static final String GOOGLE_PREFIX = "google:";
     private static final Pattern SAFE_MODEL_ID = Pattern.compile("^[a-zA-Z0-9._-]+$");
 
@@ -123,6 +127,7 @@ public class GeminiClient implements AiClient {
             int latencyMs = elapsedMillis(startedAt);
             String text = extractText(response);
             if (text.isBlank()) {
+                log.warn("Gemini upstream empty response: model={}, latencyMs={}", modelId, latencyMs);
                 throw new AiProviderException(
                         "Resposta vazia da API Gemini para modelo " + modelId,
                         normalizedProvider,
@@ -152,6 +157,7 @@ public class GeminiClient implements AiClient {
             int latencyMs = elapsedMillis(startedAt);
             int status = ex.getStatusCode().value();
             int rateLimited = status == 429 ? 1 : 0;
+            log.warn("Gemini upstream HTTP error: model={}, status={}, latencyMs={}", modelId, status, latencyMs);
             throw new AiProviderException(
                     "Erro HTTP " + status + " na chamada ao modelo " + modelId,
                     normalizedProvider,
@@ -162,10 +168,26 @@ public class GeminiClient implements AiClient {
             );
         } catch (ResourceAccessException ex) {
             int latencyMs = elapsedMillis(startedAt);
+            String cause = ex.getMostSpecificCause() != null
+                    ? ex.getMostSpecificCause().getClass().getSimpleName()
+                    : ex.getClass().getSimpleName();
+            log.warn("Gemini upstream network/timeout error: model={}, cause={}, latencyMs={}", modelId, cause, latencyMs);
             throw new AiProviderException(
                     "Timeout ou falha de rede ao chamar modelo " + modelId,
                     normalizedProvider,
                     504,
+                    1,
+                    0,
+                    latencyMs
+            );
+        } catch (RestClientException ex) {
+            int latencyMs = elapsedMillis(startedAt);
+            log.warn("Gemini upstream client error: model={}, exception={}, latencyMs={}",
+                    modelId, ex.getClass().getSimpleName(), latencyMs);
+            throw new AiProviderException(
+                    "Falha de comunicacao com provedor para modelo " + modelId,
+                    normalizedProvider,
+                    502,
                     1,
                     0,
                     latencyMs

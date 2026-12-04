@@ -7,21 +7,32 @@ import com.danirlg7.core.finops.SensitiveDataLocalRequiredException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @RestControllerAdvice
 public class UniformErrorHandler {
 
     private static final Logger log = LoggerFactory.getLogger(UniformErrorHandler.class);
+    private static final MediaType APPLICATION_JSON_UTF8 = new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8);
+    private static final int MAX_VALIDATION_MESSAGE_LENGTH = 160;
+    private static final List<String> UNSAFE_MESSAGE_MARKERS = List.of(
+            "java.", "org.", "com.", "jakarta.", "Exception"
+    );
 
     @ExceptionHandler({
             NoHandlerFoundException.class,
@@ -30,46 +41,86 @@ public class UniformErrorHandler {
             ResourceNotFoundException.class
     })
     public ResponseEntity<UniformErrorResponse> handleNotFound() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new UniformErrorResponse(404, "Not Found"));
+        return jsonResponse(HttpStatus.NOT_FOUND, "Not Found");
     }
 
     @ExceptionHandler({
-            MethodArgumentNotValidException.class,
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
-            HttpMediaTypeNotSupportedException.class,
-            IllegalArgumentException.class
+            HttpMediaTypeNotSupportedException.class
     })
     public ResponseEntity<UniformErrorResponse> handleBadRequest() {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new UniformErrorResponse(400, "Bad Request"));
+        return jsonResponse(HttpStatus.BAD_REQUEST, "Bad Request");
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<UniformErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+        return jsonResponse(HttpStatus.BAD_REQUEST, sanitizeValidationMessage(ex.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<UniformErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        FieldError fieldError = ex.getBindingResult().getFieldError();
+        String message = (fieldError != null && fieldError.getField() != null && !fieldError.getField().isBlank())
+                ? sanitizeValidationMessage("Campo invalido: " + fieldError.getField())
+                : "Bad Request";
+        return jsonResponse(HttpStatus.BAD_REQUEST, message);
     }
 
     @ExceptionHandler(CircuitBreakerOpenException.class)
     public ResponseEntity<UniformErrorResponse> handleCircuitBreaker() {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(new UniformErrorResponse(429, "Circuit Breaker Open"));
+        return jsonResponse(HttpStatus.TOO_MANY_REQUESTS, "Circuit Breaker Open");
     }
 
     @ExceptionHandler({SensitiveDataLocalRequiredException.class, NoEligibleProviderException.class})
     public ResponseEntity<UniformErrorResponse> handleServiceUnavailable(RuntimeException ex) {
         log.warn("Provider unavailable: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(new UniformErrorResponse(503, "Service Unavailable"));
+        return jsonResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable");
     }
 
     @ExceptionHandler(AiProviderException.class)
     public ResponseEntity<UniformErrorResponse> handleUpstreamProviderFailure(AiProviderException ex) {
-        log.warn("Upstream AI provider error: provider={}, status={}", ex.getProviderName(), ex.getHttpStatus());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(new UniformErrorResponse(503, "Service Unavailable"));
+        int upstream = ex.getHttpStatus();
+        HttpStatus mapped = (upstream == 429 || upstream == 503 || upstream == 504)
+                ? HttpStatus.SERVICE_UNAVAILABLE
+                : HttpStatus.BAD_GATEWAY;
+        log.warn("Upstream AI provider error: provider={}, upstreamStatus={}, mappedStatus={}",
+                ex.getProviderName(), upstream, mapped.value());
+        String label = mapped == HttpStatus.SERVICE_UNAVAILABLE ? "Service Unavailable" : "Bad Gateway";
+        return jsonResponse(mapped, label);
+    }
+
+    @ExceptionHandler(RestClientException.class)
+    public ResponseEntity<UniformErrorResponse> handleRestClientException(RestClientException ex) {
+        log.warn("Unhandled upstream RestClientException: {}", ex.getClass().getSimpleName());
+        return jsonResponse(HttpStatus.BAD_GATEWAY, "Bad Gateway");
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<UniformErrorResponse> handleUnexpected(Exception ex) {
         log.error("Unhandled internal error: {}", ex.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new UniformErrorResponse(500, "Internal Server Error"));
+        return jsonResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
+    }
+
+    private static ResponseEntity<UniformErrorResponse> jsonResponse(HttpStatus status, String message) {
+        return ResponseEntity.status(status)
+                .contentType(APPLICATION_JSON_UTF8)
+                .body(new UniformErrorResponse(status.value(), message));
+    }
+
+    private static String sanitizeValidationMessage(String msg) {
+        if (msg == null || msg.isBlank()) {
+            return "Bad Request";
+        }
+        String trimmed = msg.trim();
+        if (trimmed.length() > MAX_VALIDATION_MESSAGE_LENGTH || trimmed.contains("\n") || trimmed.contains("\r")) {
+            return "Bad Request";
+        }
+        for (String marker : UNSAFE_MESSAGE_MARKERS) {
+            if (trimmed.contains(marker)) {
+                return "Bad Request";
+            }
+        }
+        return trimmed;
     }
 }

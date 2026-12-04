@@ -10,7 +10,10 @@ import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
 import com.danirlg7.core.finops.RoutingDecision;
 import com.danirlg7.core.finops.RoutingRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
 import java.time.Clock;
@@ -23,6 +26,7 @@ import java.util.Set;
 @Service
 public class AiExecutionService {
 
+    private static final Logger log = LoggerFactory.getLogger(AiExecutionService.class);
     private static final Set<String> ALLOWED_COMPLEXITIES = Set.of("LOW", "NORMAL", "MEDIUM", "CRITICAL");
     private static final Set<String> SPRINT2_NON_SENSITIVE_PROVIDERS = Set.of("google:");
 
@@ -266,6 +270,8 @@ public class AiExecutionService {
             ));
             return result.content();
         } catch (AiProviderException ex) {
+            log.warn("Provider call failed: provider={}, persona={}, status={}, latencyMs={}",
+                    providerName, persona, ex.getHttpStatus(), ex.getLatencyMs());
             governor.recordExecution(
                     providerName,
                     persona,
@@ -277,6 +283,27 @@ public class AiExecutionService {
                     ex.getRateLimited429Count()
             );
             throw ex;
+        } catch (RestClientException ex) {
+            log.warn("Upstream RestClientException during provider call: provider={}, persona={}, exception={}",
+                    providerName, persona, ex.getClass().getSimpleName());
+            governor.recordExecution(
+                    providerName,
+                    persona,
+                    0,
+                    0,
+                    0,
+                    1,
+                    502,
+                    0
+            );
+            throw new AiProviderException(
+                    "Falha de comunicacao com provedor " + providerName,
+                    providerName,
+                    502,
+                    1,
+                    0,
+                    0
+            );
         }
     }
 

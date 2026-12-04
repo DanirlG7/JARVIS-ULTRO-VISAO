@@ -30,6 +30,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -190,6 +191,7 @@ class SecurityHardeningIntegrationTest {
         // Sem X-API-Key -> 401
         mockMvc.perform(post("/api/internal/ping"))
                 .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Content-Type", containsString("UTF-8")))
                 .andExpect(jsonPath("$.status").value(401));
 
         // X-API-Key invalida -> 401
@@ -233,6 +235,7 @@ class SecurityHardeningIntegrationTest {
         for (String path : blockedOrUnknownPaths) {
             MvcResult unauth = mockMvc.perform(get(path))
                     .andExpect(status().isNotFound())
+                    .andExpect(header().string("Content-Type", containsString("UTF-8")))
                     .andExpect(jsonPath("$.status").value(404))
                     .andExpect(jsonPath("$.error").value("Not Found"))
                     .andReturn();

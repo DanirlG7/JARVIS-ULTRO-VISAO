@@ -10,6 +10,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 @Component
 public class UniformAccessDeniedHandler implements AccessDeniedHandler {
@@ -33,7 +34,8 @@ public class UniformAccessDeniedHandler implements AccessDeniedHandler {
         String message = known ? "Forbidden" : "Not Found";
 
         response.setStatus(status);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType("application/json;charset=UTF-8");
         objectMapper.writeValue(response.getWriter(), new UniformErrorResponse(status, message));
     }
 }

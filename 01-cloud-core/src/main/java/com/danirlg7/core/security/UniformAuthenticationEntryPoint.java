@@ -13,6 +13,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.springframework.web.util.ServletRequestPathUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Garante resposta 404 uniforme para rotas inexistentes ou bloqueadas (ex.: /actuator/**),
@@ -43,7 +44,8 @@ public class UniformAuthenticationEntryPoint implements AuthenticationEntryPoint
         String message = known ? "Unauthorized" : "Not Found";
 
         response.setStatus(status);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType("application/json;charset=UTF-8");
         objectMapper.writeValue(response.getWriter(), new UniformErrorResponse(status, message));
     }
 

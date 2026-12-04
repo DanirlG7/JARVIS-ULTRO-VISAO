@@ -33,6 +33,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -335,6 +336,52 @@ class AskDebateControllerIntegrationTest {
                                 """))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503));
+    }
+
+    @Test
+    void askMapsRestClientExceptionTo502RecordsLedgerAndReturnsHelpful400WithUtf8() throws Exception {
+        String token = authenticateAndGetToken();
+
+        // P2: complexity invalida retorna 400 com mensagem util dos valores aceitos e charset UTF-8
+        MvcResult badComplexity = mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Teste","complexity":"SIMPLE"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Complexidade invalida: use LOW, NORMAL, MEDIUM ou CRITICAL"))
+                .andReturn();
+        assertThat(badComplexity.getResponse().getHeader("Content-Type")).containsIgnoringCase("UTF-8");
+
+        // P1: RestClientException inesperado e mapeado para 502 uniforme, gravado no ledger e incrementa pool
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+                .thenThrow(new RestClientException("Falha simulada de transporte"));
+
+        MvcResult upstreamFailure = mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Teste falha provedor","complexity":"NORMAL"}
+                                """))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.status").value(502))
+                .andExpect(jsonPath("$.error").value("Bad Gateway"))
+                .andReturn();
+
+        assertThat(upstreamFailure.getResponse().getHeader("Content-Type")).containsIgnoringCase("UTF-8");
+        assertThat(upstreamFailure.getResponse().getContentAsString())
+                .doesNotContain("RestClientException", "stackTrace", "Falha simulada");
+
+        List<AiTokenLedger> ledgers = ledgerRepo.findAll();
+        assertThat(ledgers).hasSize(1);
+        assertThat(ledgers.getFirst().getHttpStatus()).isEqualTo(502);
+        assertThat(ledgers.getFirst().getRateLimited429Count()).isZero();
+
+        AiProviderPool pool = providerRepo.findByProviderName("google:gemini-3.5-flash-lite").orElseThrow();
+        assertThat(pool.getRequestsUsedToday()).isEqualTo(1);
+        assertThat(pool.getStatus()).isEqualTo(ProviderStatus.ACTIVE);
     }
 
     private String authenticateAndGetToken() throws Exception {

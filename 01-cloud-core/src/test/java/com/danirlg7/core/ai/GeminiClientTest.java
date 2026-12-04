@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -126,5 +127,36 @@ class GeminiClientTest {
                     assertThat(ape.getHttpStatus()).isEqualTo(503);
                     assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
                 });
+    }
+
+    @Test
+    void mapsUpstream500AndUnexpectedRestClientExceptionToAiProviderException() {
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":{\"code\":500}}"));
+
+        assertThatThrownBy(() -> client.generate("JARVIS", "Oi"))
+                .isInstanceOf(AiProviderException.class)
+                .satisfies(ex -> {
+                    AiProviderException ape = (AiProviderException) ex;
+                    assertThat(ape.getHttpStatus()).isEqualTo(500);
+                    assertThat(ape.getRateLimited429Count()).isZero();
+                    assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
+                });
+
+        server.reset();
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andRespond(withSuccess("<html>502 Bad Gateway</html>", MediaType.TEXT_HTML));
+
+        assertThatThrownBy(() -> client.generate("JARVIS", "Oi"))
+                .isInstanceOf(AiProviderException.class)
+                .satisfies(ex -> {
+                    AiProviderException ape = (AiProviderException) ex;
+                    assertThat(ape.getHttpStatus()).isEqualTo(502);
+                    assertThat(ape.getRateLimited429Count()).isZero();
+                    assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
+                });
+        server.verify();
     }
 }
