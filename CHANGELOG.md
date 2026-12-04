@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.6.0] - 2026-12-04
+### Adicionado / Validado (Sprint 3 — `sprint/3-local-worker`)
+- **Contrato e Worker Local (`03-local-worker/`):** contrato JSON prévio em `docs/CONTRATO_WORKER_OLLAMA.md`; servidor FastAPI em `03-local-worker/app/main.py` (**Regra 9:** `app = FastAPI(title="ultron-local-worker", lifespan=lifespan)`), fail-fast de `WORKER_API_KEY` e autenticação via `secrets.compare_digest`, além de `.env.example`.
+- **Proxy Ollama Autenticado (`ollama_proxy.py`):** endpoint compatível aceitando `200` em `IDLE`/`WORK`/`ACTIVE` e retornando `503` (*fail-closed*) em `GAMING`/`ECO`, com *allowlist* estrita de modelos, limites de entrada/timeout e sanitização de erros.
+- **Governador de Recursos e Descarregamento GPU (`app/governor/resource_governor.py`):** leitura via Win32 API e *unload* de modelos/embedding via `/api/embed` (`ADR-010`), medido entre `322` e `345 ms` em teste real (`ollama ps` vazio e `503` ativos).
+- **Poller, File Janitor e Software Factory (`app/queue/poller.py`, `app/janitor/file_janitor.py`, `app/software_factory/report_generator.py`):** `_is_forbidden_worker_path` bloqueando diretórios de sistema e raiz de drive em `target_dir`, `quarantine_dir` (`FILE_JANITOR`) e `project_dir` (`CODE_FACTORY`); `find_duplicates(..., exclude_dir=quarantine)` via `is_relative_to` evitando re-escaneamento da quarentena.
+- **Setup Windows (`scripts/setup-local.ps1`):** criação/atualização da tarefa `UltronWorker` com `-BindHost 127.0.0.1` (após medição real `container -> worker` com `200 OK` via loopback) e flags `-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries` (`DisallowBattery=False | StopBattery=False`).
+- **Verificação:** suíte Python `pytest` (`03-local-worker/.venv`, Python `3.13.9`) com **`30/30` testes passando** (`0.78s`), testes reais `401`/`200`/`503`, unload GPU e validação do serviço `UltronWorker` via `Start-ScheduledTask` (`State: Running`) + `/health` (`ACTIVE`); verificação natural pós-reboot completo do Windows diferida para o próximo reinício do host pelo usuário.
+
 ## [0.5.0] - 2026-12-03
 ### Adicionado / Validado (Sprint 2 — `sprint/2-cloud-core`)
 - **Núcleo Spring Boot (`01-cloud-core/`, `ADR-012`):** Java `21`, **Spring Boot `3.5.6`**, Maven Wrapper (`mvnw` / `mvnw.cmd`) e `.dockerignore` alinhado ao `Dockerfile`.
