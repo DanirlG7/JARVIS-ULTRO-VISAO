@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# scripts/backup.sh (roda na VM Oracle via cron ou no PC Plano B1 via Agendador/Git Bash)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+ENV_FILE="${ENV_FILE:-.env}"
+CONTAINER="${BACKUP_CONTAINER:-ultron-db}"
+DB_NAME="${BACKUP_DB_NAME:-jarvis_ultron}"
+RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
+LOCAL_ONLY=false
+DRY_RUN=false
+
+usage() {
+  cat <<'EOF'
+Uso: ./scripts/backup.sh [--env-file ARQUIVO] [--container NOME] [--db NOME] [--local-only] [--dry-run]
+  --env-file PATH   Arquivo .env (padrao: .env)
+  --container NOME  Container Postgres (padrao: ultron-db)
+  --db NOME         Nome do banco (padrao: jarvis_ultron)
+  --local-only      Nao envia para rclone (apenas diagnostico manual; ADR-008 exige rclone em producao/B1)
+  --dry-run         Valida pre-requisitos sem gerar dump ou apagar arquivos
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --env-file)
+      [ "$#" -ge 2 ] || { echo "ERRO: --env-file exige um caminho." >&2; exit 2; }
+      ENV_FILE="$2"; shift 2 ;;
+    --container)
+      [ "$#" -ge 2 ] || { echo "ERRO: --container exige um nome." >&2; exit 2; }
+      CONTAINER="$2"; shift 2 ;;
+    --db)
+      [ "$#" -ge 2 ] || { echo "ERRO: --db exige um nome." >&2; exit 2; }
+      DB_NAME="$2"; shift 2 ;;
+    --local-only) LOCAL_ONLY=true; shift ;;
+    --dry-run) DRY_RUN=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "ERRO: argumento desconhecido: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+read_env_var() {
+  local file="$1"
+  local key="$2"
+  local line=""
+  local raw=""
+  line=$(grep -E "^[[:space:]]*${key}=" "$file" | tail -n 1 || true)
+  [ -n "$line" ] || return 0
+  raw="${line#*=}"
+  raw="${raw%$'\r'}"
+  if [[ "$raw" == \'*\' ]]; then
+    raw="${raw#\'}"
+    raw="${raw%\'}"
+  elif [[ "$raw" == \"*\" ]]; then
+    raw="${raw#\"}"
+    raw="${raw%\"}"
+  fi
+  printf '%s' "$raw"
+}
+
+[ -f "$ENV_FILE" ] || { echo "ERRO: arquivo '$ENV_FILE' nao encontrado." >&2; exit 1; }
+
+DB_USER=$(read_env_var "$ENV_FILE" "DB_USER")
+DB_PASSWORD=$(read_env_var "$ENV_FILE" "DB_PASSWORD")
+RCLONE_REMOTE=$(read_env_var "$ENV_FILE" "RCLONE_REMOTE")
+
+[ -n "$DB_USER" ] || { echo "ERRO: DB_USER nao definido em '$ENV_FILE'." >&2; exit 1; }
+[ -n "$DB_PASSWORD" ] || { echo "ERRO: DB_PASSWORD nao definido em '$ENV_FILE'." >&2; exit 1; }
+
+command -v docker >/dev/null 2>&1 || { echo "ERRO: docker nao encontrado no PATH." >&2; exit 1; }
+command -v gzip >/dev/null 2>&1 || { echo "ERRO: gzip nao encontrado no PATH." >&2; exit 1; }
+
+if [ "$LOCAL_ONLY" = false ]; then
+  if ! command -v rclone >/dev/null 2>&1; then
+    echo "ERRO: rclone nao encontrado. Instale o rclone e configure o remote (ADR-008), ou use --local-only para diagnostico." >&2
+    exit 1
+  fi
+  if [ -z "${RCLONE_REMOTE:-}" ]; then
+    echo "ERRO: RCLONE_REMOTE vazio em '$ENV_FILE'. Backup externo via rclone e obrigatorio (ADR-008)." >&2
+    exit 1
+  fi
+fi
+
+DIR="${BACKUP_DIR:-$(pwd)/backups}"
+mkdir -p "$DIR"
+STAMP="${BACKUP_STAMP:-$(date +%F)}"
+FILE="$DIR/ultron_${STAMP}.sql.gz"
+TMP_FILE="${FILE}.tmp.$$"
+
+cleanup() {
+  rm -f "$TMP_FILE"
+}
+trap cleanup EXIT
+
+if [ "$DRY_RUN" = true ]; then
+  echo "[DRY-RUN] Backup validado: container=$CONTAINER, db=$DB_NAME, dir=$DIR, local_only=$LOCAL_ONLY"
+  exit 0
+fi
+
+RUNNING=$(MSYS_NO_PATHCONV=1 docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)
+if [ "$RUNNING" != "true" ]; then
+  echo "ERRO: container '$CONTAINER' nao esta em execucao." >&2
+  exit 1
+fi
+
+echo "[backup] Gerando dump de '$DB_NAME' no container '$CONTAINER'..."
+MSYS_NO_PATHCONV=1 docker exec -e PGPASSWORD="$DB_PASSWORD" "$CONTAINER" \
+  pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip -c > "$TMP_FILE"
+
+if [ ! -s "$TMP_FILE" ] || ! gzip -t "$TMP_FILE"; then
+  echo "ERRO: arquivo de backup vazio ou corrompido." >&2
+  exit 1
+fi
+
+mv "$TMP_FILE" "$FILE"
+echo "[backup] Dump validado: $(basename "$FILE") ($(wc -c < "$FILE" | tr -d ' ') bytes)"
+
+find "$DIR" -maxdepth 1 -name 'ultron_*.sql.gz' -type f -mtime +"$RETENTION_DAYS" -delete
+
+if [ "$LOCAL_ONLY" = false ]; then
+  echo "[backup] Enviando copia externa via rclone..."
+  rclone copy "$FILE" "$RCLONE_REMOTE"
+  echo "[backup] Copia externa via rclone concluida."
+else
+  echo "[backup] Modo --local-only ativo: copia rclone ignorada neste diagnostico."
+fi
+
+# Restore de teste (executar em banco vazio sem init.sql):
+#   docker run -d --name ultron-db-restore-test -e POSTGRES_DB=jarvis_ultron -e POSTGRES_USER="$DB_USER" -e POSTGRES_PASSWORD="$DB_PASSWORD" pgvector/pgvector:pg16
+#   gunzip -c backups/ultron_AAAA-MM-DD.sql.gz | docker exec -i -e PGPASSWORD="$DB_PASSWORD" ultron-db-restore-test psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d jarvis_ultron
+#   docker exec -e PGPASSWORD="$DB_PASSWORD" ultron-db-restore-test psql -U "$DB_USER" -d jarvis_ultron -c "\dx" -c "\dt" -c "SELECT count(*) FROM ai_providers_pool;"
+#   docker rm -f ultron-db-restore-test
