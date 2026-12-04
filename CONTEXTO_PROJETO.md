@@ -116,30 +116,33 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 03/12/2026 - Antigravity (Executor) -> próximo: **Nova sessão para Sprint 3 (`sprint/3-local-worker`)**
-- **Sprint atual:** Sprint 2 **CONCLUÍDA `[x]`** e integrada na `main` (encerramento autorizado pelo usuário em `03/12/2026` após envio das levas e push de `e38fcd4`); pronta para iniciar a **Sprint 3** em nova sessão (**Regra 1:** máximo 1 sprint por sessão)
+- **Data / IA:** 03/12/2026 - Antigravity (Executor) -> próximo: **Validação real pelo usuário (Regra 2 Opção A) + Auditoria/Merge da Sprint 3**
+- **Sprint atual:** Sprint 3 **IMPLEMENTADA NA BRANCH `sprint/3-local-worker`** (suíte automatizada **`28/28`** passando; aguardando validação real do usuário com `.env` real e medição `container -> worker` antes do merge na `main`)
 - **Concluido nesta sessao:**
-  - Atualizado [CHANGELOG.md](CHANGELOG.md) (`v0.5.0`) e promovida a **`ADR-012`** para `Aprovado` em [docs/DECISOES.md](docs/DECISOES.md) (`83f2e9c`).
-  - Realizado o merge `--no-ff` de `sprint/2-cloud-core` na `main` com a **Sprint 2 marcada `[x]`** no commit de merge, preservando integralmente o código e a suíte **`53/53`** de `cc1b0d9` (`git diff cc1b0d9..HEAD -- 01-cloud-core` vazio).
-- **Pendencias e pontos de atencao para a Sprint 3 (e futuras — Regra 6):**
-  - **Sprint 3 (`03-local-worker/`, `ADR-009` e `ADR-010`):**
-    - Worker nativo Windows Python 3.12 (`app = FastAPI(title="ultron-local-worker", lifespan=lifespan)` pela **Regra 9**).
-    - Governador Win32 com unload de embedding via `/api/embed` (`input` não vazio + `keep_alive: 0` ou `ollama stop`) e Poller em `CLOUD_CORE_URL=http://127.0.0.1:8080` com `X-API-Key`.
-    - Endpoint autenticado de inferência Ollama (`200` em `IDLE`/`WORK`/`ACTIVE`, `503` em `GAMING`/`ECO`, *allowlist* de modelos, limite de entrada/timeout, contrato JSON documentado antes do código e testes `401`/`503`/`200`).
-    - **Medição real da origem `container -> worker`** no Plano B1 antes de fixar regras de firewall.
-  - **Backlog / ADRs futuras:**
-    - ADR `"Modo profundo do Ultron"` (Sprint 3 ou 5 — acionamento explícito 1 chamada fora da Arena, cota própria, fallback `flash-lite` com `warning`, `sensitive=true` mantendo estritamente Ollama local, conferir cota/preço oficial de `Argon`/`Carbon`/`Neon`/`Hydrogen` antes de ativar qualquer um).
-    - Listagem oficial de IDs do **Groq** (`GET /openai/v1/models`), ajuste fino de `reset_at` por provedor e avaliação dos modelos Gemini `3.6`/`3.7`/`3.8` (`20 RPD`).
-  - **Sprint 4 (Funnel B1):** bloquear `/api/internal/*` no Funnel e configurar backup obrigatório via `rclone`.
-  - **Riscos aceitos mantidos:** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação das chaves (`0.6`) antes de faturamento e Blob Store na Vercel antes da Sprint 5.
-- **Proximo passo exato:**
-  1. Usuário executar `git push origin sprint/2-cloud-core main` no PowerShell.
-  2. Abrir **nova sessão** (**Regra 1**) a partir da `main`, criar a branch `sprint/3-local-worker` e iniciar a **Sprint 3** documentando primeiro o contrato JSON do endpoint Ollama do worker (`ADR-010`).
+  - Criada a branch `sprint/3-local-worker` a partir da `main` (`295e14d`).
+  - Documentado previamente o contrato JSON completo do proxy Ollama e o procedimento de medição `container -> worker` em [docs/CONTRATO_WORKER_OLLAMA.md](docs/CONTRATO_WORKER_OLLAMA.md) (`b6aaa92`, `ADR-010`).
+  - Implementado `03-local-worker/` (`4cfc61f`):
+    - [03-local-worker/app/main.py](03-local-worker/app/main.py): FastAPI com `app = FastAPI(title="ultron-local-worker", lifespan=lifespan)` (**Regra 9**), validação fail-fast de `WORKER_API_KEY`, autenticação `X-API-Key` via `secrets.compare_digest` antes de qualquer checagem de estado, rotas `/health`, `/state`, `/ollama/generate` e `/ollama/embed`.
+    - [03-local-worker/app/ollama_proxy.py](03-local-worker/app/ollama_proxy.py): `200` em `IDLE`/`WORK`/`ACTIVE`, `503` (`Retry-After: 60`) em `GAMING`/`ECO`/desconhecido, *allowlist* estrita (`qwen2.5-coder:7b` em `/generate`, `nomic-embed-text:latest` em `/embed`), limite de entrada (`413`), validação de `options` (`400`) e timeouts explícitos (`504`/`502`).
+    - [03-local-worker/app/governor/resource_governor.py](03-local-worker/app/governor/resource_governor.py): Win32 `GetLastInputInfo` (`ctypes.windll.user32`), detecção de jogos/IDEs, `unload_all_models()` com `POST /api/generate` (`keep_alive: 0`) para generativos e `POST /api/embed` (`input` não vazio + `keep_alive: 0`) + fallback `ollama stop` (`ADR-010`).
+    - [03-local-worker/app/queue/poller.py](03-local-worker/app/queue/poller.py), [03-local-worker/app/janitor/file_janitor.py](03-local-worker/app/janitor/file_janitor.py) e [03-local-worker/app/software_factory/report_generator.py](03-local-worker/app/software_factory/report_generator.py): heartbeat a cada 30s e poller apenas em `IDLE` apontando para `CLOUD_CORE_URL=http://127.0.0.1:8080`, abortando tarefa se estado virar `GAMING`/`ECO`.
+    - [03-local-worker/.env.example](03-local-worker/.env.example), [03-local-worker/requirements.txt](03-local-worker/requirements.txt), [03-local-worker/requirements-dev.txt](03-local-worker/requirements-dev.txt) e [scripts/setup-local.ps1](scripts/setup-local.ps1) (idempotente, padrão `BindHost=127.0.0.1` e flag `-AllowWslInterface` condicionada à medição real).
+  - Criada a suíte automatizada em `03-local-worker/tests/` (`b0d8ffa`): **`28/28` testes passando** (`pytest -v`) cobrindo `401`, `503` (`GAMING`, `ECO`, `UNKNOWN`), `200` (`IDLE`, `WORK`, `ACTIVE`), *allowlist* (`400`), limite de entrada (`413`), timeout/upstream (`504`/`502`), fail-fast da chave, `unload_all_models()`, `poller`, `file_janitor` e `report_generator`.
+- **Achados e pontos de atencao (Regra 6):**
+  - **Versão do Python no host:** `py -3.12` não está instalado neste Windows; o ambiente local usa **Python `3.13.9`** (`03-local-worker/.venv` criado com `3.13.9`). Todo o código é 100% compatível com Python 3.12+.
+  - **Requeue em aborto de tarefa (`01-cloud-core` / futuro):** ao abortar uma tarefa por transição para `GAMING`, o worker reporta `POST /api/internal/tasks/{id}/done` com `status: "FAILED"` e `{"aborted": true, "reason": ...}` (conforme endpoints atuais da Sprint 2 em `InternalController.java`, que aceitam apenas `DONE`/`FAILED` e não têm endpoint de devolução para `PENDING`). Se desejar requeue automático para `PENDING`, avaliar em ADR futura.
+  - **Pendências mantidas:** medição real `container -> worker` antes de fixar regra de firewall WSL (`ADR-009`), validação real em jogo + `ollama ps` vazio (`< 2s`), validação real `03-local-worker <-> 01-cloud-core` com `.env` real (**Regra 2 Opção A**), ADR `"Modo profundo do Ultron"`, listagem de IDs do Groq, Sprint 4 (`rclone` + Funnel bloqueando `/api/internal/*`) e riscos aceitos (`0.3`, `0.6`, Blob Store Vercel).
+- **Proximo passo exato (executar no PowerShell pelo usuário — Regra 2 Opção A):**
+  1. Criar `03-local-worker\.env` localmente a partir de `03-local-worker\.env.example` com o mesmo `WORKER_API_KEY` do `.env` da raiz e `CLOUD_CORE_URL=http://127.0.0.1:8080`.
+  2. **Medição real `container -> worker` (`ADR-009`):** subir o worker temporariamente em modo diagnóstico e disparar chamada de um contêiner Docker para `http://host.docker.internal:8000/health` (passo a passo em [docs/CONTRATO_WORKER_OLLAMA.md](docs/CONTRATO_WORKER_OLLAMA.md) seção 7) para confirmar se o IP de origem chega via `127.0.0.1` ou `vEthernet (WSL*)`.
+  3. Executar `scripts\setup-local.ps1` como Administrador (`-BindHost 127.0.0.1` se chegar por loopback, ou `-BindHost 0.0.0.0 -AllowWslInterface` se chegar por `vEthernet (WSL*)`) e validar `Start-ScheduledTask -TaskName "UltronWorker"` + reboot/logon.
+  4. Testar em runtime real: `curl` sem chave (`401`), com `X-API-Key` (`200`), abertura de jogo da lista (`GAMING` + `ollama ps` vazio em `< 2s` + `503`), heartbeat em `node_heartbeat` e zelador em `dry_run=True`/`False`.
+  5. Após validação real, marcar `- [x] **Sprint 3:**`, auditar/integrar `sprint/3-local-worker` na `main` em nova sessão/comando e avançar para a Sprint 4.
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline --graph -n 8`
-  - `git diff cc1b0d9..HEAD -- 01-cloud-core`
-  - `cd 01-cloud-core && .\mvnw.cmd -o test`
+  - `git log --oneline -n 6`
+  - `cd 03-local-worker && .\.venv\Scripts\python.exe -m pytest -v`
+  - `docker run --rm --add-host host.docker.internal:host-gateway curlimages/curl:latest -sS http://host.docker.internal:8000/health`
 - **Problemas e bloqueios:**
-  - Nenhum bloqueio técnico. Sprint 2 concluída na `main`; aguardando abertura de nova sessão para a Sprint 3 (Regra 1).
-- **Ultimo commit:** `83f2e9c` (branch `sprint/2-cloud-core` integrada na `main`; anterior a este commit de merge; sem `--amend`)
+  - Nenhum bloqueio de implementação. Validações reais dependentes de `.env` real, Docker Desktop e regra de firewall permanecem com o usuário pela **Regra 2 (Opção A)** e **ADR-009**.
+- **Ultimo commit:** `b0d8ffa` (branch `sprint/3-local-worker`; anterior a este commit de atualização do HANDOFF; sem `--amend`)
