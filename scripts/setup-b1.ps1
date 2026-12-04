@@ -160,6 +160,9 @@ if (-not $SkipBackupTask) {
     }
 
     $rcloneCmd = Get-Command rclone -ErrorAction SilentlyContinue
+    if (-not $rcloneCmd -and (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\rclone.exe")) {
+        $rcloneCmd = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\rclone.exe"
+    }
     if (-not $rcloneCmd) {
         Write-Warning "ADR-008: 'rclone' nao encontrado no PATH. Instale (ex.: winget install Rclone.Rclone) e execute 'rclone config' antes do primeiro backup agendado."
     }

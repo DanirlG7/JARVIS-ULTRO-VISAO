@@ -71,6 +71,15 @@ RCLONE_REMOTE=$(read_env_var "$ENV_FILE" "RCLONE_REMOTE")
 command -v docker >/dev/null 2>&1 || { echo "ERRO: docker nao encontrado no PATH." >&2; exit 1; }
 command -v gzip >/dev/null 2>&1 || { echo "ERRO: gzip nao encontrado no PATH." >&2; exit 1; }
 
+if ! command -v rclone >/dev/null 2>&1 && [ -n "${LOCALAPPDATA:-}" ]; then
+  if command -v cygpath >/dev/null 2>&1; then
+    WINGET_LINKS_DIR="$(cygpath -u "$LOCALAPPDATA")/Microsoft/WinGet/Links"
+    if [ -x "$WINGET_LINKS_DIR/rclone.exe" ]; then
+      PATH="$PATH:$WINGET_LINKS_DIR"
+    fi
+  fi
+fi
+
 if [ "$LOCAL_ONLY" = false ]; then
   if ! command -v rclone >/dev/null 2>&1; then
     echo "ERRO: rclone nao encontrado. Instale o rclone e configure o remote (ADR-008), ou use --local-only para diagnostico." >&2
