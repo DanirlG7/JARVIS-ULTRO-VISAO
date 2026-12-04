@@ -33,8 +33,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 
+import java.net.SocketTimeoutException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -382,6 +384,66 @@ class AskDebateControllerIntegrationTest {
         AiProviderPool pool = providerRepo.findByProviderName("google:gemini-3.5-flash-lite").orElseThrow();
         assertThat(pool.getRequestsUsedToday()).isEqualTo(1);
         assertThat(pool.getStatus()).isEqualTo(ProviderStatus.ACTIVE);
+    }
+
+    @Test
+    void askMapsTimeoutTo504RecordsNullHttpStatusInLedgerAndRetryUsesSingleCircuitBreakerSlot() throws Exception {
+        String token = authenticateAndGetToken();
+
+        // P1: timeout/ResourceAccessException retorna 504 uniforme, grava tokens 0/0 e http_status NULL no ledger
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+                .thenThrow(new ResourceAccessException("Read timed out", new SocketTimeoutException("Read timed out")));
+
+        MvcResult timeoutResult = mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Teste timeout","complexity":"NORMAL"}
+                                """))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.status").value(504))
+                .andExpect(jsonPath("$.error").value("Gateway Timeout"))
+                .andReturn();
+
+        assertThat(timeoutResult.getResponse().getHeader("Content-Type")).containsIgnoringCase("UTF-8");
+        assertThat(timeoutResult.getResponse().getContentAsString())
+                .doesNotContain("ResourceAccessException", "SocketTimeoutException", "stackTrace");
+
+        List<AiTokenLedger> afterTimeout = ledgerRepo.findAll();
+        assertThat(afterTimeout).hasSize(1);
+        assertThat(afterTimeout.getFirst().getTokensIn()).isZero();
+        assertThat(afterTimeout.getFirst().getTokensOut()).isZero();
+        assertThat(afterTimeout.getFirst().getHttpStatus()).isNull();
+        assertThat(afterTimeout.getFirst().getAttemptCount()).isEqualTo(1);
+
+        // P2: chamada com retry (attemptCount=2) consome apenas 1 unidade do circuit breaker por tentativa logica
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok retry", 10, 5, 45, 2, 200, 0))
+                .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok", 10, 5, 20, 1, 200, 0));
+
+        for (int i = 0; i < 29; i++) {
+            mockMvc.perform(post("/api/ask")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"persona":"JARVIS","message":"Ping logico","complexity":"NORMAL"}
+                                    """))
+                    .andExpect(status().isOk());
+        }
+
+        // 31a chamada logica (1 timeout + 29 sucesso) dispara o circuit breaker de 30 chamadas/10min
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Ping 31","complexity":"NORMAL"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429));
+
+        List<AiTokenLedger> allLedgers = ledgerRepo.findAll();
+        assertThat(allLedgers).hasSize(30);
+        assertThat(allLedgers.get(1).getAttemptCount()).isEqualTo(2);
     }
 
     private String authenticateAndGetToken() throws Exception {

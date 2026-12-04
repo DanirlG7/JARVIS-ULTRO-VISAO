@@ -13,6 +13,7 @@ import com.danirlg7.core.finops.RoutingRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
@@ -270,8 +271,8 @@ public class AiExecutionService {
             ));
             return result.content();
         } catch (AiProviderException ex) {
-            log.warn("Provider call failed: provider={}, persona={}, status={}, latencyMs={}",
-                    providerName, persona, ex.getHttpStatus(), ex.getLatencyMs());
+            log.warn("Provider call failed: provider={}, persona={}, status={}, timeout={}, attempts={}, latencyMs={}",
+                    providerName, persona, ex.getHttpStatus(), ex.isTimeout(), ex.getAttemptCount(), ex.getLatencyMs());
             governor.recordExecution(
                     providerName,
                     persona,
@@ -283,6 +284,30 @@ public class AiExecutionService {
                     ex.getRateLimited429Count()
             );
             throw ex;
+        } catch (ResourceAccessException ex) {
+            Throwable root = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause() : ex;
+            log.warn("Upstream timeout/network error during provider call: provider={}, persona={}, cause={}",
+                    providerName, persona, root.getClass().getSimpleName());
+            governor.recordExecution(
+                    providerName,
+                    persona,
+                    0,
+                    0,
+                    0,
+                    1,
+                    null,
+                    0
+            );
+            throw new AiProviderException(
+                    "Timeout ou falha de rede ao chamar provedor " + providerName,
+                    providerName,
+                    null,
+                    true,
+                    1,
+                    0,
+                    0,
+                    root
+            );
         } catch (RestClientException ex) {
             log.warn("Upstream RestClientException during provider call: provider={}, persona={}, exception={}",
                     providerName, persona, ex.getClass().getSimpleName());
@@ -300,9 +325,11 @@ public class AiExecutionService {
                     "Falha de comunicacao com provedor " + providerName,
                     providerName,
                     502,
+                    false,
                     1,
                     0,
-                    0
+                    0,
+                    null
             );
         }
     }

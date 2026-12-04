@@ -62,5 +62,7 @@ app:
     gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
     gemini-default-model: ${GEMINI_DEFAULT_MODEL:gemini-3.5-flash-lite}
     gemini-timeout-seconds: ${GEMINI_TIMEOUT_SECONDS:30}
+    gemini-max-attempts: ${GEMINI_MAX_ATTEMPTS:2}
+    gemini-retry-backoff-ms: ${GEMINI_RETRY_BACKOFF_MS:300}
     groq-api-key: ${GROQ_API_KEY:}
     local-worker-url: ${LOCAL_WORKER_URL:http://127.0.0.1:8000}

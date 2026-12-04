@@ -16,6 +16,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -80,25 +81,37 @@ public class UniformErrorHandler {
 
     @ExceptionHandler(AiProviderException.class)
     public ResponseEntity<UniformErrorResponse> handleUpstreamProviderFailure(AiProviderException ex) {
-        int upstream = ex.getHttpStatus();
-        HttpStatus mapped = (upstream == 429 || upstream == 503 || upstream == 504)
-                ? HttpStatus.SERVICE_UNAVAILABLE
-                : HttpStatus.BAD_GATEWAY;
-        log.warn("Upstream AI provider error: provider={}, upstreamStatus={}, mappedStatus={}",
-                ex.getProviderName(), upstream, mapped.value());
-        String label = mapped == HttpStatus.SERVICE_UNAVAILABLE ? "Service Unavailable" : "Bad Gateway";
+        Integer upstream = ex.getHttpStatus();
+        HttpStatus mapped;
+        String label;
+        if (ex.isTimeout() || upstream == null || Integer.valueOf(504).equals(upstream)) {
+            mapped = HttpStatus.GATEWAY_TIMEOUT;
+            label = "Gateway Timeout";
+        } else if (Integer.valueOf(429).equals(upstream) || Integer.valueOf(503).equals(upstream)) {
+            mapped = HttpStatus.SERVICE_UNAVAILABLE;
+            label = "Service Unavailable";
+        } else {
+            mapped = HttpStatus.BAD_GATEWAY;
+            label = "Bad Gateway";
+        }
+        log.warn("Upstream AI provider error: provider={}, upstreamStatus={}, mappedStatus={}, attempts={}, causeChain={}",
+                ex.getProviderName(), upstream, mapped.value(), ex.getAttemptCount(), formatSanitizedCauseChain(ex));
         return jsonResponse(mapped, label);
     }
 
     @ExceptionHandler(RestClientException.class)
     public ResponseEntity<UniformErrorResponse> handleRestClientException(RestClientException ex) {
-        log.warn("Unhandled upstream RestClientException: {}", ex.getClass().getSimpleName());
+        if (ex instanceof ResourceAccessException) {
+            log.warn("Unhandled upstream ResourceAccessException: causeChain={}", formatSanitizedCauseChain(ex));
+            return jsonResponse(HttpStatus.GATEWAY_TIMEOUT, "Gateway Timeout");
+        }
+        log.warn("Unhandled upstream RestClientException: causeChain={}", formatSanitizedCauseChain(ex));
         return jsonResponse(HttpStatus.BAD_GATEWAY, "Bad Gateway");
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<UniformErrorResponse> handleUnexpected(Exception ex) {
-        log.error("Unhandled internal error: {}", ex.getClass().getSimpleName());
+        log.error("Unhandled internal error: causeChain={}", formatSanitizedCauseChain(ex), ex);
         return jsonResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
     }
 
@@ -106,6 +119,36 @@ public class UniformErrorHandler {
         return ResponseEntity.status(status)
                 .contentType(APPLICATION_JSON_UTF8)
                 .body(new UniformErrorResponse(status.value(), message));
+    }
+
+    private static String formatSanitizedCauseChain(Throwable ex) {
+        if (ex == null) {
+            return "none";
+        }
+        StringBuilder sb = new StringBuilder();
+        Throwable current = ex;
+        int depth = 0;
+        while (current != null && depth < 8) {
+            if (depth > 0) {
+                sb.append(" -> ");
+            }
+            sb.append(current.getClass().getSimpleName());
+            String rawMsg = current.getMessage();
+            if (rawMsg != null && !rawMsg.isBlank()) {
+                String sanitized = rawMsg.replace('\r', ' ').replace('\n', ' ')
+                        .replaceAll("AIza[0-9A-Za-z_-]{10,}", "[REDACTED]")
+                        .replaceAll("(?i)(x-goog-api-key|authorization|bearer)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]")
+                        .replaceAll("(?i)([?&]key=)[^&\\s]+", "$1[REDACTED]")
+                        .trim();
+                if (sanitized.length() > 140) {
+                    sanitized = sanitized.substring(0, 140) + "...";
+                }
+                sb.append(": ").append(sanitized);
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return sb.toString();
     }
 
     private static String sanitizeValidationMessage(String msg) {

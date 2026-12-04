@@ -8,10 +8,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.SocketTimeoutException;
 import java.nio.file.Path;
 import java.time.Instant;
 
@@ -41,6 +43,8 @@ class GeminiClientTest {
         properties.setGeminiApiKey("test-gemini-key-xyz");
         properties.setGeminiBaseUrl("https://generativelanguage.googleapis.com");
         properties.setGeminiDefaultModel("gemini-3.5-flash-lite");
+        properties.setGeminiMaxAttempts(2);
+        properties.setGeminiRetryBackoffMs(0L);
 
         personaRouter = new PersonaRouter(Path.of("..", "prompts"));
         clock = new MutableClock(Instant.parse("2026-12-03T18:00:00Z"));
@@ -94,6 +98,7 @@ class GeminiClientTest {
         assertThat(result.tokensIn()).isEqualTo(42);
         assertThat(result.tokensOut()).isEqualTo(19);
         assertThat(result.httpStatus()).isEqualTo(200);
+        assertThat(result.attemptCount()).isEqualTo(1);
         assertThat(result.rateLimited429Count()).isZero();
     }
 
@@ -135,15 +140,22 @@ class GeminiClientTest {
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"error\":{\"code\":500}}"));
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":{\"code\":500}}"));
 
         assertThatThrownBy(() -> client.generate("JARVIS", "Oi"))
                 .isInstanceOf(AiProviderException.class)
                 .satisfies(ex -> {
                     AiProviderException ape = (AiProviderException) ex;
                     assertThat(ape.getHttpStatus()).isEqualTo(500);
+                    assertThat(ape.isTimeout()).isFalse();
+                    assertThat(ape.getAttemptCount()).isEqualTo(2);
                     assertThat(ape.getRateLimited429Count()).isZero();
                     assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
                 });
+        server.verify();
 
         server.reset();
         server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
@@ -154,9 +166,66 @@ class GeminiClientTest {
                 .satisfies(ex -> {
                     AiProviderException ape = (AiProviderException) ex;
                     assertThat(ape.getHttpStatus()).isEqualTo(502);
+                    assertThat(ape.isTimeout()).isFalse();
+                    assertThat(ape.getAttemptCount()).isEqualTo(1);
                     assertThat(ape.getRateLimited429Count()).isZero();
                     assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
                 });
         server.verify();
+    }
+
+    @Test
+    void retriesTransient500OnceAndSucceedsWithAttemptCountTwo() {
+        String okJson = """
+                {
+                  "candidates": [
+                    { "content": { "role": "model", "parts": [ { "text": "Recuperado no retry." } ] } }
+                  ],
+                  "usageMetadata": { "promptTokenCount": 10, "candidatesTokenCount": 5 }
+                }
+                """;
+
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":{\"code\":500}}"));
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andRespond(withSuccess(okJson, MediaType.APPLICATION_JSON));
+
+        AiGenerationResult result = client.generateWithMetadata(
+                "google:gemini-3.5-flash-lite",
+                Persona.JARVIS,
+                "SYS",
+                "Teste retry"
+        );
+
+        server.verify();
+        assertThat(result.content()).isEqualTo("Recuperado no retry.");
+        assertThat(result.attemptCount()).isEqualTo(2);
+        assertThat(result.httpStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void mapsTimeoutResourceAccessExceptionToNullHttpStatusAndTimeoutFlag() {
+        ClientHttpRequestFactory timeoutFactory = (uri, httpMethod) -> {
+            throw new SocketTimeoutException("Read timed out");
+        };
+        GeminiClient timeoutClient = new GeminiClient(
+                properties,
+                personaRouter,
+                RestClient.builder().requestFactory(timeoutFactory),
+                clock
+        );
+
+        assertThatThrownBy(() -> timeoutClient.generate("JARVIS", "Oi"))
+                .isInstanceOf(AiProviderException.class)
+                .satisfies(ex -> {
+                    AiProviderException ape = (AiProviderException) ex;
+                    assertThat(ape.getHttpStatus()).isNull();
+                    assertThat(ape.isTimeout()).isTrue();
+                    assertThat(ape.getAttemptCount()).isEqualTo(2);
+                    assertThat(ape.getRateLimited429Count()).isZero();
+                    assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
+                });
     }
 }

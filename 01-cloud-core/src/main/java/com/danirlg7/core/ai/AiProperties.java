@@ -9,6 +9,8 @@ public class AiProperties {
     private String geminiBaseUrl = "https://generativelanguage.googleapis.com";
     private String geminiDefaultModel = "gemini-3.5-flash-lite";
     private int geminiTimeoutSeconds = 30;
+    private int geminiMaxAttempts = 2;
+    private long geminiRetryBackoffMs = 300L;
     private String groqApiKey = "";
     private String localWorkerUrl = "http://127.0.0.1:8000";
 
@@ -42,6 +44,22 @@ public class AiProperties {
 
     public void setGeminiTimeoutSeconds(int geminiTimeoutSeconds) {
         this.geminiTimeoutSeconds = geminiTimeoutSeconds;
+    }
+
+    public int getGeminiMaxAttempts() {
+        return geminiMaxAttempts;
+    }
+
+    public void setGeminiMaxAttempts(int geminiMaxAttempts) {
+        this.geminiMaxAttempts = geminiMaxAttempts;
+    }
+
+    public long getGeminiRetryBackoffMs() {
+        return geminiRetryBackoffMs;
+    }
+
+    public void setGeminiRetryBackoffMs(long geminiRetryBackoffMs) {
+        this.geminiRetryBackoffMs = geminiRetryBackoffMs;
     }
 
     public String getGroqApiKey() {

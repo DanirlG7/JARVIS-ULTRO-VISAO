@@ -113,86 +113,164 @@ public class GeminiClient implements AiClient {
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt))))
         );
 
+        int maxAttempts = Math.max(1, Math.min(3, properties.getGeminiMaxAttempts()));
+        long baseBackoffMs = Math.max(0L, Math.min(2000L, properties.getGeminiRetryBackoffMs()));
         Instant startedAt = clock.instant();
-        try {
-            JsonNode response = restClient.post()
-                    .uri("/v1beta/models/{model}:generateContent", modelId)
-                    .header("x-goog-api-key", apiKey.trim())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .accept(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(JsonNode.class);
 
-            int latencyMs = elapsedMillis(startedAt);
-            String text = extractText(response);
-            if (text.isBlank()) {
-                log.warn("Gemini upstream empty response: model={}, latencyMs={}", modelId, latencyMs);
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                JsonNode response = restClient.post()
+                        .uri("/v1beta/models/{model}:generateContent", modelId)
+                        .header("x-goog-api-key", apiKey.trim())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .body(JsonNode.class);
+
+                int latencyMs = elapsedMillis(startedAt);
+                String text = extractText(response);
+                if (text.isBlank()) {
+                    log.warn("Gemini upstream empty response: model={}, attempt={}/{}, latencyMs={}",
+                            modelId, attempt, maxAttempts, latencyMs);
+                    if (attempt < maxAttempts && sleepBackoff(baseBackoffMs * attempt)) {
+                        continue;
+                    }
+                    throw new AiProviderException(
+                            "Resposta vazia da API Gemini para modelo " + modelId,
+                            normalizedProvider,
+                            502,
+                            false,
+                            attempt,
+                            0,
+                            latencyMs,
+                            null
+                    );
+                }
+
+                JsonNode usage = response.path("usageMetadata");
+                int tokensIn = Math.max(0, usage.path("promptTokenCount").asInt(0));
+                int tokensOut = Math.max(0, usage.path("candidatesTokenCount").asInt(0));
+
+                return new AiGenerationResult(
+                        normalizedProvider,
+                        modelId,
+                        text,
+                        tokensIn,
+                        tokensOut,
+                        latencyMs,
+                        attempt,
+                        200,
+                        0
+                );
+            } catch (RestClientResponseException ex) {
+                int latencyMs = elapsedMillis(startedAt);
+                int status = ex.getStatusCode().value();
+                int rateLimited = status == 429 ? 1 : 0;
+                log.warn("Gemini upstream HTTP error: model={}, status={}, attempt={}/{}, latencyMs={}",
+                        modelId, status, attempt, maxAttempts, latencyMs);
+                boolean transientHttp = status >= 500;
+                if (transientHttp && attempt < maxAttempts && sleepBackoff(baseBackoffMs * attempt)) {
+                    continue;
+                }
                 throw new AiProviderException(
-                        "Resposta vazia da API Gemini para modelo " + modelId,
+                        "Erro HTTP " + status + " na chamada ao modelo " + modelId,
+                        normalizedProvider,
+                        status,
+                        status == 504,
+                        attempt,
+                        rateLimited,
+                        latencyMs,
+                        null
+                );
+            } catch (ResourceAccessException ex) {
+                int latencyMs = elapsedMillis(startedAt);
+                log.warn("Gemini upstream network/timeout error: model={}, attempt={}/{}, latencyMs={}, causeChain={}",
+                        modelId, attempt, maxAttempts, latencyMs, sanitizeCauseChain(ex));
+                if (attempt < maxAttempts && sleepBackoff(baseBackoffMs * attempt)) {
+                    continue;
+                }
+                Throwable root = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause() : ex;
+                throw new AiProviderException(
+                        "Timeout ou falha de rede ao chamar modelo " + modelId,
+                        normalizedProvider,
+                        null,
+                        true,
+                        attempt,
+                        0,
+                        latencyMs,
+                        root
+                );
+            } catch (RestClientException ex) {
+                int latencyMs = elapsedMillis(startedAt);
+                log.warn("Gemini upstream client error: model={}, attempt={}/{}, latencyMs={}, causeChain={}",
+                        modelId, attempt, maxAttempts, latencyMs, sanitizeCauseChain(ex));
+                throw new AiProviderException(
+                        "Falha de comunicacao com provedor para modelo " + modelId,
                         normalizedProvider,
                         502,
-                        1,
+                        false,
+                        attempt,
                         0,
-                        latencyMs
+                        latencyMs,
+                        null
                 );
             }
-
-            JsonNode usage = response.path("usageMetadata");
-            int tokensIn = Math.max(0, usage.path("promptTokenCount").asInt(0));
-            int tokensOut = Math.max(0, usage.path("candidatesTokenCount").asInt(0));
-
-            return new AiGenerationResult(
-                    normalizedProvider,
-                    modelId,
-                    text,
-                    tokensIn,
-                    tokensOut,
-                    latencyMs,
-                    1,
-                    200,
-                    0
-            );
-        } catch (RestClientResponseException ex) {
-            int latencyMs = elapsedMillis(startedAt);
-            int status = ex.getStatusCode().value();
-            int rateLimited = status == 429 ? 1 : 0;
-            log.warn("Gemini upstream HTTP error: model={}, status={}, latencyMs={}", modelId, status, latencyMs);
-            throw new AiProviderException(
-                    "Erro HTTP " + status + " na chamada ao modelo " + modelId,
-                    normalizedProvider,
-                    status,
-                    1,
-                    rateLimited,
-                    latencyMs
-            );
-        } catch (ResourceAccessException ex) {
-            int latencyMs = elapsedMillis(startedAt);
-            String cause = ex.getMostSpecificCause() != null
-                    ? ex.getMostSpecificCause().getClass().getSimpleName()
-                    : ex.getClass().getSimpleName();
-            log.warn("Gemini upstream network/timeout error: model={}, cause={}, latencyMs={}", modelId, cause, latencyMs);
-            throw new AiProviderException(
-                    "Timeout ou falha de rede ao chamar modelo " + modelId,
-                    normalizedProvider,
-                    504,
-                    1,
-                    0,
-                    latencyMs
-            );
-        } catch (RestClientException ex) {
-            int latencyMs = elapsedMillis(startedAt);
-            log.warn("Gemini upstream client error: model={}, exception={}, latencyMs={}",
-                    modelId, ex.getClass().getSimpleName(), latencyMs);
-            throw new AiProviderException(
-                    "Falha de comunicacao com provedor para modelo " + modelId,
-                    normalizedProvider,
-                    502,
-                    1,
-                    0,
-                    latencyMs
-            );
         }
+
+        throw new AiProviderException(
+                "Falha inesperada apos tentativas ao modelo " + modelId,
+                normalizedProvider,
+                502,
+                false,
+                maxAttempts,
+                0,
+                elapsedMillis(startedAt),
+                null
+        );
+    }
+
+    private static boolean sleepBackoff(long millis) {
+        if (millis <= 0L) {
+            return true;
+        }
+        try {
+            Thread.sleep(millis);
+            return true;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    static String sanitizeCauseChain(Throwable ex) {
+        if (ex == null) {
+            return "none";
+        }
+        StringBuilder sb = new StringBuilder();
+        Throwable current = ex;
+        int depth = 0;
+        while (current != null && depth < 6) {
+            if (depth > 0) {
+                sb.append(" -> ");
+            }
+            sb.append(current.getClass().getSimpleName());
+            String msg = current.getMessage();
+            if (msg != null && !msg.isBlank()) {
+                String sanitized = msg.replace('\r', ' ').replace('\n', ' ')
+                        .replaceAll("AIza[0-9A-Za-z_-]{10,}", "[REDACTED]")
+                        .replaceAll("(?i)(x-goog-api-key|authorization|bearer)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]")
+                        .replaceAll("(?i)([?&]key=)[^&\\s]+", "$1[REDACTED]")
+                        .trim();
+                if (sanitized.length() > 120) {
+                    sanitized = sanitized.substring(0, 120) + "...";
+                }
+                sb.append(": ").append(sanitized);
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return sb.toString();
     }
 
     public String extractModelId(String providerName) {
