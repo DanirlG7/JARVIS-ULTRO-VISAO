@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.5.0] - 2026-12-03
+### Adicionado / Validado (Sprint 2 — `sprint/2-cloud-core`)
+- **Núcleo Spring Boot (`01-cloud-core/`, `ADR-012`):** Java `21`, **Spring Boot `3.5.6`**, Maven Wrapper (`mvnw` / `mvnw.cmd`) e `.dockerignore` alinhado ao `Dockerfile`.
+- **Segurança e Hardening (`ADR-009`):** `JwtService` (`JJWT 0.12.6` fixado em `HS256`, `JWT_SECRET >= 32` bytes não placeholder), `ApiKeyFilter` (`@Order(1)` para `/api/internal/**` com SHA-256 constant-time e fail-fast), `LoginRateLimiter` por usuário e global (sem confiar cegamente em `X-Forwarded-For`), CORS restrito por variável (`CORS_ALLOWED_ORIGINS`) e hardening com `404` uniforme UTF-8 sem `/actuator` nem *stack trace*.
+- **Governança FinOps (`ResourceQuotaGovernor` + `ADR-011`):** `UPDATE` SQL atômico (`@Modifying`) em `AiProviderPoolRepository` para uso diário, `COOLDOWN` e reset por `reset_at`; tratamento explícito de `daily_token_limit = NULL`; circuito de 30 chamadas/10min e bloqueio estrito de dados sensíveis (`sensitive = true` -> `LOCAL`).
+- **Orquestração, Prompts e Endpoints:** `prompts/{jarvis,ultron,visao}.md` (Template 11.5), `PersonaRouter` contra path traversal, `GeminiClient` (confirmação ao vivo de 11/11 IDs via `GET /v1beta/models`, retry curto `gemini-max-attempts=2`, mapeamento `502`/`503`/`504` e log sanitizado da cadeia `Caused by` no servidor), `DualDebateEngine` (3 chamadas individuais no RPD/RPM/circuit breaker/`ai_token_ledger`) e controllers `/api/ask`, `/api/debate` e `/api/internal/{heartbeat,tasks/next,tasks/{id}/done}`.
+- **Verificação:** suíte `.\mvnw.cmd -o clean package` com **53/53 testes passando** (H2 perfil `test`) e runtime validado pelo usuário contra Postgres 16 real (`ddl-auto: validate`, login JWT rotacionado, Arena 3x no `ai_token_ledger` e `UTF-8`).
+
 ## [0.4.1] - 2026-12-02
 ### Corrigido / Ajustado (Auditoria Claude do 5d1afba — `sprint/1-infra-db`)
 - **`scripts/init.sql`:** `google:gemini-embedding-001` alterado para `DISABLED` (ADR-011 ponto 5 e `vector(768)` exclusivo do `nomic-embed-text` local).

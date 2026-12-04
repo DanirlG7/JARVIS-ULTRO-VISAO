@@ -126,7 +126,7 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 
 ### ADR-012: Stack Java 21 / Spring Boot 3.5.6, Spring Security, JJWT e H2 em Testes (Sprint 2)
 - **Data:** 03/12/2026
-- **Status:** Proposto (em auditoria na Sprint 2)
+- **Status:** Aprovado (promovido no encerramento da Sprint 2 por autorização do usuário em 03/12/2026)
 - **Decisão:** Formalizar as escolhas concretas do módulo `01-cloud-core/` que o Guia Mestre v4 deixou abertas fora do `pom.xml`:
   1. **Versão confirmada do núcleo:** Java `21`, **Spring Boot `3.5.6`** (`spring-boot-starter-web`, `data-jpa`, `validation`), `postgresql` em runtime e **Maven Wrapper (`./mvnw` / `mvnw.cmd`)** alinhado ao `Dockerfile` do template 11.2 (`eclipse-temurin:21-jdk` -> `jre`).
   2. **Spring Security (`spring-boot-starter-security`):** cadeia stateless em duas ordens (`@Order(1)` em `/api/internal/**` exigindo `X-API-Key` com digest SHA-256/`MessageDigest.isEqual` e fail-fast na inicialização se `WORKER_API_KEY` estiver vazia, curta ou placeholder; `@Order(2)` com `JwtFilter`, BCrypt para usuário único, `LoginRateLimiter` em memória sem confiar em `X-Forwarded-For` e hardening `404` uniforme sem `spring-boot-starter-actuator`, sem stack trace e CORS sem `*` nem origem padrão fixa no código).
