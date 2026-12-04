@@ -43,7 +43,7 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
   - [x] `0.7` Travas de custo: **fechado para proteção de custo em `01/12/2026`** (`vercel.com`): plano **Hobby ativo**, **sem método de pagamento/cartão cadastrado**, AI Gateway Credit `$0.00` (`Auto-reload Off`) e *Spend Management* indisponível no Hobby (risco de cobrança = R$ 0,00). **Risco separado de disponibilidade (Sprint 5):** conferido no painel em `01/12/2026` que **não há banner de `paused`/`suspended` no time**; o alerta `"Exceeded free resources"` refere-se a **1 Blob Store público** (`2,680 / 2K` Blob Advanced Operations, `"Limits Exceeded"`, retomada em `28/12/2026`). Recomendado apagar o Blob Store se não estiver mais em uso e reconfirmar antes da Sprint 5 que a conta segue sem pausa/restrição (`vercel.com/docs/functions/usage-and-pricing/legacy-pricing`).
   - [x] `0.8` Contexto mestre (`CONTEXTO_PROJETO.md`), ADRs (`docs/DECISOES.md`), guia integral (`docs/GUIA_MESTRE_V4_COMPLETO.txt`) e ponteiros na raiz.
 - [x] **Sprint 1:** Infraestrutura concluída, auditada pelo Claude e integrada na `main` em `02/12/2026` (`sprint/1-infra-db`): árvore de pastas (`.gitkeep`), ponteiros, `.gitignore`, `.env.example` (com alerta de escape `$` para bcrypt), `.wslconfig.template`, `docker-compose.cloud.yml` literal (template 11.2), `docker-compose.pc.yml` (`caddy` em `profiles: ["so-oracle"]`, `cloud-core` em `127.0.0.1:8080:8080`, `extra_hosts`, `LOCAL_WORKER_URL`), `Caddyfile` e `scripts/init.sql` (template 11.4 + ADR-007 + ADR-011 + `latency_ms`, `google:gemini-embedding-001` `DISABLED`; validado com `--env-file .env.example` em volume limpo e removido com `down -v`). **Nota de ciclo de vida do banco:** o `init.sql` roda só no primeiro start em volume vazio; mudanças de schema exigem migração ou recriar o volume (`down -v`).
-- [ ] **Sprint 2:** Núcleo Spring Boot mínimo (AiClient, Personas, Circuit Breaker, Ledger, rate limit de login por usuário + global em memória, sem `/actuator` exposto, sem *stack trace* em erros, `404` uniforme)
+- [x] **Sprint 2:** Núcleo Spring Boot concluído e integrado na `main` em `03/12/2026` (`sprint/2-cloud-core`): Spring Boot `3.5.6` / Java `21` (`ADR-012`), `JwtService` `HS256` + `ApiKeyFilter` fail-fast + `LoginRateLimiter` por usuário/global + hardening `404` uniforme UTF-8 sem `/actuator` nem *stack trace*, `ResourceQuotaGovernor` com `UPDATE` SQL atômico + `daily_token_limit = NULL` + `sensitive=true` estritamente local, `prompts/*.md`, `PersonaRouter`, `GeminiClient` (`11/11` IDs confirmados via `GET /v1beta/models`, retry curto e mapeamento `502`/`503`/`504` com falha no ledger), `DualDebateEngine` (3 chamadas individuais no RPD/RPM/circuit breaker/`ai_token_ledger`), endpoints `/api/ask`, `/api/debate` e `/api/internal/*`, **`53/53` testes passando** e runtime validado no Postgres 16 real.
 - [ ] **Sprint 3:** Worker Windows nativo (Governador com unload de embedding via ADR-010, Win32 API, Poller em `127.0.0.1:8080`, endpoint Ollama autenticado aceitando `200` em `IDLE`/`WORK`/`ACTIVE` e retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`; medição real `container -> worker` antes de fixar firewall)
 - [ ] **Sprint 4:** Automação de deploy, Tailscale Funnel (B1) / Oracle Cloud (final) e backup externo obrigatório (`rclone`)
 - [ ] **Sprint 5:** Web HUD (PWA React com estado `"núcleo offline"`), temas das personas e rotinas de briefing (Cuiabá + *catch-up*)
@@ -113,29 +113,33 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-009: Comunicação interna B1 (`CLOUD_CORE_URL=http://127.0.0.1:8080`, medição `container -> worker` na Sprint 3 antes de fixar firewall/loopback, Ollama estritamente em `127.0.0.1:11434`), hardening Sprint 2 (sem `/actuator`, sem *stack trace*, `404` uniforme, rate limit usuário + global em memória) e modelo local padrão `qwen2.5-coder:7b`.
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
 - ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool`, `provider_name VARCHAR(80)`, `daily_token_limit` `NULL` = *"não informado"* nunca ilimitado nos `FREE_POOL`, colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger` (`tokens_in`/`tokens_out` `DEFAULT 0`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo, `Flash Lite` padrão e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
+- ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 02/12/2026 - Antigravity (Executor) -> próximo: Nova sessão para **Sprint 2 (`sprint/2-cloud-core`)**
-- **Sprint atual:** Sprint 1 **CONCLUÍDA `[x]`** e integrada na `main` (aprovada pelo auditor Claude); pronta para iniciar a **Sprint 2** em nova sessão
+- **Data / IA:** 03/12/2026 - Antigravity (Executor) -> próximo: **Nova sessão para Sprint 3 (`sprint/3-local-worker`)**
+- **Sprint atual:** Sprint 2 **CONCLUÍDA `[x]`** e integrada na `main` (encerramento autorizado pelo usuário em `03/12/2026` após envio das levas e push de `e38fcd4`); pronta para iniciar a **Sprint 3** em nova sessão (**Regra 1:** máximo 1 sprint por sessão)
 - **Concluido nesta sessao:**
-  - Aplicados os ajustes documentais pedidos pelo Claude (`898c960`) e formalizada a **Regra 2 — Opção A** (`25e8029`): IAs usam apenas `--env-file .env.example` / `--no-interpolate`; comandos que carregam `.env` real rodam somente pelo usuário.
-  - Realizado o merge `--no-ff` de `sprint/1-infra-db` na `main` com a **Sprint 1 marcada `[x]`** no commit de merge.
-- **Pendencias e pontos de atenção para a Sprint 2 (e Sprint 4 — não assumir, Regra 6):**
-  - `daily_token_limit = NULL`: tratar explicitamente no `ResourceQuotaGovernor` como *"sem teto de tokens informado, controlar por RPD/TPM"* (evitar `COALESCE(..., 0)` ou comparação ingênua com `NULL`) + **teste unitário**.
-  - IDs reais dos modelos nas documentações/APIs oficiais (especialmente Groq e Gemma) e horário/fuso real de `reset_at` por provedor (banco em `UTC`, sem assumir meia-noite UTC = meia-noite local ou do provedor).
-  - Hash bcrypt com `$`: testar login com o hash real no `.env` entre aspas simples (executado pelo usuário pela Regra 2), **sem** rodar `docker compose config` com `.env` real.
-  - Rate limit de login (por usuário + global em memória): **não confiar cegamente em `X-Forwarded-For`** atrás do Caddy/Funnel.
-  - Conferir `127.0.0.1:8080->8080` em `docker ps` quando o `Dockerfile` existir.
-  - **Sprint 4 (Funnel B1):** bloquear `/api/internal/*` no Funnel (expor apenas `/api/auth/login`, `/api/ask` e rotas do HUD, filtrando por path no Caddy ou no Spring).
-  - **Riscos aceitos mantidos (Passo 0 e Vercel):** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação das chaves (`0.6`) antes de faturamento + conferência dos painéis, e apagar Blob Store ocioso na Vercel antes da Sprint 5.
+  - Atualizado [CHANGELOG.md](CHANGELOG.md) (`v0.5.0`) e promovida a **`ADR-012`** para `Aprovado` em [docs/DECISOES.md](docs/DECISOES.md) (`83f2e9c`).
+  - Realizado o merge `--no-ff` de `sprint/2-cloud-core` na `main` com a **Sprint 2 marcada `[x]`** no commit de merge, preservando integralmente o código e a suíte **`53/53`** de `cc1b0d9` (`git diff cc1b0d9..HEAD -- 01-cloud-core` vazio).
+- **Pendencias e pontos de atencao para a Sprint 3 (e futuras — Regra 6):**
+  - **Sprint 3 (`03-local-worker/`, `ADR-009` e `ADR-010`):**
+    - Worker nativo Windows Python 3.12 (`app = FastAPI(title="ultron-local-worker", lifespan=lifespan)` pela **Regra 9**).
+    - Governador Win32 com unload de embedding via `/api/embed` (`input` não vazio + `keep_alive: 0` ou `ollama stop`) e Poller em `CLOUD_CORE_URL=http://127.0.0.1:8080` com `X-API-Key`.
+    - Endpoint autenticado de inferência Ollama (`200` em `IDLE`/`WORK`/`ACTIVE`, `503` em `GAMING`/`ECO`, *allowlist* de modelos, limite de entrada/timeout, contrato JSON documentado antes do código e testes `401`/`503`/`200`).
+    - **Medição real da origem `container -> worker`** no Plano B1 antes de fixar regras de firewall.
+  - **Backlog / ADRs futuras:**
+    - ADR `"Modo profundo do Ultron"` (Sprint 3 ou 5 — acionamento explícito 1 chamada fora da Arena, cota própria, fallback `flash-lite` com `warning`, `sensitive=true` mantendo estritamente Ollama local, conferir cota/preço oficial de `Argon`/`Carbon`/`Neon`/`Hydrogen` antes de ativar qualquer um).
+    - Listagem oficial de IDs do **Groq** (`GET /openai/v1/models`), ajuste fino de `reset_at` por provedor e avaliação dos modelos Gemini `3.6`/`3.7`/`3.8` (`20 RPD`).
+  - **Sprint 4 (Funnel B1):** bloquear `/api/internal/*` no Funnel e configurar backup obrigatório via `rclone`.
+  - **Riscos aceitos mantidos:** gatilho de reversão do `0.3` (travada/anti-cheat no 1º jogo com Docker), rotação das chaves (`0.6`) antes de faturamento e Blob Store na Vercel antes da Sprint 5.
 - **Proximo passo exato:**
-  1. Abrir **nova sessão** (Regra 1) a partir da `main`, criar a branch `sprint/2-cloud-core` e iniciar o núcleo da **Sprint 2** (`01-cloud-core/`: Spring Boot 3 / Java 21, JWT, `ApiKeyFilter`, `ResourceQuotaGovernor` conforme `ADR-011`, `AiClient`, `PersonaRouter`, `DualDebateEngine`, hardening `ADR-009` e testes unitários).
-  2. Após o núcleo de segurança/governador estar pronto, concluir `prompts/*.md`, testes complementares e ajustes finais da Sprint 2 antes da auditoria.
+  1. Usuário executar `git push origin sprint/2-cloud-core main` no PowerShell.
+  2. Abrir **nova sessão** (**Regra 1**) a partir da `main`, criar a branch `sprint/3-local-worker` e iniciar a **Sprint 3** documentando primeiro o contrato JSON do endpoint Ollama do worker (`ADR-010`).
 - **Comandos para validar:**
   - `git status`
-  - `git log --oneline --graph -n 6`
-  - `docker volume ls`
-  - `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services`
+  - `git log --oneline --graph -n 8`
+  - `git diff cc1b0d9..HEAD -- 01-cloud-core`
+  - `cd 01-cloud-core && .\mvnw.cmd -o test`
 - **Problemas e bloqueios:**
-  - Nenhum bloqueio técnico. Sprint 1 concluída na `main`; aguardando abertura de nova sessão na branch `sprint/2-cloud-core`.
-- **Ultimo commit:** `25e8029` (branch `sprint/1-infra-db` integrada na `main`; anterior a este commit de merge; sem `--amend`)
+  - Nenhum bloqueio técnico. Sprint 2 concluída na `main`; aguardando abertura de nova sessão para a Sprint 3 (Regra 1).
+- **Ultimo commit:** `83f2e9c` (branch `sprint/2-cloud-core` integrada na `main`; anterior a este commit de merge; sem `--amend`)

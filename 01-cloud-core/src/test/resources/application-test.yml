@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:ultron_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  security:
+    jwt-secret: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    jwt-expiration-minutes: 30
+    admin-user: test-admin
+    # bcrypt hash de fallback para perfil de teste ("password")
+    admin-password-hash: "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+    worker-api-key: test-worker-api-key-0123456789abcdef
+    cors-allowed-origins: https://ultron-hud.example.com
+  prompts:
+    dir: ../prompts
+  ai:
+    gemini-api-key: test-gemini-api-key-0123456789
+    gemini-base-url: https://generativelanguage.googleapis.com
+    gemini-default-model: gemini-3.5-flash-lite
+    gemini-max-attempts: 2
+    gemini-retry-backoff-ms: 0
