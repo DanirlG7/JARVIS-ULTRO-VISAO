@@ -121,24 +121,23 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - **Sprint atual:** Sprint 4 **EM VALIDAÇÃO REAL `[ ]`** na branch `sprint/4-deploy-backup` (implementação concluída; pendente validação pelo usuário com `.env` real, `rclone` e teste externo 4G pela Regra 2 Opção A)
 - **Concluido nesta sessao:**
   - Branch `sprint/4-deploy-backup` criada a partir da `main` (`111dbf4`).
-  - Adicionados `.gitattributes` (garantindo `eol=lf` em `*.sh`), `ADR-013` (proposto em [docs/DECISOES.md](docs/DECISOES.md)), [scripts/deploy-oracle.sh](scripts/deploy-oracle.sh), [scripts/backup.sh](scripts/backup.sh) e [scripts/setup-b1.ps1](scripts/setup-b1.ps1) (`869635e`).
-  - Validações executadas pela IA (sem `.env` real): `bash -n` sem erros, AST PowerShell de `setup-b1.ps1` (`0` erros), `CRLF=0` nos `.sh`, `--dry-run --env-file .env.example` validado para `--oracle` (abortou corretamente com placeholder `TAILSCALE_ORACLE_IP`) e `--b1`, falha controlada de `backup.sh` sem `rclone` (`ADR-008`), e teste isolado ponta a ponta (`ultron-db-src-test` -> `backup.sh --local-only` -> `ultron_test_restore.sql.gz` `3436 bytes` -> restore em `ultron-db-restore-test` vazio sem `init.sql`: `vector 0.8.7`, `10` tabelas, `18` linhas em `ai_providers_pool`, registro `12/34` em `ai_token_ledger` + novo `INSERT` gerando `id=2`), com remoção total dos contêineres descartáveis.
+  - Adicionados `.gitattributes` (garantindo `eol=lf` em `*.sh`), `ADR-013` (proposto em [docs/DECISOES.md](docs/DECISOES.md)), [scripts/deploy-oracle.sh](scripts/deploy-oracle.sh), [scripts/backup.sh](scripts/backup.sh) e [scripts/setup-b1.ps1](scripts/setup-b1.ps1) (`869635e`), mais suporte a detecção de `rclone.exe` em `%LOCALAPPDATA%\Microsoft\WinGet\Links` (`a15f0b4`).
+  - Validações executadas pela IA (sem `.env` real): `bash -n` sem erros, AST PowerShell de `setup-b1.ps1` (`0` erros), `CRLF=0` nos `.sh`, `--dry-run --env-file .env.example` validado para `--oracle` (abortou corretamente com placeholder `TAILSCALE_ORACLE_IP`) e `--b1`, `backup.sh --dry-run` validado (`local_only=false` após instalação do `rclone`), e teste isolado ponta a ponta (`ultron-db-src-test` -> `backup.sh --local-only` -> `ultron_test_restore.sql.gz` `3436 bytes` -> restore em `ultron-db-restore-test` vazio sem `init.sql`: `vector 0.8.7`, `10` tabelas, `18` linhas em `ai_providers_pool`, registro `12/34` em `ai_token_ledger` + novo `INSERT` gerando `id=2`), com remoção total dos contêineres descartáveis.
 - **Achados e pontos de atencao (Regra 6):**
-  - **`rclone` ausente no Windows:** `Get-Command rclone` retornou `NOT FOUND`; instalar e configurar antes do backup real (`ADR-008`).
+  - **`rclone` instalado via WinGet:** binário detectado em `%LOCALAPPDATA%\Microsoft\WinGet\Links\rclone.exe`; tarefa `UltronBackup` e pasta `backups/` ainda pendentes de criação pelo usuário.
   - **Contêineres reais ativos:** `ultron-db` e `ultron-core` já estavam em execução (`127.0.0.1:8080`, volume `jarvis-ultro-visao_pg_data`).
   - **Risco técnico a validar no Funnel 4G:** confirmar ao vivo se `--set-path=/api/ask` e `--set-path=/api/health` respondem `200` sem redirecionamento `301` do `ServeMux` do Tailscale; caso ocorra `301`, acionar o fallback com micro-proxy Caddy (`:8081`) previsto na `ADR-013`.
   - **Migração futura Oracle:** ao sair do B1, lembrar de abrir `80`/`443` na OCI e no `iptables`/`ufw`, reaplicar `scripts/setup-local.ps1 -BindHost <TAILSCALE_PC_IP>` no Windows e avaliar bloqueio de `/api/internal/*` na borda Caddy.
 - **Proximo passo exato (executar pelo usuário pela Regra 2 Opção A e reportar apenas códigos HTTP / contagens / sucesso):**
-  1. Instalar e configurar `rclone` no Windows (`winget install Rclone.Rclone` e `rclone config`), e definir `RCLONE_REMOTE=<remote>:ultron-backups` no `.env` local.
-  2. Aplicar a configuração B1 (Tailscale Funnel bloqueando `/api/internal/*` + tarefa agendada `UltronBackup` às `03:00`): `powershell -ExecutionPolicy Bypass -File scripts/setup-b1.ps1`.
-  3. Testar no **celular em 4G** (Wi-Fi e app Tailscale desligados): `GET https://<NO>.ts.net/api/health` (`200`), `POST .../api/auth/login` (`200`), `POST .../api/ask` (`200` sem `301`), `POST .../api/internal/heartbeat` (`404`) e `GET .../api/internal/tasks/next` (`404`); verificar que `UltronWorker` local segue em `200` no loopback `127.0.0.1:8080` e encerrar/manter Funnel conforme uso.
-  4. Rodar `./scripts/backup.sh` no Git Bash (usando `.env` real), confirmar o `.sql.gz` no destino `rclone` e executar o teste real de restore em banco limpo (`ultron-db-restore-test`) conforme os comandos comentados ao final de [scripts/backup.sh](scripts/backup.sh).
-  5. Após confirmação dos resultados, promover `ADR-013` para `Aprovado`, atualizar `CHANGELOG.md`, marcar `[x] Sprint 4` e realizar o merge na `main`.
+  1. Aplicar a configuração B1 (Tailscale Funnel bloqueando `/api/internal/*` + tarefa agendada `UltronBackup` às `03:00`): `powershell -ExecutionPolicy Bypass -File scripts/setup-b1.ps1`.
+  2. Testar no **celular em 4G** (Wi-Fi e app Tailscale desligados): `GET https://<NO>.ts.net/api/health` (`200`), `POST .../api/auth/login` (`200`), `POST .../api/ask` (`200` sem `301`), `POST .../api/internal/heartbeat` (`404`) e `GET .../api/internal/tasks/next` (`404`); verificar que `UltronWorker` local segue em `200` no loopback `127.0.0.1:8080`.
+  3. Rodar `./scripts/backup.sh` no Git Bash (usando `.env` real), confirmar o `.sql.gz` no destino `rclone` e executar o teste real de restore em banco limpo (`ultron-db-restore-test`) conforme os comandos comentados ao final de [scripts/backup.sh](scripts/backup.sh).
+  4. Após confirmação dos resultados, promover `ADR-013` para `Aprovado`, atualizar `CHANGELOG.md`, marcar `[x] Sprint 4` e realizar o merge na `main`.
 - **Comandos para validar (pelo usuário, sem expor `.env` ou domínios):**
   - `powershell -ExecutionPolicy Bypass -File scripts/setup-b1.ps1`
   - `Get-ScheduledTask -TaskName "UltronBackup" | Select-Object TaskName, State`
   - `"C:\Program Files\Git\bin\bash.exe" -lc "cd /c/JARVIS-ULTRO-VISAO && ./scripts/backup.sh"`
   - Restore real em banco limpo (`ultron-db-restore-test`, **sem** `init.sql`, removendo ao final com `docker rm -f -v ultron-db-restore-test`).
 - **Problemas e bloqueios:**
-  - `rclone` não instalado no Windows até o momento; cadastro na Oracle segue bloqueado por CNPJ (Plano B1 ativo).
-- **Ultimo commit:** `869635e` (branch `sprint/4-deploy-backup`)
+  - Cadastro na Oracle segue bloqueado por CNPJ (Plano B1 ativo).
+- **Ultimo commit:** `a15f0b4` (branch `sprint/4-deploy-backup`)
