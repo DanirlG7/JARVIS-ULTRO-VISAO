@@ -116,33 +116,30 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 03/12/2026 - Antigravity (Executor — fechamento P1/P2 pós-diagnóstico Claude) -> próximo: **Regerar chaves locais (usuário, Regra 2 Opção A) + Envio dos 11 arquivos para veredito final do Claude**
-- **Sprint atual:** Sprint 2 **implementada, validada em runtime e corrigida (P1/P2) `[ ]`** na branch `sprint/2-cloud-core` (aguardando apenas rotação local das chaves `.env` pelo usuário, push e veredito final do Claude sobre os 11 arquivos antes do merge em `main`)
-- **Concluido nesta sessao (sobre `53dcdac`):**
-  - **P1 — Cadeia `Caused by` no servidor, timeout `504` com `http_status = NULL` no ledger e cobertura completa `RestClientException`:**
-    - `AiProviderException`: campo `httpStatus` passou para `Integer` anulável (suporta `NULL` em `ai_token_ledger` para timeouts/erros sem resposta HTTP), flag `timeout` e construtor com `Throwable cause`.
-    - `GeminiClient` + `AiExecutionService`: falhas `ResourceAccessException` (timeout/rede) e `RestClientException` registradas em `ai_token_ledger` (`tokens 0/0`, `attempt_count`, `http_status = NULL` em timeout ou `502` em erro de cliente/transporte) com logs sanitizados sem `x-goog-api-key` nem corpo da requisição.
-    - `UniformErrorHandler`: `AiProviderException` e `RestClientException` mapeados para `504 Gateway Timeout` (timeout/`ResourceAccessException`), `503 Service Unavailable` (`429`/`503`) ou `502 Bad Gateway` (demais falhas upstream); `handleUnexpected` loga exceção completa e cadeia `Caused by` no servidor com helper `formatSanitizedCauseChain` (redação de segredos), jamais expondo stack trace/headers na resposta HTTP.
-  - **P2 — Retry curto com backoff sem gastar cota extra do circuit breaker:**
-    - `AiProperties`, `application.yml` e `GeminiClient`: adicionadas propriedades `gemini-max-attempts: 2` (`GEMINI_MAX_ATTEMPTS`) e `gemini-retry-backoff-ms: 300` (`GEMINI_RETRY_BACKOFF_MS`) para retry curto apenas em falhas transitórias (`HTTP >= 500`, resposta vazia ou `ResourceAccessException`; nunca em `429`/`4xx`), consumindo **1 unidade** do circuit breaker por tentativa lógica.
-    - [docs/DECISOES.md](docs/DECISOES.md) (`ADR-012` ponto 5): atualizado com `504` em timeout (`http_status = NULL`), retry curto com backoff e logging completo de `Caused by` sem segredos.
-  - **Testes automatizados (`01-cloud-core\.\mvnw.cmd -o clean package`, H2 perfil `test`):**
-    - **53/53 testes passando** (`Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`): `GeminiClientTest` (`6`), `AskDebateControllerIntegrationTest` (`8`), `InternalControllerIntegrationTest` (`3`), `ResourceQuotaGovernorJpaTest` (`1`), `ResourceQuotaGovernorTest` (`14`), `DualDebateEngineTest` (`3`), `PersonaRouterTest` (`2`), `ApiKeyFilterTest` (`1`), `JwtServiceTest` (`2`), `LoginRateLimiterTest` (`4`), `SecurityHardeningIntegrationTest` (`9`).
-  - **Conformidade Regra 2 (Opção A):** nenhum `.env` real foi lido, criado, alterado ou carregado em contêiner pela IA.
+- **Data / IA:** 03/12/2026 - Antigravity (Executor — registro pós-`cc1b0d9` e `GET /v1beta/models`) -> próximo: **Validação runtime pós-rebuild (`502`/`503` + ledger + novo login JWT) e leitura dos 11 arquivos pelo Claude**
+- **Sprint atual:** Sprint 2 **publicada em `cc1b0d9` `[ ]`** na branch `sprint/2-cloud-core` (chaves rotacionadas no `.env` pelo usuário, container recriado e `UTF-8` validado em runtime; aguardando apenas smoke test de `502`/`503`/novo login e veredito final do Claude sobre os 11 arquivos antes do merge em `main`)
+- **Concluido nesta sessao (sobre `cc1b0d9` e delta `53dcdac -> cc1b0d9`):**
+  - **Confirmacao oficial dos IDs Gemini via `GET /v1beta/models` (03/12/2026, usuario em runtime):**
+    - Todos os **11 IDs** do Google AI Studio em `scripts/init.sql` confirmados literalmente na conta real: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it`, `gemini-embedding-001`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`.
+    - Modelos Flash mais novos (`gemini-3.6-flash`, `gemini-3.7-flash`, `gemini-3.8-flash`) mantidos fora do roteamento diário (20 RPD pela `ADR-011`) e listados apenas como pendência não bloqueante de avaliação futura.
+  - **Diferenca explicita `53dcdac -> cc1b0d9` (`11 files changed, +432/-104`):**
+    - `53dcdac` introduziu mapeamento inicial de `RestClientException` para `502`, mensagens `400` sanitizadas e `UTF-8` forçado (`50/50` testes).
+    - `cc1b0d9` completou os requisitos da auditoria: (1) `AiProviderException.httpStatus` tornou-se `Integer` anulável com flag `timeout` e `Throwable cause`, permitindo gravar `http_status = NULL` no `ai_token_ledger` e responder `504 Gateway Timeout` em `ResourceAccessException`; (2) `UniformErrorHandler` passou a logar exceção completa e cadeia `Caused by` sanitizada (`formatSanitizedCauseChain`) no servidor sem vazar `x-goog-api-key`/body na resposta HTTP; (3) `AiProperties`, `application.yml` e `GeminiClient` adicionaram retry curto com backoff (`gemini-max-attempts=2`, `gemini-retry-backoff-ms=300`, apenas em `5xx`/vazio/timeout; nunca em `429`/`4xx`), consumindo 1 unidade do circuit breaker por chamada lógica (`53/53` testes passando em `.\mvnw.cmd -o clean package`).
+  - **Runtime pós-rotação confirmado pelo auditor:** push de `cc1b0d9`, rotação sem impressão de `JWT_SECRET`/`WORKER_API_KEY`, container recriado com `--build` e resposta `UTF-8` confirmada.
 - **Pendencias para fechar a Sprint 2:**
-  - **P1 do usuário (Regra 2 Opção A):** regerar `JWT_SECRET` e `WORKER_API_KEY` localmente no `.env` **sem imprimir na tela**, e rebuildar/recriar o `ultron-core` (`docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build cloud-core`).
-  - **Auditoria final do Claude:** fazer `git push origin sprint/2-cloud-core` e enviar os **11 arquivos das duas levas (Leva 1 e Leva 2 como texto)** para leitura de código e veredito final antes de marcar Sprint 2 `[x]` e fazer merge em `main`.
-  - **Em aberto para Sprints futuras:** listagem real de IDs do **Groq** (`GET /openai/v1/models`) e ajuste fino de `reset_at` por provedor (`ADR-012` já formaliza JJWT, H2 e Spring Security).
+  - **Validação em runtime pelo usuário pós-rebuild `cc1b0d9` (Regra 2 Opção A):** fazer novo `POST /api/auth/login` com o `JWT_SECRET` rotacionado e validar `502`/`503` + linha de falha gravada em `ai_token_ledger`.
+  - **Leitura de código pelo Claude:** enviar os **5 arquivos prioritários (Leva 1)** e depois os **outros 6 (Leva 2)** como texto para o veredito final antes de marcar Sprint 2 `[x]` e fazer merge em `main`.
+  - **Em aberto (Sprints futuras / backlog):** listagem de IDs do **Groq** (`GET /openai/v1/models`), ajuste fino de `reset_at` por provedor, avaliação de modelos Gemini `3.6`/`3.7`/`3.8` e revisão final da `ADR-012` em [docs/DECISOES.md](docs/DECISOES.md) (JJWT `0.12.6`, H2 em `test`, Spring Security).
   - Riscos aceitos mantidos: gatilho de reversão do `0.3`, rotação das chaves (`0.6`) antes de faturamento, Blob Store na Vercel antes da Sprint 5 e bloqueio de `/api/internal/*` no Funnel na Sprint 4.
 - **Proximo passo exato:**
-  1. Usuário regerar `JWT_SECRET` e `WORKER_API_KEY` localmente sem imprimir, rodar `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build cloud-core` e enviar `git push origin sprint/2-cloud-core`.
-  2. Enviar os **11 arquivos das duas levas (Leva 1 primeiro)** para o **Claude** emitir o veredito final; após aprovação, marcar `[x]`, fazer merge em `main` e iniciar a **Sprint 3**.
+  1. Usuário executar em runtime novo login com o `JWT_SECRET` rotacionado, validar `502`/`503` + linha de falha no `ai_token_ledger` e publicar este HANDOFF (`git push origin sprint/2-cloud-core`).
+  2. Enviar os **5 arquivos prioritários (Leva 1)** e depois os **outros 6 (Leva 2)** para o **Claude** emitir o veredito final; após aprovação, marcar `[x]` e fazer merge em `main`.
 - **Comandos para validar:**
-  - `git status`
   - `git log --oneline -n 5`
+  - `git diff 53dcdac cc1b0d9 --stat`
+  - `docker ps`
   - `docker logs ultron-core`
   - `docker exec ultron-db psql -U <DB_USER> -d jarvis_ultron -c "SELECT id, provider_name, persona, http_status FROM ai_token_ledger ORDER BY id DESC LIMIT 10;"`
-  - `cd 01-cloud-core && .\mvnw.cmd clean package`
 - **Problemas e bloqueios:**
-  - Nenhum bloqueio técnico no código; aguardando rotação de segredos local pelo usuário e veredito do Claude sobre os 11 arquivos.
-- **Ultimo commit:** `53dcdac` (branch `sprint/2-cloud-core`; anterior ao commit de timeout `504`, log de `Caused by` e retry curto; sem `--amend`)
+  - Nenhum bloqueio técnico no código ou build (`53/53` testes); leitura de código pelo Claude pendente.
+- **Ultimo commit:** `cc1b0d9` (branch `sprint/2-cloud-core`; anterior a esta atualização documental do HANDOFF; sem `--amend`)
