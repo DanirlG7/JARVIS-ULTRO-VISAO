@@ -24,11 +24,25 @@ def _check_abort(should_abort: Callable[[], bool] | None) -> None:
 def find_duplicates(
     target: Path,
     should_abort: Callable[[], bool] | None = None,
+    exclude_dir: Path | None = None,
 ) -> dict[str, list[Path]]:
     """Agrupa arquivos duplicados por tamanho e SHA-256 sem seguir symlinks."""
+    exclude_resolved: Path | None = None
+    if exclude_dir is not None:
+        try:
+            exclude_resolved = exclude_dir.resolve()
+        except OSError:
+            exclude_resolved = None
+
     by_size: dict[int, list[Path]] = defaultdict(list)
     for p in target.rglob("*"):
         _check_abort(should_abort)
+        if exclude_resolved is not None:
+            try:
+                if p.resolve().is_relative_to(exclude_resolved):
+                    continue
+            except OSError:
+                continue
         if p.is_file() and not p.is_symlink():
             try:
                 by_size[p.stat().st_size].append(p)
@@ -59,7 +73,11 @@ def quarantine_duplicates(
     quarantine.mkdir(parents=True, exist_ok=True)
     manifest: list[dict] = []
 
-    for h, files in find_duplicates(target, should_abort=should_abort).items():
+    for h, files in find_duplicates(
+        target,
+        should_abort=should_abort,
+        exclude_dir=quarantine,
+    ).items():
         keep, *extras = sorted(files, key=lambda p: p.stat().st_mtime)
         for i, f in enumerate(extras):
             dest = quarantine / f"{h[:8]}_{i}_{f.name}"

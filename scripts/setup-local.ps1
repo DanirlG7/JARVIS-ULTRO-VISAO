@@ -38,8 +38,8 @@ if (-not $SkipTask) {
     $action = New-ScheduledTaskAction -Execute "$Root\.venv\Scripts\python.exe" `
       -Argument "-m uvicorn app.main:app --host $BindHost --port 8000" -WorkingDirectory $Root
     $trigger = New-ScheduledTaskTrigger -AtLogOn
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 `
-      -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+      -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
     Register-ScheduledTask -TaskName "UltronWorker" -Action $action -Trigger $trigger `
       -Settings $settings -Force | Out-Null
 }

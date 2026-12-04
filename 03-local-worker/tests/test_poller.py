@@ -115,3 +115,47 @@ def test_execute_task_aborts_if_state_becomes_gaming(tmp_path):
     )
     assert status == "FAILED"
     assert result["aborted"] is True
+
+
+def test_execute_task_blocks_forbidden_system_paths_in_quarantine_and_project_dir(tmp_path):
+    target = tmp_path / "scan"
+    target.mkdir()
+
+    status_q, res_q = poller.execute_task(
+        {
+            "id": 100,
+            "task_type": "FILE_JANITOR",
+            "payload": {"target_dir": str(target), "quarantine_dir": "C:/Windows/Temp"},
+        },
+        lambda: "IDLE",
+    )
+    assert status_q == "FAILED"
+    assert res_q["error"] == "INVALID_OR_FORBIDDEN_QUARANTINE_DIR"
+
+    status_p, res_p = poller.execute_task(
+        {
+            "id": 101,
+            "task_type": "CODE_FACTORY",
+            "payload": {
+                "project_dir": "C:/Program Files/UltronTest",
+                "project_name": "Evil",
+            },
+        },
+        lambda: "IDLE",
+    )
+    assert status_p == "FAILED"
+    assert res_p["error"] == "INVALID_OR_FORBIDDEN_PROJECT_DIR"
+
+    status_root, res_root = poller.execute_task(
+        {
+            "id": 102,
+            "task_type": "CODE_FACTORY",
+            "payload": {
+                "project_dir": "C:/",
+                "project_name": "RootTest",
+            },
+        },
+        lambda: "IDLE",
+    )
+    assert status_root == "FAILED"
+    assert res_root["error"] == "INVALID_OR_FORBIDDEN_PROJECT_DIR"

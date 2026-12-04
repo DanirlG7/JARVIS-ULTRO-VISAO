@@ -39,6 +39,30 @@ def test_quarantine_duplicates_dry_run_and_move(tmp_path):
     assert len(saved) == 1
 
 
+def test_quarantine_inside_target_is_excluded_from_rescan(tmp_path):
+    target = tmp_path / "files"
+    target.mkdir()
+    quarantine = target / "Quarentena"
+
+    first = target / "first.txt"
+    second = target / "second.txt"
+    first.write_text("dup-content", encoding="utf-8")
+    second.write_text("dup-content", encoding="utf-8")
+    os.utime(first, (1_700_000_000, 1_700_000_000))
+    os.utime(second, (1_700_000_100, 1_700_000_100))
+
+    m1 = quarantine_duplicates(target, quarantine, dry_run=False)
+    assert len(m1) == 1
+    assert first.exists()
+    assert not second.exists()
+    assert (quarantine / "manifest.json").exists()
+
+    # Reexecutar com quarentena dentro do diretorio alvo nao deve re-escanear arquivos ja em quarentena
+    m2 = quarantine_duplicates(target, quarantine, dry_run=False)
+    assert m2 == []
+    assert first.exists()
+
+
 def test_write_ultron_report(tmp_path):
     report = write_ultron_report(
         project_dir=tmp_path / "projeto",

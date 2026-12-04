@@ -20,7 +20,7 @@ FORBIDDEN_SYSTEM_PATHS = (
 )
 
 
-def _is_forbidden_janitor_target(target: Path) -> bool:
+def _is_forbidden_worker_path(target: Path) -> bool:
     try:
         resolved = target.resolve()
     except OSError:
@@ -94,10 +94,13 @@ def execute_task(task: dict[str, Any], state_getter: Callable[[], str]) -> tuple
             if not raw_target:
                 return "FAILED", {"error": "MISSING_TARGET_DIR"}
             target = Path(str(raw_target))
-            if _is_forbidden_janitor_target(target) or not target.exists():
+            if _is_forbidden_worker_path(target) or not target.exists():
                 return "FAILED", {"error": "INVALID_OR_FORBIDDEN_TARGET_DIR"}
 
             quarantine = Path(str(payload.get("quarantine_dir") or "C:/Ultron_Quarentena"))
+            if _is_forbidden_worker_path(quarantine):
+                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_QUARANTINE_DIR"}
+
             dry_run = bool(payload.get("dry_run", True))
             manifest = quarantine_duplicates(
                 target=target,
@@ -120,8 +123,12 @@ def execute_task(task: dict[str, Any], state_getter: Callable[[], str]) -> tuple
             if not raw_project_dir or not project_name:
                 return "FAILED", {"error": "MISSING_CODE_FACTORY_FIELDS"}
 
+            project_dir = Path(str(raw_project_dir))
+            if _is_forbidden_worker_path(project_dir):
+                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_PROJECT_DIR"}
+
             report_path = write_ultron_report(
-                project_dir=Path(str(raw_project_dir)),
+                project_dir=project_dir,
                 project_name=project_name,
                 prompt=prompt,
                 delivered=delivered,
