@@ -114,30 +114,31 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-010: Desvios controlados dos templates 11.8 e 11.9 (Sprint 3): unload de embedding via `/api/embed` (ou `ollama stop`) e endpoint autenticado (`X-API-Key`) no worker para proxy do Ollama aceitando `200` em `IDLE`/`WORK`/`ACTIVE`, retornando `503` em `GAMING`/`ECO`, com *allowlist* de modelos, limite de entrada/timeout, contrato prévio e testes `401`/`503`/`200`.
 - ADR-011: Cotas por requisição (`uma linha por modelo` em `ai_providers_pool`, `provider_name VARCHAR(80)`, `daily_token_limit` `NULL` = *"não informado"* nunca ilimitado nos `FREE_POOL`, colunas `daily_request_limit`, `requests_used_today`, `rpm_limit`, `tpm_limit`), contagem de **tentativas e `429`** no `ai_token_ledger` (`tokens_in`/`tokens_out` `DEFAULT 0`), roteamento `ResourceQuotaGovernor` pelo limite mais restritivo, `Flash Lite` padrão e **dados sensíveis estritamente no Ollama local** (nunca `FREE_POOL`).
 - ADR-012: Stack Java `21` / **Spring Boot `3.5.6`**, Maven Wrapper, Spring Security stateless (`ApiKeyFilter` fail-fast com digest SHA-256 + `JwtFilter`), **JJWT `0.12.6`** fixado em `HS256` (`>= 256 bits`) e **H2 (`test`)** apenas para suíte rápida (não substitui `ddl-auto: validate`, `vector(768)` e `JSONB` no Postgres real).
+- ADR-013: Desvios controlados da Sprint 4 (`scripts/deploy-oracle.sh` com preflight Oracle/B1 e `--b1`, `scripts/backup.sh` com escrita atômica e `rclone` obrigatório, `scripts/setup-b1.ps1` com allowlist Tailscale Funnel bloqueando `/api/internal/*` e tarefa `UltronBackup`) — *Proposto*.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 04/12/2026 - Antigravity (Fechamento e Merge Sprint 3) -> próximo: **Nova sessão para Sprint 4 (`sprint/4-deploy-backup`)**
-- **Sprint atual:** Sprint 3 **CONCLUÍDA `[x]`** e integrada na `main` -> próxima: **Sprint 4 (`sprint/4-deploy-backup`)**
+- **Data / IA:** 04/12/2026 - Antigravity (Sprint 4 — Implementação e Testes Isolados em `sprint/4-deploy-backup`)
+- **Sprint atual:** Sprint 4 **EM VALIDAÇÃO REAL `[ ]`** na branch `sprint/4-deploy-backup` (implementação concluída; pendente validação pelo usuário com `.env` real, `rclone` e teste externo 4G pela Regra 2 Opção A)
 - **Concluido nesta sessao:**
-  - Revisão e endurecimento da Sprint 3 (`9ce2ba0`), adição de `## [0.6.0] - 2026-12-04` em [CHANGELOG.md](CHANGELOG.md) (`4ebd3fb` em `sprint/3-local-worker`), marcação da Sprint 3 como `[x]` em `CONTEXTO_PROJETO.md` e merge `--no-ff` na `main`.
-  - Reaplicação do setup Windows (`scripts/setup-local.ps1 -BindHost 127.0.0.1`, `DisallowBattery=False | StopBattery=False`), validação ativa da tarefa `UltronWorker` (`Start-ScheduledTask` -> `Running` + `Invoke-RestMethod http://127.0.0.1:8000/health` = `ACTIVE`) e suíte `pytest` **`30/30` passando**.
+  - Branch `sprint/4-deploy-backup` criada a partir da `main` (`111dbf4`).
+  - Adicionados `.gitattributes` (garantindo `eol=lf` em `*.sh`), `ADR-013` (proposto em [docs/DECISOES.md](docs/DECISOES.md)), [scripts/deploy-oracle.sh](scripts/deploy-oracle.sh), [scripts/backup.sh](scripts/backup.sh) e [scripts/setup-b1.ps1](scripts/setup-b1.ps1) (`869635e`).
+  - Validações executadas pela IA (sem `.env` real): `bash -n` sem erros, AST PowerShell de `setup-b1.ps1` (`0` erros), `CRLF=0` nos `.sh`, `--dry-run --env-file .env.example` validado para `--oracle` (abortou corretamente com placeholder `TAILSCALE_ORACLE_IP`) e `--b1`, falha controlada de `backup.sh` sem `rclone` (`ADR-008`), e teste isolado ponta a ponta (`ultron-db-src-test` -> `backup.sh --local-only` -> `ultron_test_restore.sql.gz` `3436 bytes` -> restore em `ultron-db-restore-test` vazio sem `init.sql`: `vector 0.8.7`, `10` tabelas, `18` linhas em `ai_providers_pool`, registro `12/34` em `ai_token_ledger` + novo `INSERT` gerando `id=2`), com remoção total dos contêineres descartáveis.
 - **Achados e pontos de atencao (Regra 6):**
-  - **Pendências operacionais diferidas pelo usuário:** confirmação natural de autostart do `UltronWorker` após 1 reinício/logon real do Windows e verificação de Docker desligado durante sessão gamer.
-  - **Ambiente / Secrets:** `03-local-worker/.venv` usa Python `3.13.9`; `.env` permanece fora do Git e nunca impresso/lido pela IA (Regra 2 Opção A).
-  - **Atenção obrigatória na Sprint 4 (`sprint/4-deploy-backup`):**
-    - Criar `scripts/deploy-oracle.sh`, `scripts/backup.sh` + `rclone` e executar **teste real de restauração em banco limpo**.
-    - Configurar **Tailscale Funnel** no Plano B1 **bloqueando `/api/internal/*`** do acesso público; ao migrar futuramente para Oracle VM, reaplicar `scripts/setup-local.ps1 -BindHost <TAILSCALE_PC_IP>`.
-    - **Regra 1:** iniciar a Sprint 4 obrigatoriamente em uma **nova sessão de chat**.
-  - **Pendências futuras mantidas:** ADR `"Modo profundo do Ultron"`, listagem de IDs do Groq, eventual requeue `PENDING` ao abortar por `GAMING` (vs `FAILED` atual) e riscos aceitos (`0.3`, `0.6`, Blob Store Vercel).
-- **Proximo passo exato:**
-  1. Caso necessário no Windows PowerShell, enviar as branches atualizadas ao GitHub (`git push origin sprint/3-local-worker main`).
-  2. Abrir uma **nova conversa** (Regra 1) a partir da `main` atualizada, criar a branch `sprint/4-deploy-backup` e executar o escopo da **Sprint 4**.
-- **Comandos para validar:**
-  - `git status`
-  - `git log --oneline --graph -n 10`
-  - `cd 03-local-worker && .\.venv\Scripts\python.exe -m pytest -v`
-  - `Get-ScheduledTask -TaskName "UltronWorker" | Select-Object TaskName, State`
-  - `Invoke-RestMethod http://127.0.0.1:8000/health`
+  - **`rclone` ausente no Windows:** `Get-Command rclone` retornou `NOT FOUND`; instalar e configurar antes do backup real (`ADR-008`).
+  - **Contêineres reais ativos:** `ultron-db` e `ultron-core` já estavam em execução (`127.0.0.1:8080`, volume `jarvis-ultro-visao_pg_data`).
+  - **Risco técnico a validar no Funnel 4G:** confirmar ao vivo se `--set-path=/api/ask` e `--set-path=/api/health` respondem `200` sem redirecionamento `301` do `ServeMux` do Tailscale; caso ocorra `301`, acionar o fallback com micro-proxy Caddy (`:8081`) previsto na `ADR-013`.
+  - **Migração futura Oracle:** ao sair do B1, lembrar de abrir `80`/`443` na OCI e no `iptables`/`ufw`, reaplicar `scripts/setup-local.ps1 -BindHost <TAILSCALE_PC_IP>` no Windows e avaliar bloqueio de `/api/internal/*` na borda Caddy.
+- **Proximo passo exato (executar pelo usuário pela Regra 2 Opção A e reportar apenas códigos HTTP / contagens / sucesso):**
+  1. Instalar e configurar `rclone` no Windows (`winget install Rclone.Rclone` e `rclone config`), e definir `RCLONE_REMOTE=<remote>:ultron-backups` no `.env` local.
+  2. Aplicar a configuração B1 (Tailscale Funnel bloqueando `/api/internal/*` + tarefa agendada `UltronBackup` às `03:00`): `powershell -ExecutionPolicy Bypass -File scripts/setup-b1.ps1`.
+  3. Testar no **celular em 4G** (Wi-Fi e app Tailscale desligados): `GET https://<NO>.ts.net/api/health` (`200`), `POST .../api/auth/login` (`200`), `POST .../api/ask` (`200` sem `301`), `POST .../api/internal/heartbeat` (`404`) e `GET .../api/internal/tasks/next` (`404`); verificar que `UltronWorker` local segue em `200` no loopback `127.0.0.1:8080` e encerrar/manter Funnel conforme uso.
+  4. Rodar `./scripts/backup.sh` no Git Bash (usando `.env` real), confirmar o `.sql.gz` no destino `rclone` e executar o teste real de restore em banco limpo (`ultron-db-restore-test`) conforme os comandos comentados ao final de [scripts/backup.sh](scripts/backup.sh).
+  5. Após confirmação dos resultados, promover `ADR-013` para `Aprovado`, atualizar `CHANGELOG.md`, marcar `[x] Sprint 4` e realizar o merge na `main`.
+- **Comandos para validar (pelo usuário, sem expor `.env` ou domínios):**
+  - `powershell -ExecutionPolicy Bypass -File scripts/setup-b1.ps1`
+  - `Get-ScheduledTask -TaskName "UltronBackup" | Select-Object TaskName, State`
+  - `"C:\Program Files\Git\bin\bash.exe" -lc "cd /c/JARVIS-ULTRO-VISAO && ./scripts/backup.sh"`
+  - Restore real em banco limpo (`ultron-db-restore-test`, **sem** `init.sql`, removendo ao final com `docker rm -f -v ultron-db-restore-test`).
 - **Problemas e bloqueios:**
-  - Cadastro na Oracle Cloud anteriormente bloqueado por CNPJ (Plano B1 ativo em paralelo); `git push` no sandbox da IA pode falhar por certificado TLS (`schannel: SEC_E_UNTRUSTED_ROOT`), bastando rodar no PowerShell local.
-- **Ultimo commit:** `4ebd3fb` (branch `sprint/3-local-worker`; imediatamente anterior ao merge `--no-ff` na `main`)
+  - `rclone` não instalado no Windows até o momento; cadastro na Oracle segue bloqueado por CNPJ (Plano B1 ativo).
+- **Ultimo commit:** `869635e` (branch `sprint/4-deploy-backup`)
