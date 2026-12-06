@@ -228,4 +228,33 @@ class GeminiClientTest {
                     assertThat(ape.getMessage()).doesNotContain("test-gemini-key");
                 });
     }
+
+    @Test
+    void sendsGenerationConfigWhenAiCallOptionsProvided() {
+        String okJson = """
+                {
+                  "candidates": [
+                    { "content": { "role": "model", "parts": [ { "text": "Parametrizado." } ] } }
+                  ],
+                  "usageMetadata": { "promptTokenCount": 8, "candidatesTokenCount": 4 }
+                }
+                """;
+
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.generationConfig.temperature").value(0.25))
+                .andExpect(jsonPath("$.generationConfig.maxOutputTokens").value(512))
+                .andRespond(withSuccess(okJson, MediaType.APPLICATION_JSON));
+
+        AiGenerationResult result = client.generateWithMetadata(
+                "google:gemini-3.5-flash-lite",
+                Persona.JARVIS,
+                "SYS",
+                "Teste opcoes",
+                new AiCallOptions(0.25, 512)
+        );
+
+        server.verify();
+        assertThat(result.content()).isEqualTo("Parametrizado.");
+    }
 }

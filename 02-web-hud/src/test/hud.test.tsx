@@ -277,6 +277,9 @@ describe("02-web-hud Sprint 5B", () => {
           serverTimeCuiaba: "2026-12-06T18:00:00-04:00",
         });
       }
+      if (url.endsWith("/api/routines")) return jsonResponse([]);
+      if (url.endsWith("/api/routines/today")) return jsonResponse({ dateCuiaba: "2026-12-06", routines: [] });
+      if (url.endsWith("/api/backups")) return jsonResponse([]);
       throw new Error("Unexpected fetch: " + url);
     });
 
@@ -325,5 +328,128 @@ describe("02-web-hud Sprint 5B", () => {
     );
 
     await expect(hudApi.checkHealth()).rejects.toBeInstanceOf(CoreOfflineError);
+  });
+
+  it("edita e restaura perfil do J.A.R.V.I.S., gerencia rotina diaria e exibe backups", async () => {
+    window.sessionStorage.setItem(
+      "ultron_hud_session_v1",
+      JSON.stringify({ token: "jwt-valid", username: "daniel", expiresAtMs: Date.now() + 600_000 })
+    );
+
+    let jarvisProfile = {
+      id: 1,
+      slug: "jarvis",
+      personaCode: "JARVIS",
+      displayName: "J.A.R.V.I.S.",
+      subtitle: "Mordomo Tecnico",
+      accentTheme: "CYAN",
+      systemPrompt: "Prompt padrao JARVIS",
+      temperature: 0.3,
+      maxOutputTokens: 1024,
+      defaultComplexity: "NORMAL",
+      sensitiveByDefault: false,
+      tone: "Britanico",
+      verbosity: "CONCISE",
+      sarcasmLevel: "SURGICAL",
+      addressing: "Senhor",
+      userContext: "TRAEL e UNIC em Cuiaba",
+      active: true,
+      updatedAt: "2026-12-06T22:00:00Z",
+    };
+
+    const routinesList: Array<Record<string, unknown>> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: "2026-12-06T22:00:00Z" }],
+          serverTimeCuiaba: "2026-12-06T18:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/inbox")) return jsonResponse([]);
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/personas")) return jsonResponse([jarvisProfile]);
+      if (url.endsWith("/api/personas/jarvis") && init?.method === "PUT") {
+        const body = JSON.parse(String(init.body));
+        jarvisProfile = { ...jarvisProfile, ...body };
+        return jsonResponse(jarvisProfile);
+      }
+      if (url.endsWith("/api/personas/jarvis/reset") && init?.method === "POST") {
+        jarvisProfile = { ...jarvisProfile, displayName: "J.A.R.V.I.S.", temperature: 0.3 };
+        return jsonResponse(jarvisProfile);
+      }
+      if (url.endsWith("/api/briefings")) {
+        return jsonResponse({ briefings: [], latest: null, serverTimeCuiaba: "2026-12-06T18:00:00-04:00" });
+      }
+      if (url.endsWith("/api/routines") && (!init?.method || init.method === "GET")) {
+        return jsonResponse(routinesList);
+      }
+      if (url.endsWith("/api/routines/today")) {
+        return jsonResponse({ dateCuiaba: "2026-12-06", routines: routinesList });
+      }
+      if (url.endsWith("/api/routines") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        const created = {
+          id: 77,
+          ...body,
+          createdAt: "2026-12-06T22:00:00Z",
+          updatedAt: "2026-12-06T22:00:00Z",
+        };
+        routinesList.push(created);
+        return jsonResponse(created, 201);
+      }
+      if (url.endsWith("/api/routines/77") && init?.method === "DELETE") {
+        routinesList.splice(0, routinesList.length);
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith("/api/backups")) {
+        return jsonResponse([
+          {
+            id: 1,
+            backupDate: "2026-12-06",
+            fileName: "ultron_2026-12-06.sql.gz",
+            sizeBytes: 4085,
+            remoteSynced: true,
+            verifiedRestore: true,
+            status: "SUCCESS",
+            details: null,
+            createdAt: "2026-12-06T07:00:00Z",
+          },
+        ]);
+      }
+      throw new Error("Unexpected fetch: " + url);
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText(/Canal Direto/i);
+
+    await user.click(screen.getByRole("button", { name: /Perfil J\.A\.R\.V\.I\.S\./i }));
+    const nameInput = await screen.findByLabelText(/Nome de Exibicao/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, "J.A.R.V.I.S. Mk2");
+    await user.click(screen.getByRole("button", { name: /Salvar Perfil/i }));
+    expect(await screen.findByText(/Perfil J\.A\.R\.V\.I\.S\. Mk2 salvo no Postgres/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Restaurar Padrao/i }));
+    expect(await screen.findByText(/restaurado para os padroes originais/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Briefings & Inbox/i }));
+    expect(await screen.findByText("ultron_2026-12-06.sql.gz")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Compromisso da Rotina/i), "Ponto TRAEL 07:30");
+    await user.click(screen.getByRole("button", { name: /Adicionar na Rotina/i }));
+    expect(await screen.findByText("Ponto TRAEL 07:30")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/Remover rotina Ponto TRAEL 07:30/i));
+    await waitFor(() => {
+      expect(screen.queryByText("Ponto TRAEL 07:30")).not.toBeInTheDocument();
+    });
   });
 });

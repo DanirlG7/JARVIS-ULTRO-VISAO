@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -93,6 +94,16 @@ public class GeminiClient implements AiClient {
             String systemPrompt,
             String prompt
     ) {
+        return generateWithMetadata(providerName, persona, systemPrompt, prompt, AiCallOptions.defaults());
+    }
+
+    public AiGenerationResult generateWithMetadata(
+            String providerName,
+            Persona persona,
+            String systemPrompt,
+            String prompt,
+            AiCallOptions options
+    ) {
         String modelId = extractModelId(providerName);
         String normalizedProvider = GOOGLE_PREFIX + modelId;
 
@@ -108,10 +119,19 @@ public class GeminiClient implements AiClient {
             );
         }
 
-        Map<String, Object> body = Map.of(
-                "system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
-                "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt))))
-        );
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))));
+        body.put("contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))));
+        if (options != null && options.hasGenerationOverrides()) {
+            Map<String, Object> generationConfig = new LinkedHashMap<>();
+            if (options.temperature() != null) {
+                generationConfig.put("temperature", options.temperature());
+            }
+            if (options.maxOutputTokens() != null) {
+                generationConfig.put("maxOutputTokens", options.maxOutputTokens());
+            }
+            body.put("generationConfig", generationConfig);
+        }
 
         int maxAttempts = Math.max(1, Math.min(3, properties.getGeminiMaxAttempts()));
         long baseBackoffMs = Math.max(0L, Math.min(2000L, properties.getGeminiRetryBackoffMs()));

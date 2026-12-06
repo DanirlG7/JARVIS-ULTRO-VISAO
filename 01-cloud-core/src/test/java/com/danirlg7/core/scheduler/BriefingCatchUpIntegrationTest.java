@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -70,7 +71,7 @@ class BriefingCatchUpIntegrationTest {
                     Instant.parse("2026-12-07T00:00:00Z").plus(1, ChronoUnit.DAYS)
             ));
             GeminiClient client = mock(GeminiClient.class);
-            when(client.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+            when(client.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                     .thenReturn(new AiGenerationResult(
                             "google:gemini-3.5-flash-lite",
                             "gemini-3.5-flash-lite",

@@ -131,7 +131,7 @@ class AskDebateControllerIntegrationTest {
 
         String token = authenticateAndGetToken();
 
-        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult(
                         "google:gemini-3.5-flash-lite",
                         "gemini-3.5-flash-lite",
@@ -196,14 +196,14 @@ class AskDebateControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.provider").value("manual-handoff"));
 
-        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString(), any());
     }
 
     @Test
     void askRecords429InLedgerMovesProviderToCooldownAndReturns503WithoutStackTrace() throws Exception {
         String token = authenticateAndGetToken();
 
-        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString(), any()))
                 .thenThrow(new AiProviderException(
                         "Erro HTTP 429 na chamada ao modelo gemini-3.5-flash-lite",
                         "google:gemini-3.5-flash-lite",
@@ -249,11 +249,11 @@ class AskDebateControllerIntegrationTest {
 
         String token = authenticateAndGetToken();
 
-        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Opcao A segura", 20, 10, 80, 1, 200, 0));
-        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.ULTRON), anyString(), contains("Deploy sem backup")))
+        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.ULTRON), anyString(), contains("Deploy sem backup"), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Opcao B enxuta", 30, 15, 90, 1, 200, 0));
-        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.VISAO), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), eq(Persona.VISAO), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "2 caminhos", 25, 12, 70, 1, 200, 0));
 
         mockMvc.perform(post("/api/debate")
@@ -284,7 +284,7 @@ class AskDebateControllerIntegrationTest {
     void circuitBreakerBlocks31stAskCallWithin10Minutes() throws Exception {
         String token = authenticateAndGetToken();
 
-        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok", 5, 5, 10, 1, 200, 0));
 
         for (int i = 0; i < 30; i++) {
@@ -320,9 +320,9 @@ class AskDebateControllerIntegrationTest {
         heartbeatRepo.save(new NodeHeartbeat("pc-cuiaba", "IDLE", Instant.now()));
 
         String token = authenticateAndGetToken();
-        when(localWorkerOllamaClient.generateWithMetadata(eq("ollama-qwen-7b"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(localWorkerOllamaClient.generateWithMetadata(eq("ollama-qwen-7b"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("ollama-qwen-7b", "qwen2.5-coder:7b", "Resposta local ok", 18, 9, 55, 1, 200, 0));
-        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Rota Google ok", 12, 8, 40, 1, 200, 0));
 
         // 1) Nao sensivel em LOW com worker online usa ollama-qwen-7b local (groq segue fora ate cliente proprio)
@@ -346,10 +346,10 @@ class AskDebateControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.provider").value("ollama-qwen-7b"));
 
-        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString(), any());
 
         // 3) Se worker entrar em GAMING/offline e responder 503 para dado sensivel, falha fechado (503) sem fallback para Google
-        when(localWorkerOllamaClient.generateWithMetadata(eq("ollama-qwen-7b"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(localWorkerOllamaClient.generateWithMetadata(eq("ollama-qwen-7b"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenThrow(new AiProviderException("Worker Ollama local indisponivel", "ollama-qwen-7b", 503, false, 1, 0, 20, null));
 
         mockMvc.perform(post("/api/ask")
@@ -361,7 +361,7 @@ class AskDebateControllerIntegrationTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503));
 
-        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString(), any());
 
         // 4) Com no local em GAMING, nao sensivel em LOW faz fallback para Google, mas dado sensivel (mesmo CRITICAL) bloqueia em 503
         heartbeatRepo.deleteAll();
@@ -396,7 +396,7 @@ class AskDebateControllerIntegrationTest {
                 .andExpect(jsonPath("$.status").value(503));
 
         // Apenas a chamada nao-sensivel (item 4) atingiu o GeminiClient
-        verify(geminiClient).generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString());
+        verify(geminiClient).generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any());
     }
 
     @Test
@@ -417,7 +417,7 @@ class AskDebateControllerIntegrationTest {
         assertThat(badComplexity.getResponse().getHeader("Content-Type")).containsIgnoringCase("UTF-8");
 
         // P1: RestClientException inesperado e mapeado para 502 uniforme, gravado no ledger e incrementa pool
-        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString(), any()))
                 .thenThrow(new RestClientException("Falha simulada de transporte"));
 
         MvcResult upstreamFailure = mockMvc.perform(post("/api/ask")
@@ -450,7 +450,7 @@ class AskDebateControllerIntegrationTest {
         String token = authenticateAndGetToken();
 
         // P1: timeout/ResourceAccessException retorna 504 uniforme, grava tokens 0/0 e http_status NULL no ledger
-        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString(), any()))
                 .thenThrow(new ResourceAccessException("Read timed out", new SocketTimeoutException("Read timed out")));
 
         MvcResult timeoutResult = mockMvc.perform(post("/api/ask")
@@ -476,7 +476,7 @@ class AskDebateControllerIntegrationTest {
         assertThat(afterTimeout.getFirst().getAttemptCount()).isEqualTo(1);
 
         // P2: chamada com retry (attemptCount=2) consome apenas 1 unidade do circuit breaker por tentativa logica
-        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok retry", 10, 5, 45, 2, 200, 0))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok", 10, 5, 20, 1, 200, 0));
 

@@ -201,7 +201,7 @@ class BriefingAndOverrideControllerIntegrationTest {
         long inboxId = objectMapper.readTree(inboxRes.getResponse().getContentAsString()).get("id").asLong();
 
         // 3) Geracao manual de briefing idempotente (2 chamadas seguidas geram 1 briefing e 1 chamada de IA)
-        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult(
                         "google:gemini-3.5-flash-lite",
                         "gemini-3.5-flash-lite",
@@ -235,7 +235,7 @@ class BriefingAndOverrideControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(briefingId));
 
-        verify(geminiClient, times(1)).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        verify(geminiClient, times(1)).generateWithMetadata(anyString(), any(), anyString(), anyString(), any());
         assertThat(ledgerRepo.count()).isEqualTo(1L);
         assertThat(inboxRepo.count()).isEqualTo(2L); // 1 item TRAEL + 1 briefing MORNING
 
@@ -278,7 +278,7 @@ class BriefingAndOverrideControllerIntegrationTest {
     void forcedBriefingRunRespectsResourceQuotaGovernorCircuitBreaker() throws Exception {
         String token = authenticateAndGetToken();
 
-        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult(
                         "google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok", 5, 5, 20, 1, 200, 0
                 ));
@@ -300,7 +300,7 @@ class BriefingAndOverrideControllerIntegrationTest {
                 .andExpect(jsonPath("$.status").value(429))
                 .andExpect(jsonPath("$.error").value("Circuit Breaker Open"));
 
-        verify(geminiClient, times(30)).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        verify(geminiClient, times(30)).generateWithMetadata(anyString(), any(), anyString(), anyString(), any());
         assertThat(inboxRepo.count()).isEqualTo(1L); // sempre atualizou o mesmo registro do dia
     }
 

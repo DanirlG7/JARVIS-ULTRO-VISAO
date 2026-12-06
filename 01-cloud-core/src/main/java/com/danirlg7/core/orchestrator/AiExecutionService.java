@@ -1,5 +1,6 @@
 package com.danirlg7.core.orchestrator;
 
+import com.danirlg7.core.ai.AiCallOptions;
 import com.danirlg7.core.ai.AiClient;
 import com.danirlg7.core.ai.AiGenerationResult;
 import com.danirlg7.core.ai.AiProviderException;
@@ -14,6 +15,10 @@ import com.danirlg7.core.finops.RoutingDecision;
 import com.danirlg7.core.finops.RoutingRequest;
 import com.danirlg7.core.finops.SensitiveDataLocalRequiredException;
 import com.danirlg7.core.integrations.telegram.TelegramNotificationService;
+import com.danirlg7.core.persona.PersonaContextBuilder;
+import com.danirlg7.core.persona.PersonaProfile;
+import com.danirlg7.core.persona.PersonaProfileService;
+import com.danirlg7.core.persona.UnifiedPersonaResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,6 +90,9 @@ public class AiExecutionService {
     private final UserOverrideRepository overrideRepo;
     private final Clock clock;
     private final TelegramNotificationService telegramNotifier;
+    private final PersonaProfileService personaProfileService;
+    private final PersonaContextBuilder personaContextBuilder;
+    private final UnifiedPersonaResolver unifiedPersonaResolver;
 
     public AiExecutionService(
             ResourceQuotaGovernor governor,
@@ -96,7 +104,8 @@ public class AiExecutionService {
             UserOverrideRepository overrideRepo,
             Clock clock
     ) {
-        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock, null, null);
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock,
+                null, null, null, null, null);
     }
 
     public AiExecutionService(
@@ -110,7 +119,24 @@ public class AiExecutionService {
             Clock clock,
             TelegramNotificationService telegramNotifier
     ) {
-        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock, telegramNotifier, null);
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock,
+                telegramNotifier, null, null, null, null);
+    }
+
+    public AiExecutionService(
+            ResourceQuotaGovernor governor,
+            PersonaRouter personaRouter,
+            GeminiClient geminiClient,
+            DualDebateEngine debateEngine,
+            ChatConversationRepository conversationRepo,
+            ChatMessageRepository messageRepo,
+            UserOverrideRepository overrideRepo,
+            Clock clock,
+            TelegramNotificationService telegramNotifier,
+            LocalWorkerOllamaClient localWorkerOllamaClient
+    ) {
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock,
+                telegramNotifier, localWorkerOllamaClient, null, null, null);
     }
 
     @Autowired
@@ -124,7 +150,10 @@ public class AiExecutionService {
             UserOverrideRepository overrideRepo,
             Clock clock,
             TelegramNotificationService telegramNotifier,
-            LocalWorkerOllamaClient localWorkerOllamaClient
+            LocalWorkerOllamaClient localWorkerOllamaClient,
+            PersonaProfileService personaProfileService,
+            PersonaContextBuilder personaContextBuilder,
+            UnifiedPersonaResolver unifiedPersonaResolver
     ) {
         this.governor = governor;
         this.personaRouter = personaRouter;
@@ -136,6 +165,9 @@ public class AiExecutionService {
         this.clock = clock;
         this.telegramNotifier = telegramNotifier;
         this.localWorkerOllamaClient = localWorkerOllamaClient;
+        this.personaProfileService = personaProfileService;
+        this.personaContextBuilder = personaContextBuilder;
+        this.unifiedPersonaResolver = unifiedPersonaResolver;
     }
 
     public AskCommandResult ask(
@@ -145,32 +177,68 @@ public class AiExecutionService {
             boolean sensitive,
             Long conversationId
     ) {
-        Persona persona = personaRouter.parsePersona(rawPersona);
-        String complexity = normalizeComplexity(rawComplexity);
+        return ask(rawPersona, message, rawComplexity, sensitive, conversationId, false);
+    }
 
-        ChatConversation conversation;
-        if (conversationId != null) {
-            conversation = conversationRepo.findById(conversationId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Conversa nao encontrada"));
-        } else {
-            conversation = conversationRepo.save(
-                    new ChatConversation(truncateTitle(message), persona, clock.instant())
-            );
-        }
+    public AskCommandResult ask(
+            String rawPersona,
+            String message,
+            String rawComplexity,
+            boolean sensitive,
+            Long conversationId,
+            boolean allowPersonaHandoff
+    ) {
+        Persona persona = unifiedPersonaResolver != null
+                ? unifiedPersonaResolver.resolve(rawPersona, message, allowPersonaHandoff)
+                : personaRouter.parsePersona(rawPersona);
+
+        PersonaProfile profile = personaProfileService != null
+                ? personaProfileService.getByPersona(persona)
+                : null;
+
+        String effectiveComplexityInput = (rawComplexity == null || rawComplexity.isBlank()) && profile != null
+                ? profile.getDefaultComplexity()
+                : rawComplexity;
+        String complexity = normalizeComplexity(effectiveComplexityInput);
+        boolean effectiveSensitive = sensitive || (profile != null && profile.isSensitiveByDefault());
+
+        final ChatConversation existingConversation = conversationId != null
+                ? conversationRepo.findById(conversationId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Conversa nao encontrada"))
+                : null;
+        final Long existingConversationId = existingConversation != null ? existingConversation.getId() : null;
+
+        String promptWithMemory = personaContextBuilder != null
+                ? personaContextBuilder.buildUserPromptWithMemory(existingConversationId, persona, message)
+                : message;
 
         List<CallTrace> traces = new ArrayList<>();
-        AiClient governedClient = (p, prompt) -> executeSingleCall(
-                personaRouter.parsePersona(p),
-                prompt,
-                complexity,
-                sensitive,
-                traces
-        );
+        AiClient governedClient = (p, prompt) -> {
+            Persona callPersona = personaRouter.parsePersona(p);
+            PersonaProfile callProfile = callPersona == persona && profile != null
+                    ? profile
+                    : (personaProfileService != null ? personaProfileService.getByPersona(callPersona) : null);
+            return executeSingleCall(
+                    callPersona,
+                    callProfile,
+                    existingConversationId,
+                    message,
+                    prompt,
+                    complexity,
+                    effectiveSensitive,
+                    true,
+                    traces
+            );
+        };
 
-        String reply = debateEngine.runQuick(persona.name(), message, governedClient);
+        String reply = debateEngine.runQuick(persona.name(), promptWithMemory, governedClient);
         CallTrace trace = traces.getFirst();
 
         Instant now = clock.instant();
+        ChatConversation conversation = existingConversation != null
+                ? existingConversation
+                : conversationRepo.save(new ChatConversation(truncateTitle(message), persona, now));
+
         messageRepo.save(new ChatMessage(
                 conversation.getId(),
                 "user",
@@ -214,13 +282,24 @@ public class AiExecutionService {
 
         String pastOverrides = resolvePastOverrides(pastOverridesInput);
         List<CallTrace> traces = new ArrayList<>(3);
-        AiClient governedClient = (p, prompt) -> executeSingleCall(
-                personaRouter.parsePersona(p),
-                prompt,
-                complexity,
-                sensitive,
-                traces
-        );
+        AiClient governedClient = (p, prompt) -> {
+            Persona callPersona = personaRouter.parsePersona(p);
+            PersonaProfile callProfile = personaProfileService != null
+                    ? personaProfileService.getByPersona(callPersona)
+                    : null;
+            boolean effectiveSensitive = sensitive || (callProfile != null && callProfile.isSensitiveByDefault());
+            return executeSingleCall(
+                    callPersona,
+                    callProfile,
+                    null,
+                    prompt,
+                    prompt,
+                    complexity,
+                    effectiveSensitive,
+                    false,
+                    traces
+            );
+        };
 
         DualDebateEngine.DebateResult result = debateEngine.runFullDebate(idea, pastOverrides, governedClient);
 
@@ -249,23 +328,28 @@ public class AiExecutionService {
 
     private String executeSingleCall(
             Persona persona,
+            PersonaProfile profile,
+            Long conversationId,
+            String rawMessage,
             String prompt,
             String complexity,
             boolean sensitive,
+            boolean includeOperationalContext,
             List<CallTrace> traces
     ) {
-        String systemPrompt;
-        try {
-            systemPrompt = personaRouter.systemPrompt(persona.name());
-        } catch (IOException ex) {
-            throw new IllegalStateException("Falha ao ler arquivo de prompt para " + persona.name(), ex);
-        }
-
         if (sensitive && localWorkerOllamaClient == null) {
             throw new SensitiveDataLocalRequiredException(
                     "Dados sensiveis exigem Ollama local ativo; cliente local indisponivel"
             );
         }
+
+        String systemPrompt = resolveSystemPrompt(persona, profile, conversationId, rawMessage, sensitive, includeOperationalContext);
+        AiCallOptions callOptions = profile != null
+                ? new AiCallOptions(
+                        profile.getTemperature() != null ? profile.getTemperature().doubleValue() : null,
+                        profile.getMaxOutputTokens()
+                )
+                : AiCallOptions.defaults();
 
         int estimatedTokens = Math.max(1, (systemPrompt.length() + prompt.length()) / 4);
         Set<String> supportedPrefixes = sensitive
@@ -307,12 +391,12 @@ public class AiExecutionService {
         try {
             AiGenerationResult result;
             if (providerName.startsWith("google:")) {
-                result = geminiClient.generateWithMetadata(providerName, persona, systemPrompt, prompt);
+                result = geminiClient.generateWithMetadata(providerName, persona, systemPrompt, prompt, callOptions);
             } else if (isLocalOllamaProvider(providerName)) {
                 if (localWorkerOllamaClient == null) {
                     throw new NoEligibleProviderException("Cliente Ollama local nao habilitado: " + providerName);
                 }
-                result = localWorkerOllamaClient.generateWithMetadata(providerName, persona, systemPrompt, prompt);
+                result = localWorkerOllamaClient.generateWithMetadata(providerName, persona, systemPrompt, prompt, callOptions);
             } else {
                 throw new NoEligibleProviderException("Provedor ainda nao habilitado: " + providerName);
             }
@@ -412,6 +496,30 @@ public class AiExecutionService {
                     0,
                     null
             );
+        }
+    }
+
+    private String resolveSystemPrompt(
+            Persona persona,
+            PersonaProfile profile,
+            Long conversationId,
+            String rawMessage,
+            boolean sensitive,
+            boolean includeOperationalContext
+    ) {
+        if (personaContextBuilder != null && profile != null) {
+            return personaContextBuilder.buildSystemPrompt(
+                    profile,
+                    conversationId,
+                    rawMessage,
+                    sensitive,
+                    includeOperationalContext
+            );
+        }
+        try {
+            return personaRouter.systemPrompt(persona.name());
+        } catch (IOException ex) {
+            throw new IllegalStateException("Falha ao ler arquivo de prompt para " + persona.name(), ex);
         }
     }
 

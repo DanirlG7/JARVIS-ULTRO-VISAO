@@ -29,6 +29,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -150,7 +151,7 @@ class TelegramControllerIntegrationTest {
                 .doesNotContain(BOT_TOKEN)
                 .doesNotContain(CHAT_ID);
 
-        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult(
                         "google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Briefing enviado ao Telegram.",
                         20, 12, 40, 1, 200, 0

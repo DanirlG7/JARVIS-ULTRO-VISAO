@@ -141,7 +141,7 @@ class DualDebateEngineTest {
             return l;
         });
 
-        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(anyString(), any(Persona.class), anyString(), anyString(), any()))
                 .thenAnswer(inv -> new AiGenerationResult(
                         inv.getArgument(0),
                         "model",
@@ -187,6 +187,6 @@ class DualDebateEngineTest {
         assertThatThrownBy(() -> executionService.debate("Ideia arriscada", null, "NORMAL", false))
                 .isInstanceOf(CircuitBreakerOpenException.class);
 
-        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString(), any());
     }
 }

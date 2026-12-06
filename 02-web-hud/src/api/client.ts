@@ -24,6 +24,7 @@ export interface AskRequest {
   complexity: ComplexityLevel;
   sensitive: boolean;
   conversationId?: number | null;
+  allowPersonaHandoff?: boolean;
 }
 
 export interface AskResponse {
@@ -164,6 +165,97 @@ export interface TelegramStatusSnapshot {
   lastError: string | null;
 }
 
+export type AccentTheme = "CYAN" | "CRIMSON" | "AMBER";
+export type VerbosityLevel = "CONCISE" | "BALANCED" | "DETAILED";
+export type SarcasmLevel = "NONE" | "SURGICAL" | "HIGH";
+
+export interface PersonaProfile {
+  id: number;
+  slug: string;
+  personaCode: PersonaMode;
+  displayName: string;
+  subtitle: string;
+  accentTheme: AccentTheme;
+  systemPrompt: string;
+  temperature: number;
+  maxOutputTokens: number;
+  defaultComplexity: ComplexityLevel;
+  sensitiveByDefault: boolean;
+  tone: string;
+  verbosity: VerbosityLevel;
+  sarcasmLevel: SarcasmLevel;
+  addressing: string;
+  userContext: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+export interface UpdatePersonaProfileRequest {
+  displayName: string;
+  subtitle: string;
+  accentTheme: AccentTheme;
+  systemPrompt: string;
+  temperature: number;
+  maxOutputTokens: number;
+  defaultComplexity: ComplexityLevel;
+  sensitiveByDefault: boolean;
+  tone: string;
+  verbosity: VerbosityLevel;
+  sarcasmLevel: SarcasmLevel;
+  addressing: string;
+  userContext: string;
+  active?: boolean;
+}
+
+export type RoutineScheduleType = "DAILY" | "WEEKLY" | "MONTHLY" | "ONCE";
+export type RoutinePriority = "LOW" | "NORMAL" | "HIGH";
+
+export interface DailyRoutine {
+  id: number;
+  title: string;
+  category: string;
+  scheduleType: RoutineScheduleType;
+  daysOfWeek: string | null;
+  dayOfMonth: number | null;
+  targetDate: string | null;
+  targetTime: string | null;
+  priority: RoutinePriority;
+  active: boolean;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveRoutineRequest {
+  title: string;
+  category: string;
+  scheduleType: RoutineScheduleType;
+  daysOfWeek?: string | null;
+  dayOfMonth?: number | null;
+  targetDate?: string | null;
+  targetTime?: string | null;
+  priority: RoutinePriority;
+  active?: boolean;
+  notes?: string | null;
+}
+
+export interface TodayRoutinesResponse {
+  dateCuiaba: string;
+  routines: DailyRoutine[];
+}
+
+export interface BackupHistoryItem {
+  id: number;
+  backupDate: string;
+  fileName: string;
+  sizeBytes: number;
+  remoteSynced: boolean;
+  verifiedRestore: boolean;
+  status: "SUCCESS" | "LOCAL_ONLY" | "FAILED";
+  details: string | null;
+  createdAt: string;
+}
+
 export class CoreOfflineError extends Error {
   constructor(message = "Nucleo offline: 01-cloud-core inacessivel no momento.") {
     super(message);
@@ -283,6 +375,7 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   auth?: boolean;
+  allowEmpty?: boolean;
   signal?: AbortSignal;
 };
 
@@ -299,7 +392,7 @@ async function parseJsonSafe(res: Response): Promise<unknown> {
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, auth = true, signal } = opts;
+  const { method = "GET", body, auth = true, allowEmpty = false, signal } = opts;
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
@@ -331,6 +424,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const parsed = await parseJsonSafe(response);
 
   if (response.ok) {
+    if (allowEmpty && (response.status === 204 || parsed === null)) {
+      return undefined as T;
+    }
     if (parsed === null) {
       throw new CoreOfflineError("Resposta invalida do proxy ou nucleo offline.");
     }
@@ -470,5 +566,50 @@ export const hudApi = {
 
   getTelegramStatus(signal?: AbortSignal): Promise<TelegramStatusSnapshot> {
     return request<TelegramStatusSnapshot>("/api/integrations/telegram/status", { signal });
+  },
+
+  listPersonas(signal?: AbortSignal): Promise<PersonaProfile[]> {
+    return request<PersonaProfile[]>("/api/personas", { signal });
+  },
+
+  getPersona(slug: string, signal?: AbortSignal): Promise<PersonaProfile> {
+    return request<PersonaProfile>(`/api/personas/${encodeURIComponent(slug)}`, { signal });
+  },
+
+  updatePersona(slug: string, payload: UpdatePersonaProfileRequest): Promise<PersonaProfile> {
+    return request<PersonaProfile>(`/api/personas/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      body: payload,
+    });
+  },
+
+  resetPersona(slug: string): Promise<PersonaProfile> {
+    return request<PersonaProfile>(`/api/personas/${encodeURIComponent(slug)}/reset`, {
+      method: "POST",
+    });
+  },
+
+  listRoutines(signal?: AbortSignal): Promise<DailyRoutine[]> {
+    return request<DailyRoutine[]>("/api/routines", { signal });
+  },
+
+  listTodayRoutines(signal?: AbortSignal): Promise<TodayRoutinesResponse> {
+    return request<TodayRoutinesResponse>("/api/routines/today", { signal });
+  },
+
+  createRoutine(payload: SaveRoutineRequest): Promise<DailyRoutine> {
+    return request<DailyRoutine>("/api/routines", { method: "POST", body: payload });
+  },
+
+  updateRoutine(id: number, payload: SaveRoutineRequest): Promise<DailyRoutine> {
+    return request<DailyRoutine>(`/api/routines/${id}`, { method: "PUT", body: payload });
+  },
+
+  deleteRoutine(id: number): Promise<void> {
+    return request<void>(`/api/routines/${id}`, { method: "DELETE", allowEmpty: true });
+  },
+
+  listBackups(signal?: AbortSignal): Promise<BackupHistoryItem[]> {
+    return request<BackupHistoryItem[]>("/api/backups", { signal });
   },
 };

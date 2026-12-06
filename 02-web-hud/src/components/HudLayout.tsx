@@ -6,6 +6,7 @@ import {
   LogOut,
   MessageSquare,
   RefreshCw,
+  SlidersHorizontal,
   Swords,
   WifiOff,
 } from "lucide-react";
@@ -14,7 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { type PersonaMode, usePersona } from "../context/PersonaThemeContext";
 import { StatusPill } from "./StatusPill";
 
-export type HudTab = "chat" | "debate" | "quotas" | "briefings";
+export type HudTab = "chat" | "debate" | "quotas" | "briefings" | "jarvis";
 
 interface HudLayoutProps {
   activeTab: HudTab;
@@ -31,6 +32,7 @@ const TABS: Array<{ id: HudTab; label: string; shortLabel: string; icon: React.R
   { id: "debate", label: "Arena Debate", shortLabel: "Arena", icon: <Swords className="h-4 w-4" /> },
   { id: "quotas", label: "Cotas & PC", shortLabel: "Cotas", icon: <Activity className="h-4 w-4" /> },
   { id: "briefings", label: "Briefings & Inbox", shortLabel: "Briefings", icon: <Inbox className="h-4 w-4" /> },
+  { id: "jarvis", label: "Perfil J.A.R.V.I.S.", shortLabel: "Perfil", icon: <SlidersHorizontal className="h-4 w-4" /> },
 ];
 
 const PERSONAS: PersonaMode[] = ["JARVIS", "ULTRON", "VISAO"];
@@ -191,7 +193,7 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">{children}</main>
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-4 border-t border-slate-800 bg-slate-950/95 backdrop-blur md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-slate-800 bg-slate-950/95 backdrop-blur md:hidden"
         aria-label="Navegacao mobile"
       >
         {TABS.map((tab) => {
