@@ -66,6 +66,10 @@ app:
     gemini-retry-backoff-ms: ${GEMINI_RETRY_BACKOFF_MS:300}
     groq-api-key: ${GROQ_API_KEY:}
     local-worker-url: ${LOCAL_WORKER_URL:http://127.0.0.1:8000}
+    local-worker-generate-timeout-seconds: ${LOCAL_WORKER_GENERATE_TIMEOUT_SECONDS:65}
+    local-worker-embed-timeout-seconds: ${LOCAL_WORKER_EMBED_TIMEOUT_SECONDS:20}
+    local-worker-default-model: ${LOCAL_WORKER_DEFAULT_MODEL:qwen2.5-coder:7b}
+    local-worker-embed-model: ${LOCAL_WORKER_EMBED_MODEL:nomic-embed-text:latest}
   scheduler:
     enabled: ${APP_SCHEDULER_ENABLED:true}
     catchup-interval-ms: 300000
