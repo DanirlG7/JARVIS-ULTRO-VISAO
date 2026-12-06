@@ -7,11 +7,14 @@ import com.danirlg7.core.ai.GeminiClient;
 import com.danirlg7.core.api.ResourceNotFoundException;
 import com.danirlg7.core.finops.NoEligibleProviderException;
 import com.danirlg7.core.finops.Persona;
+import com.danirlg7.core.finops.QuotaSummary;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
 import com.danirlg7.core.finops.RoutingDecision;
 import com.danirlg7.core.finops.RoutingRequest;
+import com.danirlg7.core.integrations.telegram.TelegramNotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
@@ -76,6 +79,7 @@ public class AiExecutionService {
     private final ChatMessageRepository messageRepo;
     private final UserOverrideRepository overrideRepo;
     private final Clock clock;
+    private final TelegramNotificationService telegramNotifier;
 
     public AiExecutionService(
             ResourceQuotaGovernor governor,
@@ -87,6 +91,21 @@ public class AiExecutionService {
             UserOverrideRepository overrideRepo,
             Clock clock
     ) {
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock, null);
+    }
+
+    @Autowired
+    public AiExecutionService(
+            ResourceQuotaGovernor governor,
+            PersonaRouter personaRouter,
+            GeminiClient geminiClient,
+            DualDebateEngine debateEngine,
+            ChatConversationRepository conversationRepo,
+            ChatMessageRepository messageRepo,
+            UserOverrideRepository overrideRepo,
+            Clock clock,
+            TelegramNotificationService telegramNotifier
+    ) {
         this.governor = governor;
         this.personaRouter = personaRouter;
         this.geminiClient = geminiClient;
@@ -95,6 +114,7 @@ public class AiExecutionService {
         this.messageRepo = messageRepo;
         this.overrideRepo = overrideRepo;
         this.clock = clock;
+        this.telegramNotifier = telegramNotifier;
     }
 
     public AskCommandResult ask(
@@ -260,14 +280,29 @@ public class AiExecutionService {
                     result.httpStatus(),
                     result.rateLimited429Count()
             );
+
+            boolean burnAlert = decision.burnRateAlert();
+            String warningMessage = decision.warningMessage();
+            if (!burnAlert) {
+                QuotaSummary postCallAlert = governor.findBurnRateAlert(providerName).orElse(null);
+                if (postCallAlert != null) {
+                    burnAlert = true;
+                    warningMessage = "Alerta FinOps: cota >= 80% em " + providerName
+                            + " (" + Math.round(postCallAlert.utilizationRatio() * 100.0) + "%)";
+                }
+            }
+            if (burnAlert && telegramNotifier != null) {
+                telegramNotifier.notifyBurnRateAlert(providerName, warningMessage);
+            }
+
             traces.add(new CallTrace(
                     persona,
                     providerName,
                     result.tokensIn(),
                     result.tokensOut(),
                     result.latencyMs(),
-                    decision.burnRateAlert(),
-                    decision.warningMessage()
+                    burnAlert,
+                    warningMessage
             ));
             return result.content();
         } catch (AiProviderException ex) {

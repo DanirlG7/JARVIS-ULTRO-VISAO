@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 
@@ -230,6 +231,17 @@ public class ResourceQuotaGovernor {
                 .sorted(Comparator.comparing(AiProviderPool::getProviderName))
                 .map(p -> toQuotaSummary(p, now))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<QuotaSummary> findBurnRateAlert(String providerName) {
+        if (providerName == null || providerName.isBlank()) {
+            return Optional.empty();
+        }
+        Instant now = clock.instant();
+        return providerRepo.findByProviderName(providerName)
+                .map(p -> toQuotaSummary(p, now))
+                .filter(QuotaSummary::burnRateAlert);
     }
 
     public synchronized boolean isLocalNodeOnline() {

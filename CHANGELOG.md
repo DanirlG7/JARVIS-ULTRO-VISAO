@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.9.0] - 2026-12-06
+### Adicionado / Validado (Sprint 6 — `sprint/6-telegram`, mini-sprint Telegram)
+- **Integração Telegram (`01-cloud-core/integrations/telegram/`, `ADR-015`):** implementados `TelegramProperties`, `TelegramClient`, `TelegramClientException`, `TelegramNotificationService`, `TelegramBotService`, `TelegramPollingRunner` e `TelegramController` usando *long polling* autenticado (`POST /bot<TOKEN>/getUpdates`) e `sendMessage` HTTPS em texto puro com fragmentação automática (`<= 4000` chars).
+- **Segurança e Isolamento (`Regra 2`, `ADR-008`, `ADR-015`):** comandos aceitos exclusivamente do `TELEGRAM_CHAT_ID` numérico configurado (`MessageDigest.isEqual` em tempo constante, ignorando mensagens de bots e outros chats), sanitização de `/bot<TOKEN>` e padrão de tokens em `TelegramClient` e `UniformErrorHandler`, *backoff* limitado a `60s` em erros de polling, *thread pool* dedicada no `SchedulerConfig` (`poolSize=3`) e rotas administrativas `GET /api/integrations/telegram/status` e `POST /api/integrations/telegram/test` protegidas por JWT `ADMIN` sem expor segredos.
+- **Alertas Proativos e Chat Rápido:** `BriefingService` envia automaticamente briefings (`06:30`), fechamentos (`22:30`) e *catch-ups* recém-gerados/forçados (`notifyTelegram=false` no `/briefing` para evitar eco); `AiExecutionService` e `ResourceQuotaGovernor` disparam alerta de *burn rate* (`>= 80%`) deduplicado 1x por provedor/dia (`America/Cuiaba`). Comandos suportados no bot: `/start`, `/help`, `/status`, `/quotas`, `/briefing [morning|closing]`, `/jarvis`, `/ultron`, `/visao`, `/debate`, `/novo` e texto livre para a persona ativa.
+- **Compose e Configuração (`.env.example`, `docker-compose.cloud.yml`, `application.yml`):** adicionadas variáveis opcionais `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` e `TELEGRAM_POLLING_ENABLED` sem alterar `scripts/init.sql` (`ddl-auto: validate`) nem expor novas portas públicas.
+- **Verificação:** `.\mvnw.cmd -o clean package` com **74/74 testes passando** (12 novos testes cobrindo `MockRestServiceServer`, vazamento de token, autorização de `chat_id`, comandos, *backoff*, deduplicação de *burn rate*, entrega de briefing e endpoints `401`/`200`/`502`/`503`) e `docker compose config --services` validado com `--env-file .env.example`. Aguarda configuração de `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` no `.env` e teste ao vivo pelo usuário.
+
 ## [0.8.0] - 2026-12-06
 ### Adicionado / Ajustado (Sprint 5A — `sprint/5-hud-briefing`, backend-only)
 - **Adiamento da Sprint 5B (`02-web-hud`, `ADR-014`):** por decisão explícita do usuário, o módulo `02-web-hud/` (Web/PWA/App mobile) foi adiado para etapa futura (`Sprint 5B`), permanecendo apenas `02-web-hud/.gitkeep` e mantendo `docker-compose.pc.yml`, `.env.example`, `.gitignore` e `scripts/setup-b1.ps1` estritamente em `127.0.0.1:8080` (`ADR-008`).

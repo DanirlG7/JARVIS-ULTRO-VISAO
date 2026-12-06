@@ -27,3 +27,6 @@ app:
     gemini-retry-backoff-ms: 0
   scheduler:
     enabled: false
+  telegram:
+    enabled: false
+    polling-enabled: false
