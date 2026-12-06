@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.7.0] - 2026-12-06
+### Adicionado / Validado (Sprint 4 — `sprint/4-deploy-backup`)
+- **Deploy Oracle + Plano B1 (`scripts/deploy-oracle.sh`, `ADR-013`):** suporte ao fluxo padrão `--oracle` (Template 11.12 com *preflight* contra placeholders, empacotamento limpo excluindo `01-cloud-core/target/`, `.venv/` e `backups/`, `chmod 600 .env` e `crontab` `03:00`) + modo `--b1` local (`docker-compose.cloud.yml` + `docker-compose.pc.yml`, healthcheck `127.0.0.1:8080/api/health`) e `.gitattributes` fixando `eol=lf` em `*.sh` e `*.sql`.
+- **Backup Atômico e `rclone` Obrigatório (`scripts/backup.sh`):** dump em `.tmp` com validação `gzip -t`, retenção local de 7 dias, leitura segura de `.env` sem expandir `$`/`$$` de hashes bcrypt, detecção automática de `rclone.exe` em `%LOCALAPPDATA%\Microsoft\WinGet\Links`, falha explícita sem `rclone`/`RCLONE_REMOTE` (`ADR-008`, bypass apenas com `--local-only`) e modo `--verify-restore` em contêiner descartável.
+- **Setup B1 e Tailscale Funnel (`scripts/setup-b1.ps1`):** criação da tarefa agendada `UltronBackup` (`03:00` diário), configuração do Tailscale Funnel (`443`) por allowlist pública (`/api/ask`, `/api/auth`, `/api/debate`, `/api/health`, `/api/quotas` — mantendo `/` e `/api/internal/*` fora da borda pública) e flag `-ResetFunnelOnly` para desligamento limpo.
+- **Verificação:** `bash -n`, AST PowerShell (`0` erros), `--dry-run --env-file .env.example` (`--oracle` e `--b1`), execução real de `./scripts/backup.sh` com dump `ultron_2026-12-06.sql.gz` (`4085` bytes) enviado ao remote `rclone` (`backup:ultron-backups`) e **teste real de restore em banco limpo (`--verify-restore`)** validando `vector 0.8.7`, **`10` tabelas** e **`18` linhas** em `ai_providers_pool`. Teste externo 4G no Tailscale Funnel adiado por decisão do usuário para priorizar uso local (Funnel resetado com `AllowFunnel=False`); deploy real na Oracle mantido pronto aguardando desbloqueio de conta (`0.3`).
+
 ## [0.6.0] - 2026-12-04
 ### Adicionado / Validado (Sprint 3 — `sprint/3-local-worker`)
 - **Contrato e Worker Local (`03-local-worker/`):** contrato JSON prévio em `docs/CONTRATO_WORKER_OLLAMA.md`; servidor FastAPI em `03-local-worker/app/main.py` (**Regra 9:** `app = FastAPI(title="ultron-local-worker", lifespan=lifespan)`), fail-fast de `WORKER_API_KEY` e autenticação via `secrets.compare_digest`, além de `.env.example`.
