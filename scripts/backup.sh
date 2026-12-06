@@ -10,15 +10,18 @@ DB_NAME="${BACKUP_DB_NAME:-jarvis_ultron}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
 LOCAL_ONLY=false
 DRY_RUN=false
+VERIFY_RESTORE=false
+RESTORE_TARGET_FILE=""
 
 usage() {
   cat <<'EOF'
-Uso: ./scripts/backup.sh [--env-file ARQUIVO] [--container NOME] [--db NOME] [--local-only] [--dry-run]
-  --env-file PATH   Arquivo .env (padrao: .env)
-  --container NOME  Container Postgres (padrao: ultron-db)
-  --db NOME         Nome do banco (padrao: jarvis_ultron)
-  --local-only      Nao envia para rclone (apenas diagnostico manual; ADR-008 exige rclone em producao/B1)
-  --dry-run         Valida pre-requisitos sem gerar dump ou apagar arquivos
+Uso: ./scripts/backup.sh [--env-file ARQUIVO] [--container NOME] [--db NOME] [--local-only] [--dry-run] [--verify-restore [ARQUIVO]]
+  --env-file PATH          Arquivo .env (padrao: .env)
+  --container NOME         Container Postgres (padrao: ultron-db)
+  --db NOME                Nome do banco (padrao: jarvis_ultron)
+  --local-only             Nao envia para rclone (apenas diagnostico manual; ADR-008 exige rclone em producao/B1)
+  --dry-run                Valida pre-requisitos sem gerar dump ou apagar arquivos
+  --verify-restore [FILE]  Testa restore do backup mais recente (ou FILE) em container limpo temporario
 EOF
 }
 
@@ -35,6 +38,14 @@ while [ "$#" -gt 0 ]; do
       DB_NAME="$2"; shift 2 ;;
     --local-only) LOCAL_ONLY=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
+    --verify-restore)
+      VERIFY_RESTORE=true
+      if [ "$#" -ge 2 ] && [[ "$2" != --* ]]; then
+        RESTORE_TARGET_FILE="$2"
+        shift 2
+      else
+        shift
+      fi ;;
     -h|--help) usage; exit 0 ;;
     *) echo "ERRO: argumento desconhecido: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -80,7 +91,7 @@ if ! command -v rclone >/dev/null 2>&1 && [ -n "${LOCALAPPDATA:-}" ]; then
   fi
 fi
 
-if [ "$LOCAL_ONLY" = false ]; then
+if [ "$VERIFY_RESTORE" = false ] && [ "$LOCAL_ONLY" = false ]; then
   if ! command -v rclone >/dev/null 2>&1; then
     echo "ERRO: rclone nao encontrado. Instale o rclone e configure o remote (ADR-008), ou use --local-only para diagnostico." >&2
     exit 1
@@ -92,6 +103,60 @@ if [ "$LOCAL_ONLY" = false ]; then
 fi
 
 DIR="${BACKUP_DIR:-$(pwd)/backups}"
+
+if [ "$VERIFY_RESTORE" = true ]; then
+  command -v gunzip >/dev/null 2>&1 || { echo "ERRO: gunzip nao encontrado no PATH." >&2; exit 1; }
+  if [ -z "$RESTORE_TARGET_FILE" ]; then
+    RESTORE_TARGET_FILE=$(ls -1t "$DIR"/ultron_*.sql.gz 2>/dev/null | head -n 1 || true)
+  fi
+  [ -n "$RESTORE_TARGET_FILE" ] && [ -f "$RESTORE_TARGET_FILE" ] || {
+    echo "ERRO: nenhum arquivo ultron_*.sql.gz encontrado para testar restore em '$DIR'." >&2
+    exit 1
+  }
+  gzip -t "$RESTORE_TARGET_FILE" || { echo "ERRO: arquivo '$RESTORE_TARGET_FILE' falhou em gzip -t." >&2; exit 1; }
+
+  RESTORE_CONTAINER="ultron-db-restore-test"
+  cleanup_restore() {
+    MSYS_NO_PATHCONV=1 docker rm -f -v "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
+  }
+  trap cleanup_restore EXIT
+  cleanup_restore
+
+  if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] Restore validado para arquivo=$(basename "$RESTORE_TARGET_FILE"), db=$DB_NAME"
+    exit 0
+  fi
+
+  echo "[restore-test] Subindo banco limpo temporario '$RESTORE_CONTAINER'..."
+  MSYS_NO_PATHCONV=1 docker run -d --name "$RESTORE_CONTAINER" \
+    -e POSTGRES_DB="$DB_NAME" \
+    -e POSTGRES_USER="$DB_USER" \
+    -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+    pgvector/pgvector:pg16 >/dev/null
+
+  READY=false
+  for _ in $(seq 1 30); do
+    if MSYS_NO_PATHCONV=1 docker exec -e PGPASSWORD="$DB_PASSWORD" "$RESTORE_CONTAINER" \
+      psql -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; then
+      READY=true
+      break
+    fi
+    sleep 1
+  done
+  [ "$READY" = true ] || { echo "ERRO: banco temporario nao ficou pronto em 30s." >&2; exit 1; }
+
+  echo "[restore-test] Restaurando '$(basename "$RESTORE_TARGET_FILE")'..."
+  gunzip -c "$RESTORE_TARGET_FILE" | MSYS_NO_PATHCONV=1 docker exec -i -e PGPASSWORD="$DB_PASSWORD" "$RESTORE_CONTAINER" \
+    psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" >/dev/null
+
+  echo "[restore-test] Validando extensoes, tabelas e seeds:"
+  MSYS_NO_PATHCONV=1 docker exec -e PGPASSWORD="$DB_PASSWORD" "$RESTORE_CONTAINER" \
+    psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" \
+    -c "\dx" -c "\dt" -c "SELECT count(*) AS pool_rows FROM ai_providers_pool;"
+  echo "[restore-test] Restore em banco limpo concluido com sucesso."
+  exit 0
+fi
+
 mkdir -p "$DIR"
 STAMP="${BACKUP_STAMP:-$(date +%F)}"
 FILE="$DIR/ultron_${STAMP}.sql.gz"
