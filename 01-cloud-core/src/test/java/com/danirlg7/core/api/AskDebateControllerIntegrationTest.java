@@ -3,6 +3,7 @@ package com.danirlg7.core.api;
 import com.danirlg7.core.ai.AiGenerationResult;
 import com.danirlg7.core.ai.AiProviderException;
 import com.danirlg7.core.ai.GeminiClient;
+import com.danirlg7.core.ai.LocalWorkerOllamaClient;
 import com.danirlg7.core.finops.AiProviderPool;
 import com.danirlg7.core.finops.AiProviderPoolRepository;
 import com.danirlg7.core.finops.AiTokenLedger;
@@ -96,6 +97,9 @@ class AskDebateControllerIntegrationTest {
 
     @MockitoBean
     private GeminiClient geminiClient;
+
+    @MockitoBean
+    private LocalWorkerOllamaClient localWorkerOllamaClient;
 
     @BeforeEach
     void setUp() {
@@ -305,7 +309,7 @@ class AskDebateControllerIntegrationTest {
     }
 
     @Test
-    void lowComplexityWithLocalAndGroqActiveRoutesToGoogleAndSensitiveBlocksWithoutLocalClient() throws Exception {
+    void lowComplexityRoutesToLocalWhenOnlineFallsBackToGoogleWhenOfflineAndSensitiveIsFailClosed() throws Exception {
         Instant reset = Instant.now().plus(1, ChronoUnit.DAYS);
         providerRepo.save(new AiProviderPool(
                 "ollama-qwen-7b", ProviderTier.LOCAL, null, null, null, null, ProviderStatus.ACTIVE, reset
@@ -316,10 +320,12 @@ class AskDebateControllerIntegrationTest {
         heartbeatRepo.save(new NodeHeartbeat("pc-cuiaba", "IDLE", Instant.now()));
 
         String token = authenticateAndGetToken();
+        when(localWorkerOllamaClient.generateWithMetadata(eq("ollama-qwen-7b"), eq(Persona.JARVIS), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult("ollama-qwen-7b", "qwen2.5-coder:7b", "Resposta local ok", 18, 9, 55, 1, 200, 0));
         when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "Rota Google ok", 12, 8, 40, 1, 200, 0));
 
-        // Nao sensivel em LOW na Sprint 2 ainda nao usa ollama/groq sem cliente implementado; usa google:*
+        // 1) Nao sensivel em LOW com worker online usa ollama-qwen-7b local (groq segue fora ate cliente proprio)
         mockMvc.perform(post("/api/ask")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -327,17 +333,70 @@ class AskDebateControllerIntegrationTest {
                                 {"persona":"JARVIS","message":"Resumo rapido","complexity":"LOW","sensitive":false}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.provider").value("google:gemini-3.5-flash-lite"));
+                .andExpect(jsonPath("$.provider").value("ollama-qwen-7b"))
+                .andExpect(jsonPath("$.reply").value("Resposta local ok"));
 
-        // Dado sensivel exige estritamente LOCAL e retorna 503 se nenhum cliente LOCAL estiver habilitado (ADR-011)
+        // 2) Dado sensivel em NORMAL usa estritamente ollama-qwen-7b e nunca chama GeminiClient
         mockMvc.perform(post("/api/ask")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"persona":"JARVIS","message":"Fatura confidencial","complexity":"LOW","sensitive":true}
+                                {"persona":"JARVIS","message":"Fatura confidencial","complexity":"NORMAL","sensitive":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("ollama-qwen-7b"));
+
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+
+        // 3) Se worker entrar em GAMING/offline e responder 503 para dado sensivel, falha fechado (503) sem fallback para Google
+        when(localWorkerOllamaClient.generateWithMetadata(eq("ollama-qwen-7b"), eq(Persona.JARVIS), anyString(), anyString()))
+                .thenThrow(new AiProviderException("Worker Ollama local indisponivel", "ollama-qwen-7b", 503, false, 1, 0, 20, null));
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Outro dado sensivel","complexity":"NORMAL","sensitive":true}
                                 """))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503));
+
+        verify(geminiClient, never()).generateWithMetadata(anyString(), any(), anyString(), anyString());
+
+        // 4) Com no local em GAMING, nao sensivel em LOW faz fallback para Google, mas dado sensivel (mesmo CRITICAL) bloqueia em 503
+        heartbeatRepo.deleteAll();
+        heartbeatRepo.save(new NodeHeartbeat("pc-cuiaba", "GAMING", Instant.now()));
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"JARVIS","message":"Pergunta nao sensivel durante jogo","complexity":"LOW","sensitive":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("google:gemini-3.5-flash-lite"));
+
+        mockMvc.perform(post("/api/ask")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"persona":"ULTRON","message":"Segredo durante jogo","complexity":"CRITICAL","sensitive":true}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
+
+        // 5) Debate sensivel com no offline falha fechado (503) sem tocar no GeminiClient
+        mockMvc.perform(post("/api/debate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idea":"Decisao financeira sigilosa","sensitive":true}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
+
+        // Apenas a chamada nao-sensivel (item 4) atingiu o GeminiClient
+        verify(geminiClient).generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString());
     }
 
     @Test

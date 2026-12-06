@@ -1,0 +1,98 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { hudApi, type QuotasResponse } from "./api/client";
+import { HudLayout, type HudTab } from "./components/HudLayout";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { PersonaProvider } from "./context/PersonaThemeContext";
+import { ArenaDebatePage } from "./pages/ArenaDebatePage";
+import { BriefingsInboxPage } from "./pages/BriefingsInboxPage";
+import { HomeChatPage } from "./pages/HomeChatPage";
+import { LoginPage } from "./pages/LoginPage";
+import { QuotasPage } from "./pages/QuotasPage";
+
+const AuthenticatedShell: React.FC = () => {
+  const { handleApiError } = useAuth();
+  const [activeTab, setActiveTab] = useState<HudTab>("chat");
+  const [quotasData, setQuotasData] = useState<QuotasResponse | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const refreshTelemetry = useCallback(async () => {
+    try {
+      const [quotas, inbox] = await Promise.all([
+        hudApi.getQuotas(),
+        hudApi.listInbox(),
+      ]);
+      setQuotasData(quotas);
+      setPendingCount(inbox.filter((item) => !item.acknowledged).length);
+    } catch (err) {
+      handleApiError(err);
+    }
+  }, [handleApiError]);
+
+  useEffect(() => {
+    void refreshTelemetry();
+    const timer = window.setInterval(() => {
+      void refreshTelemetry();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [refreshTelemetry]);
+
+  return (
+    <HudLayout
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      localOnline={quotasData?.localOnline ?? null}
+      nodes={quotasData?.nodes ?? []}
+      serverTimeCuiaba={quotasData?.serverTimeCuiaba ?? null}
+      pendingCount={pendingCount}
+    >
+      {activeTab === "chat" && (
+        <HomeChatPage
+          localOnline={quotasData?.localOnline ?? null}
+          onRefreshTelemetry={() => void refreshTelemetry()}
+        />
+      )}
+      {activeTab === "debate" && (
+        <ArenaDebatePage
+          localOnline={quotasData?.localOnline ?? null}
+          onRefreshTelemetry={() => void refreshTelemetry()}
+        />
+      )}
+      {activeTab === "quotas" && (
+        <QuotasPage quotasData={quotasData} onQuotasUpdated={setQuotasData} />
+      )}
+      {activeTab === "briefings" && (
+        <BriefingsInboxPage onPendingCountChange={setPendingCount} />
+      )}
+    </HudLayout>
+  );
+};
+
+const RootRouter: React.FC = () => {
+  const { session, initializing } = useAuth();
+
+  if (initializing) {
+    return (
+      <div className="hud-grid-bg flex min-h-screen items-center justify-center font-mono text-xs text-slate-400">
+        Inicializando telemetria do HUD...
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginPage />;
+  }
+
+  return <AuthenticatedShell />;
+};
+
+export function App() {
+  return (
+    <PersonaProvider>
+      <AuthProvider>
+        <RootRouter />
+      </AuthProvider>
+    </PersonaProvider>
+  );
+}
+
+export default App;

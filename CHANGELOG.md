@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.10.0] - 2026-12-06
+### Adicionado / Validado (Sprint 5B — `sprint/5-hud-frontend`, `LocalWorkerOllamaClient` + `02-web-hud/` + `ADR-016`)
+- **`LocalWorkerOllamaClient` (`01-cloud-core/ai/`, `ADR-010`, `ADR-011`, `ADR-016`):** implementado cliente HTTP autenticado com `X-API-Key` para `POST ${LOCAL_WORKER_URL}/ollama/generate` e `/ollama/embed` (`AiEmbeddingResult`), com allowlist estrita (`qwen2.5-coder:7b` / `nomic-embed-text:latest`), timeouts independentes (`65s`/`20s`) e sanitização de segredos em logs/exceções. Integrado ao `AiExecutionService` com bloqueio estrito **fail-closed** para `sensitive=true` (roteando somente para `ollama-qwen-7b`, sem fallback para `FREE_POOL` ou `manual-handoff`) e suporte a roteamento `LOW` local quando online.
+- **`ADR-016` (`docs/DECISOES.md`):** formalizado escopo da Sprint 5B exclusivamente em `127.0.0.1` (`localhost`) + proxy Vite (deixando Tailscale Serve privado e Vercel/Oracle para etapa posterior), ponte `LocalWorkerOllamaClient` *fail-closed* e versão oficial do Python **`3.13.9`** no `03-local-worker`.
+- **Frontend `02-web-hud/` (React `18` + TypeScript + Tailwind CSS + Vite `5` + `vite-plugin-pwa`):**
+  - `vite.config.ts` travado em `127.0.0.1` (`5173` dev / `4173` preview) com proxy `/api` -> `http://127.0.0.1:8080` (removendo cabeçalho `Origin` para manter fluxo *same-origin* sem abrir CORS) e `manifest.webmanifest` / service worker PWA (excluindo `/api/` do cache de navegação).
+  - `PersonaThemeContext` (`Template 11.14`), `AuthContext` (JWT em memória + `sessionStorage`, detecção graciosa de `"Núcleo offline"`), `LoginPage`, `HomeChatPage` (histórico `/api/conversations`, complexidade e toggle `"Dado sensível (somente local)"`), `ArenaDebatePage` (`Opção A`, `Opção B`, `Síntese`, `Ignorar` -> `POST /api/overrides` e marcação `failedLater`), `QuotasPage` (estado do PC local, Telegram e `ai_providers_pool` respeitando `dailyTokenLimitInformed=false`) e `BriefingsInboxPage` (briefings `06:30`/`22:30` Cuiabá, badge `CATCH-UP`, `ACK` e inbox).
+- **Verificação:** `.\mvnw.cmd -o clean package` com **`80/80` testes Java passando**; `02-web-hud`: `tsc -b && vite build` (bundle + SW PWA gerados), `npm test` (`vitest run`) com **`4/4` testes passando** e smoke test real do servidor Vite `127.0.0.1:5173` validando proxy `/api/health` com remoção de `Origin`.
+
 ## [0.9.0] - 2026-12-06
 ### Adicionado / Validado (Sprint 6 — `sprint/6-telegram`, mini-sprint Telegram)
 - **Integração Telegram (`01-cloud-core/integrations/telegram/`, `ADR-015`):** implementados `TelegramProperties`, `TelegramClient`, `TelegramClientException`, `TelegramNotificationService`, `TelegramBotService`, `TelegramPollingRunner` e `TelegramController` usando *long polling* autenticado (`POST /bot<TOKEN>/getUpdates`) e `sendMessage` HTTPS em texto puro com fragmentação automática (`<= 4000` chars).

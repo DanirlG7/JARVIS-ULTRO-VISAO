@@ -4,6 +4,7 @@ import com.danirlg7.core.ai.AiClient;
 import com.danirlg7.core.ai.AiGenerationResult;
 import com.danirlg7.core.ai.AiProviderException;
 import com.danirlg7.core.ai.GeminiClient;
+import com.danirlg7.core.ai.LocalWorkerOllamaClient;
 import com.danirlg7.core.api.ResourceNotFoundException;
 import com.danirlg7.core.finops.NoEligibleProviderException;
 import com.danirlg7.core.finops.Persona;
@@ -11,6 +12,7 @@ import com.danirlg7.core.finops.QuotaSummary;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
 import com.danirlg7.core.finops.RoutingDecision;
 import com.danirlg7.core.finops.RoutingRequest;
+import com.danirlg7.core.finops.SensitiveDataLocalRequiredException;
 import com.danirlg7.core.integrations.telegram.TelegramNotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +34,9 @@ public class AiExecutionService {
 
     private static final Logger log = LoggerFactory.getLogger(AiExecutionService.class);
     private static final Set<String> ALLOWED_COMPLEXITIES = Set.of("LOW", "NORMAL", "MEDIUM", "CRITICAL");
-    private static final Set<String> SPRINT2_NON_SENSITIVE_PROVIDERS = Set.of("google:");
+    private static final Set<String> SUPPORTED_EXTERNAL_PREFIXES = Set.of("google:");
+    private static final Set<String> SUPPORTED_ALL_PREFIXES = Set.of("google:", "ollama-");
+    private static final Set<String> SENSITIVE_LOCAL_PREFIXES = Set.of("ollama-");
 
     public record AskCommandResult(
             Long conversationId,
@@ -74,6 +78,7 @@ public class AiExecutionService {
     private final ResourceQuotaGovernor governor;
     private final PersonaRouter personaRouter;
     private final GeminiClient geminiClient;
+    private final LocalWorkerOllamaClient localWorkerOllamaClient;
     private final DualDebateEngine debateEngine;
     private final ChatConversationRepository conversationRepo;
     private final ChatMessageRepository messageRepo;
@@ -91,7 +96,21 @@ public class AiExecutionService {
             UserOverrideRepository overrideRepo,
             Clock clock
     ) {
-        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock, null);
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock, null, null);
+    }
+
+    public AiExecutionService(
+            ResourceQuotaGovernor governor,
+            PersonaRouter personaRouter,
+            GeminiClient geminiClient,
+            DualDebateEngine debateEngine,
+            ChatConversationRepository conversationRepo,
+            ChatMessageRepository messageRepo,
+            UserOverrideRepository overrideRepo,
+            Clock clock,
+            TelegramNotificationService telegramNotifier
+    ) {
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock, telegramNotifier, null);
     }
 
     @Autowired
@@ -104,7 +123,8 @@ public class AiExecutionService {
             ChatMessageRepository messageRepo,
             UserOverrideRepository overrideRepo,
             Clock clock,
-            TelegramNotificationService telegramNotifier
+            TelegramNotificationService telegramNotifier,
+            LocalWorkerOllamaClient localWorkerOllamaClient
     ) {
         this.governor = governor;
         this.personaRouter = personaRouter;
@@ -115,6 +135,7 @@ public class AiExecutionService {
         this.overrideRepo = overrideRepo;
         this.clock = clock;
         this.telegramNotifier = telegramNotifier;
+        this.localWorkerOllamaClient = localWorkerOllamaClient;
     }
 
     public AskCommandResult ask(
@@ -240,14 +261,27 @@ public class AiExecutionService {
             throw new IllegalStateException("Falha ao ler arquivo de prompt para " + persona.name(), ex);
         }
 
+        if (sensitive && localWorkerOllamaClient == null) {
+            throw new SensitiveDataLocalRequiredException(
+                    "Dados sensiveis exigem Ollama local ativo; cliente local indisponivel"
+            );
+        }
+
         int estimatedTokens = Math.max(1, (systemPrompt.length() + prompt.length()) / 4);
-        Set<String> supportedPrefixes = sensitive ? Set.of() : SPRINT2_NON_SENSITIVE_PROVIDERS;
+        Set<String> supportedPrefixes = sensitive
+                ? SENSITIVE_LOCAL_PREFIXES
+                : (localWorkerOllamaClient != null ? SUPPORTED_ALL_PREFIXES : SUPPORTED_EXTERNAL_PREFIXES);
         RoutingDecision decision = governor.selectRouting(
                 RoutingRequest.of(complexity, sensitive, estimatedTokens, 1, supportedPrefixes)
         );
         String providerName = decision.providerName();
 
         if (ResourceQuotaGovernor.MANUAL_HANDOFF_PROVIDER.equals(providerName)) {
+            if (sensitive) {
+                throw new SensitiveDataLocalRequiredException(
+                        "Dados sensiveis nao podem usar manual-handoff externo"
+                );
+            }
             governor.recordExecution(providerName, persona, 0, 0, 0, 1, 200, 0);
             String handoffText = "[MANUAL HANDOFF - " + persona.name() + "] "
                     + "Tarefa critica encaminhada para execucao manual no Gemini/Antigravity.\n"
@@ -264,12 +298,24 @@ public class AiExecutionService {
             return handoffText;
         }
 
-        if (!providerName.startsWith("google:")) {
-            throw new NoEligibleProviderException("Provedor ainda nao habilitado na Sprint 2: " + providerName);
+        if (sensitive && !isLocalOllamaProvider(providerName)) {
+            throw new SensitiveDataLocalRequiredException(
+                    "Dados sensiveis exigem provedor Ollama local (ADR-011)"
+            );
         }
 
         try {
-            AiGenerationResult result = geminiClient.generateWithMetadata(providerName, persona, systemPrompt, prompt);
+            AiGenerationResult result;
+            if (providerName.startsWith("google:")) {
+                result = geminiClient.generateWithMetadata(providerName, persona, systemPrompt, prompt);
+            } else if (isLocalOllamaProvider(providerName)) {
+                if (localWorkerOllamaClient == null) {
+                    throw new NoEligibleProviderException("Cliente Ollama local nao habilitado: " + providerName);
+                }
+                result = localWorkerOllamaClient.generateWithMetadata(providerName, persona, systemPrompt, prompt);
+            } else {
+                throw new NoEligibleProviderException("Provedor ainda nao habilitado: " + providerName);
+            }
             governor.recordExecution(
                     providerName,
                     persona,
@@ -385,6 +431,10 @@ public class AiExecutionService {
                     .append("\n");
         }
         return sb.toString().trim();
+    }
+
+    private static boolean isLocalOllamaProvider(String providerName) {
+        return providerName != null && providerName.startsWith("ollama-");
     }
 
     private static String normalizeComplexity(String rawComplexity) {

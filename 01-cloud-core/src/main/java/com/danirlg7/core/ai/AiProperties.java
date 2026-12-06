@@ -13,6 +13,10 @@ public class AiProperties {
     private long geminiRetryBackoffMs = 300L;
     private String groqApiKey = "";
     private String localWorkerUrl = "http://127.0.0.1:8000";
+    private int localWorkerGenerateTimeoutSeconds = 65;
+    private int localWorkerEmbedTimeoutSeconds = 20;
+    private String localWorkerDefaultModel = "qwen2.5-coder:7b";
+    private String localWorkerEmbedModel = "nomic-embed-text:latest";
 
     public String getGeminiApiKey() {
         return geminiApiKey;
@@ -76,5 +80,37 @@ public class AiProperties {
 
     public void setLocalWorkerUrl(String localWorkerUrl) {
         this.localWorkerUrl = localWorkerUrl;
+    }
+
+    public int getLocalWorkerGenerateTimeoutSeconds() {
+        return localWorkerGenerateTimeoutSeconds;
+    }
+
+    public void setLocalWorkerGenerateTimeoutSeconds(int localWorkerGenerateTimeoutSeconds) {
+        this.localWorkerGenerateTimeoutSeconds = localWorkerGenerateTimeoutSeconds;
+    }
+
+    public int getLocalWorkerEmbedTimeoutSeconds() {
+        return localWorkerEmbedTimeoutSeconds;
+    }
+
+    public void setLocalWorkerEmbedTimeoutSeconds(int localWorkerEmbedTimeoutSeconds) {
+        this.localWorkerEmbedTimeoutSeconds = localWorkerEmbedTimeoutSeconds;
+    }
+
+    public String getLocalWorkerDefaultModel() {
+        return localWorkerDefaultModel;
+    }
+
+    public void setLocalWorkerDefaultModel(String localWorkerDefaultModel) {
+        this.localWorkerDefaultModel = localWorkerDefaultModel;
+    }
+
+    public String getLocalWorkerEmbedModel() {
+        return localWorkerEmbedModel;
+    }
+
+    public void setLocalWorkerEmbedModel(String localWorkerEmbedModel) {
+        this.localWorkerEmbedModel = localWorkerEmbedModel;
     }
 }
