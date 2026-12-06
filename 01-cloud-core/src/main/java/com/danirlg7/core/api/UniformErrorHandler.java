@@ -139,6 +139,8 @@ public class UniformErrorHandler {
                         .replaceAll("AIza[0-9A-Za-z_-]{10,}", "[REDACTED]")
                         .replaceAll("(?i)(x-goog-api-key|authorization|bearer)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]")
                         .replaceAll("(?i)([?&]key=)[^&\\s]+", "$1[REDACTED]")
+                        .replaceAll("(?i)(/bot)[^/\\s?]+", "$1[REDACTED]")
+                        .replaceAll("\\b\\d{6,12}:[A-Za-z0-9_-]{20,}\\b", "[REDACTED]")
                         .trim();
                 if (sanitized.length() > 140) {
                     sanitized = sanitized.substring(0, 140) + "...";

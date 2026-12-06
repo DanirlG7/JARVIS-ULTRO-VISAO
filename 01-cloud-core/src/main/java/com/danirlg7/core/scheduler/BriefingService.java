@@ -6,6 +6,7 @@ import com.danirlg7.core.finops.ProviderStatus;
 import com.danirlg7.core.finops.ProviderTier;
 import com.danirlg7.core.finops.QuotaSummary;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
+import com.danirlg7.core.integrations.telegram.TelegramNotificationService;
 import com.danirlg7.core.node.NodeHeartbeat;
 import com.danirlg7.core.node.NodeHeartbeatRepository;
 import com.danirlg7.core.orchestrator.AiExecutionService;
@@ -13,6 +14,7 @@ import com.danirlg7.core.orchestrator.UserOverride;
 import com.danirlg7.core.orchestrator.UserOverrideRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -95,6 +97,7 @@ public class BriefingService {
     private final UserOverrideRepository overrideRepo;
     private final AiExecutionService executionService;
     private final Clock clock;
+    private final TelegramNotificationService telegramNotifier;
 
     public BriefingService(
             DailyEventInboxRepository inboxRepo,
@@ -104,20 +107,42 @@ public class BriefingService {
             AiExecutionService executionService,
             Clock clock
     ) {
+        this(inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock, null);
+    }
+
+    @Autowired
+    public BriefingService(
+            DailyEventInboxRepository inboxRepo,
+            ResourceQuotaGovernor governor,
+            NodeHeartbeatRepository heartbeatRepo,
+            UserOverrideRepository overrideRepo,
+            AiExecutionService executionService,
+            Clock clock,
+            TelegramNotificationService telegramNotifier
+    ) {
         this.inboxRepo = inboxRepo;
         this.governor = governor;
         this.heartbeatRepo = heartbeatRepo;
         this.overrideRepo = overrideRepo;
         this.executionService = executionService;
         this.clock = clock;
+        this.telegramNotifier = telegramNotifier;
     }
 
     public synchronized BriefingView generateMorningBriefing(boolean catchUp, boolean force) {
-        return generateReport(ReportKind.MORNING, catchUp, force);
+        return generateReport(ReportKind.MORNING, catchUp, force, true);
+    }
+
+    public synchronized BriefingView generateMorningBriefing(boolean catchUp, boolean force, boolean notifyTelegram) {
+        return generateReport(ReportKind.MORNING, catchUp, force, notifyTelegram);
     }
 
     public synchronized BriefingView generateEveningClosing(boolean catchUp, boolean force) {
-        return generateReport(ReportKind.CLOSING, catchUp, force);
+        return generateReport(ReportKind.CLOSING, catchUp, force, true);
+    }
+
+    public synchronized BriefingView generateEveningClosing(boolean catchUp, boolean force, boolean notifyTelegram) {
+        return generateReport(ReportKind.CLOSING, catchUp, force, notifyTelegram);
     }
 
     public synchronized void runCatchUpIfDue() {
@@ -130,7 +155,7 @@ public class BriefingService {
             boolean late = time.isAfter(MORNING_TIME.plus(CATCH_UP_GRACE));
             log.info("Executando {} matinal em America/Cuiaba (data={}, hora={})",
                     late ? "catch-up" : "briefing", today, time.format(TIME_BR));
-            generateReport(ReportKind.MORNING, late, false);
+            generateReport(ReportKind.MORNING, late, false, true);
         }
 
         if (!time.isBefore(EVENING_TIME)
@@ -138,7 +163,7 @@ public class BriefingService {
             boolean late = time.isAfter(EVENING_TIME.plus(CATCH_UP_GRACE));
             log.info("Executando {} noturno em America/Cuiaba (data={}, hora={})",
                     late ? "catch-up" : "fechamento", today, time.format(TIME_BR));
-            generateReport(ReportKind.CLOSING, late, false);
+            generateReport(ReportKind.CLOSING, late, false, true);
         }
     }
 
@@ -156,7 +181,7 @@ public class BriefingService {
         return inboxRepo.findBySourceNotInOrderByAcknowledgedAscIdDesc(BRIEFING_SOURCES);
     }
 
-    private BriefingView generateReport(ReportKind kind, boolean catchUp, boolean force) {
+    private BriefingView generateReport(ReportKind kind, boolean catchUp, boolean force, boolean notifyTelegram) {
         Instant now = clock.instant();
         ZonedDateTime nowCuiaba = now.atZone(CUIABA_ZONE);
         LocalDate today = nowCuiaba.toLocalDate();
@@ -193,7 +218,11 @@ public class BriefingService {
 
         try {
             DailyEventInbox saved = inboxRepo.save(entity);
-            return toView(saved);
+            BriefingView view = toView(saved);
+            if (notifyTelegram && telegramNotifier != null) {
+                telegramNotifier.notifyBriefing(view);
+            }
+            return view;
         } catch (DataIntegrityViolationException ex) {
             // Garantia adicional caso indice unico parcial no banco barre corrida concorrente
             return inboxRepo.findFirstBySourceAndCategoryOrderByIdDesc(kind.source, category)
