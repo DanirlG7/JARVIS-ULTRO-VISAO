@@ -14,10 +14,16 @@ A comunicação interna é 100% isolada via rede Mesh VPN **Tailscale**.
 
 ---
 
-## 🚀 Status do Projeto
-- [x] **Setup de Governança e Documentação v5:** Concluído.
-- [ ] **Passo 0 (Em Validação):** Validação de Hardware (RX 6600 + Ollama) e Nuvem (Oracle ARM).
-- [ ] **Sprint 1 (Próximo):** Infraestrutura Docker, Caddyfile e `init.sql`.
+## 🚀 Status do Projeto (v0.9.0 — 06/12/2026)
+- [x] **Passo 0 (`0.1`–`0.8`):** Validado com 2 riscos aceitos em `0.3` e `0.6` (`RX 6600 + Ollama 100% GPU`, `.wslconfig`, `Tailscale`, limites reais de APIs e conta Vercel Hobby sem cartão).
+- [x] **Sprint 1 (`sprint/1-infra-db`):** Infraestrutura Docker (Oracle + override Plano B1 `docker-compose.pc.yml`), `Caddyfile` e `scripts/init.sql` (`pgvector` + `10` tabelas).
+- [x] **Sprint 2 (`sprint/2-cloud-core`):** Núcleo Java `21` / Spring Boot `3.5.6` (`JwtService` `HS256`, `ApiKeyFilter`, `LoginRateLimiter`, hardening `404`, `ResourceQuotaGovernor`, `GeminiClient`, `DualDebateEngine`).
+- [x] **Sprint 3 (`sprint/3-local-worker`):** Worker Windows Python (`03-local-worker/`), Governador Win32, unload GPU `/api/embed`, proxy Ollama autenticado (`200`/`503`/`401`), poller e `setup-local.ps1` (`UltronWorker`).
+- [x] **Sprint 4 (`sprint/4-deploy-backup`):** `deploy-oracle.sh` (`--oracle`/`--b1`), `backup.sh` com `rclone` obrigatório + `--verify-restore` validado em banco limpo, e `setup-b1.ps1` (`UltronBackup` + Funnel allowlist).
+- [x] **Sprint 5A (`sprint/5-hud-briefing`, backend):** `BriefingJob` (`06:30`), `ClosingJob` (`22:30` `America/Cuiaba`), *catch-up*, índice `idx_daily_events_unique_job` e APIs `/api/briefings`, `/api/inbox`, `/api/overrides`, `/api/conversations` (`ADR-014`).
+- [x] **Sprint 6 — Telegram (`sprint/6-telegram`, desativado por padrão):** *long polling* restrito por `TELEGRAM_CHAT_ID`, alertas de briefing/*burn rate* e `/api/integrations/telegram/*` (`ADR-015`).
+- [ ] **Sprint 5B (próxima prioridade):** Frontend `02-web-hud/` (React + TypeScript + Tailwind + PWA/APK).
+- [ ] **Sprint 6 restante (após `Sprint 5B`):** validação ao vivo do Telegram, Gmail API *read-only* (Ollama local), Alexa, RAG (`pgvector`) e Fábrica de Código.
 
 ---
 
@@ -26,3 +32,4 @@ Este repositório é operado em cooperação por múltiplos agentes de IA (Antig
 * A fonte única de verdade é o arquivo [`CONTEXTO_PROJETO.md`](CONTEXTO_PROJETO.md).
 * As decisões arquiteturais estão registradas em [`docs/DECISOES.md`](docs/DECISOES.md).
 * O histórico de versões está em [`CHANGELOG.md`](CHANGELOG.md).
+* A revisão técnica geral (`Passo 0` a `Sprint 6 Telegram`) para auditoria está em [`docs/REVISAO_GERAL_PROJETO.md`](docs/REVISAO_GERAL_PROJETO.md).
