@@ -157,3 +157,18 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - Caso o futuro teste real em 4G revele redirecionamento `301` do `ServeMux` em rotas sem barra final (`POST /api/ask`, `GET /api/health`), prevê como *fallback* um micro-proxy Caddy no modo B1 (`127.0.0.1:8081` respondendo `404` em `/api/internal*`).
      - Registra a tarefa agendada `UltronBackup` às `03:00` no Windows (equivalente ao `crontab` da Oracle).
 - **Motivo:** Garantir operação segura em R$ 0,00 no Plano B1 sem alterar `docker-compose.cloud.yml` ou `Caddyfile` da Sprint 1 (Regra 3), eliminar falhas silenciosas de backup e impedir exposição pública de `/api/internal/*`.
+
+---
+
+### ADR-014: Escopo Reduzido da Sprint 5 (Backend Jobs + APIs), Adiamento do `02-web-hud` e Persistência de Briefings (Sprint 5)
+- **Data:** 06/12/2026
+- **Status:** Aprovado (decisão explícita do usuário em 06/12/2026)
+- **Decisão:**
+  1. **Adiamento do `02-web-hud` (Web/PWA/App celular) para etapa futura:**
+     - Por decisão do usuário na Sprint 5, a pasta `02-web-hud/` permanece reservada apenas com `.gitkeep` (sem frontend React/PWA, sem Capacitor/APK e sem exposição LAN/Vercel nesta sprint).
+     - Como consequência, `docker-compose.pc.yml` (`127.0.0.1:8080:8080`), `.env.example` e `scripts/setup-b1.ps1` permanecem fechados no modo loopback local (`ADR-008` / `ADR-013`) até que o frontend/app venha a ser construído no futuro.
+  2. **Persistência, unicidade e segurança de `BriefingJob` (`06:30`) e `ClosingJob` (`22:30` `America/Cuiaba`) + *catch-up*:**
+     - Os briefings diários e *catch-ups* (`ADR-008`) usam exclusivamente as tabelas já existentes em `scripts/init.sql` (`daily_events_inbox`, `chat_conversations`, `chat_messages`), preservando `ddl-auto: validate` e o volume `pg_data` em produção sem exigir recriação do banco nem migração destrutiva.
+     - A idempotência diária usa marcadores `source = 'BRIEFING_JOB'` / `'CLOSING_JOB'` e `category = 'MORNING:<YYYY-MM-DD>'` / `'CLOSING:<YYYY-MM-DD>'` no fuso `America/Cuiaba`, com `priority = 'CATCH_UP'` quando executado após a janela programada, protegida pelo índice único parcial `idx_daily_events_unique_job` em `scripts/init.sql` (e fallback em `DataIntegrityViolationException`), além de `POST /api/briefings/run` idempotente por padrão (`force=false`) e sujeito ao `ResourceQuotaGovernor` / *circuit breaker*.
+     - Seguindo a `ADR-011` ponto 5 e defesa contra *prompt injection*, `POST /api/inbox` valida `category` estritamente como identificador seguro (`^[A-Za-z0-9_-]{1,32}$`), bloqueia `source` reservado ao agendador e `BriefingService` envia ao `FREE_POOL` apenas contagens e categorias sanitizadas, mantendo o texto livre de `summary` restrito ao banco local.
+- **Motivo:** Priorizar a entrega e validação do núcleo de agendamento/briefing e contratos REST do `01-cloud-core` sem acoplar o projeto agora a frontend web, Vercel ou empacotamento mobile.

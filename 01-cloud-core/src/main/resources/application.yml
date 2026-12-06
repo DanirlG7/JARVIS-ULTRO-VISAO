@@ -66,3 +66,7 @@ app:
     gemini-retry-backoff-ms: ${GEMINI_RETRY_BACKOFF_MS:300}
     groq-api-key: ${GROQ_API_KEY:}
     local-worker-url: ${LOCAL_WORKER_URL:http://127.0.0.1:8000}
+  scheduler:
+    enabled: ${APP_SCHEDULER_ENABLED:true}
+    catchup-interval-ms: 300000
+    catchup-initial-delay-ms: 300000

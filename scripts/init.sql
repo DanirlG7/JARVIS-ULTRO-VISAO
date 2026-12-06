@@ -103,6 +103,10 @@ CREATE TABLE daily_events_inbox (
   priority VARCHAR(15) NOT NULL DEFAULT 'NORMAL',
   acknowledged BOOLEAN NOT NULL DEFAULT FALSE
 );
+-- ADR-014: unicidade diaria por tipo para briefings/fechamentos agendados sem impedir multiplos itens de inbox
+CREATE UNIQUE INDEX idx_daily_events_unique_job
+  ON daily_events_inbox (source, category)
+  WHERE source IN ('BRIEFING_JOB', 'CLOSING_JOB');
 
 CREATE TABLE project_reports (
   id BIGSERIAL PRIMARY KEY,

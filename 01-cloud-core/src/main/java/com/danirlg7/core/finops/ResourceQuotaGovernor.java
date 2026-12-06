@@ -236,6 +236,32 @@ public class ResourceQuotaGovernor {
         return isLocalNodeOnline(clock.instant());
     }
 
+    public record NodeStatusSummary(
+            String nodeName,
+            String state,
+            boolean online,
+            Instant lastSeen
+    ) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<NodeStatusSummary> summarizeNodes() {
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(HEARTBEAT_TTL);
+        return heartbeatRepo.findAll().stream()
+                .sorted(Comparator.comparing(NodeHeartbeat::getNodeName))
+                .map(node -> {
+                    boolean online = node.getLastSeen() != null && !node.getLastSeen().isBefore(cutoff);
+                    return new NodeStatusSummary(
+                            node.getNodeName(),
+                            node.getState(),
+                            online,
+                            node.getLastSeen()
+                    );
+                })
+                .toList();
+    }
+
     private boolean isLocalNodeOnline(Instant now) {
         Instant cutoff = now.minus(HEARTBEAT_TTL);
         List<NodeHeartbeat> nodes = heartbeatRepo.findAll();

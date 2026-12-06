@@ -25,3 +25,5 @@ app:
     gemini-default-model: gemini-3.5-flash-lite
     gemini-max-attempts: 2
     gemini-retry-backoff-ms: 0
+  scheduler:
+    enabled: false
