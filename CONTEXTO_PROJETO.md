@@ -122,26 +122,27 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-015: Integração Telegram na Sprint 6 via *long polling* (`getUpdates`) + `sendMessage` HTTPS autenticado por `TELEGRAM_CHAT_ID` numérico em tempo constante, alertas proativos de briefing/*burn rate*, sanitização de tokens e variáveis opcionais em `docker-compose.cloud.yml` / `.env.example` — *Aprovado em 06/12/2026*.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 06/12/2026 - Antigravity (Revisão Técnica Geral Passo 0 → Sprint 6 Telegram) -> próximo: **Auditoria externa do Claude sobre [docs/REVISAO_GERAL_PROJETO.md](docs/REVISAO_GERAL_PROJETO.md) e rotação local no `.env` antes da `Sprint 5B`**
-- **Sprint atual:** `main` consolidada até **Sprint 5A `[x]` + Sprint 6 Telegram (`ADR-015`, código pronto)**; aguardando **Sprint 5B (`02-web-hud` Frontend)** e conclusão das APIs da **Sprint 6**
-- **Concluido nesta sessao (revisão completa sobre `90b1be5`):**
-  - Revisão técnica e de segurança de todo o repositório e scripts (`CONTEXTO_PROJETO.md`, `DECISOES.md` `ADR-001`..`015`, `CHANGELOG.md` `v0.9.0`, `CONTRATO_WORKER_OLLAMA.md`, `01-cloud-core/`, `03-local-worker/`, `scripts/*`, `docker-compose.*.yml` e `Caddyfile`).
-  - Publicado o dossiê completo de auditoria em [docs/REVISAO_GERAL_PROJETO.md](docs/REVISAO_GERAL_PROJETO.md) e atualizado [README.md](README.md) (que ainda refletia o estado pré-Sprint 1).
-  - Suítes e checagens reexecutadas sobre `main` (`90b1be5`): `01-cloud-core` `.\mvnw.cmd -o clean package` com **`74/74` testes passando** (`36.387 s`, `69` classes principais, `19` de teste); `03-local-worker` `pytest -v` com **`30/30` testes passando** (`1.39 s`); `docker compose --env-file .env.example config --services` OK (`B1` e `Oracle`); `bash -n`, `--b1 --dry-run` e `backup.sh --dry-run --local-only` OK; PowerShell AST `0` erros; árvore e histórico Git sem `.env` ou segredos reais (`Regra 2`).
-- **Achados e pontos de atencao (Regra 6 — detalhados em [docs/REVISAO_GERAL_PROJETO.md](docs/REVISAO_GERAL_PROJETO.md)):**
-  - **[CRÍTICO local] Rotação obrigatória no `.env`:** rotacionar localmente `JWT_SECRET`, `WORKER_API_KEY` (também em `03-local-worker/.env`), `HUD_ADMIN_PASSWORD_HASH`, token OAuth `rclone` e atualizar `DB_PASSWORD` placeholder antes de expor ou migrar (`Regra 2`).
-  - **[ALTA] Ponte Java -> Worker local (`sensitive=true` / `LOW` / Groq):** `AiExecutionService` atualmente aceita apenas prefixo `google:` (`GeminiClient`), lançando `NoEligibleProviderException` quando `ResourceQuotaGovernor` escolhe `ollama-qwen-7b` ou `groq:*`. Implementar cliente Java para `${LOCAL_WORKER_URL}/ollama/*` antes da Sprint 6 (Gmail/RAG).
-  - **[MÉDIA] Borda pública e evolução de schema:** atualizar allowlist de rotas em `scripts/setup-b1.ps1` se o Funnel voltar na Sprint 5B (mantendo `/api/internal/*` fora), prever bloqueio `404` de `/api/internal*` no `Caddyfile` antes de abrir a Oracle (`ADR-009`), e definir estratégia de migração SQL incremental além de `scripts/init.sql`.
-  - **[BAIXA / Operação]:** no host agora `ultron-db` (`healthy`), `ultron-core` (`127.0.0.1:8080/api/health` = `{"ok":true}`) e `UltronBackup` (`LastResult=0`) estão OK; **`UltronWorker` está parado (`Ready`, `8000` offline)** porque não houve novo logon pós-reboot desde `02/12/2026`.
+- **Data / IA:** 06/12/2026 - Antigravity + Claude (Auditoria Pré-5B Concluída e Portão Verificado) -> próximo: **1) Rotação local no `.env`/`rclone` pelo usuário; 2) `LocalWorkerOllamaClient` (`sensitive=true` fail-closed); 3) `ADR-016` + Sprint `5B` (`02-web-hud` `localhost` + proxy Vite)**
+- **Sprint atual:** Pré-`5B` auditada por Claude (`main` com `docs/REVISAO_GERAL_PROJETO.md` em `4af2626` e portão local verificado em `06/12/2026 17:42`)
+- **Concluido nesta sessao (registro do parecer do Claude e portão pré-5B sobre `4af2626`):**
+  - Incorporado em [docs/REVISAO_GERAL_PROJETO.md](docs/REVISAO_GERAL_PROJETO.md) (`Seção 6`) o parecer do **Claude (Arquiteto/Auditor)** sobre as 4 perguntas da auditoria geral:
+    1. **Sprint `5B`:** `02-web-hud` exclusivamente em `localhost` + proxy Vite; acesso futuro no celular pelo B1 via **Tailscale Serve privado**; `Funnel + Vercel` apenas na etapa Oracle.
+    2. **`LocalWorkerOllamaClient`:** aprovado (implementar **antes da `5B`**, *fail-closed* para `sensitive=true` permitindo toggle `"sensível"` no HUD local; manter `sensitive=false` no Telegram por trafegar em servidor externo).
+    3. **Schema / `Flyway`:** adotar `Flyway` na **1ª mudança de schema** (`init.sql` congelado como `V1` + `baselineOnMigrate=true`).
+    4. **Oracle (`Caddyfile` + Override Tailscale):** futura ADR para allowlist no `Caddyfile` bloqueando `/api/internal*` na borda pública **+ override Oracle expondo `8080` apenas em `${TAILSCALE_ORACLE_IP}`** para o worker não perder acesso ao núcleo.
+  - Registrados também os achados extras do Claude (`rclone crypt` no backup externo e oficialização do **Python `3.13.9`** em ADR futura) e executado o **portão pré-5B local**: `git status -sb` limpo, `netstat` com `127.0.0.1:8080` e `127.0.0.1:11434` apenas (`5432` interno, `8000` desligado) e `tailscale funnel status` = `No serve config`.
+- **Achados e pontos de atencao (Regra 6 — ver [docs/REVISAO_GERAL_PROJETO.md](docs/REVISAO_GERAL_PROJETO.md)):**
+  - **[CRÍTICO local — pré-requisito imediato] Rotação de segredos (`Regra 2`):** rotacionar localmente `JWT_SECRET`, `WORKER_API_KEY` (raiz + `03-local-worker\.env`), `HUD_ADMIN_PASSWORD_HASH`, `DB_PASSWORD` (sair do placeholder no `.env` + `ALTER USER` no `ultron-db`) e revogar/reconectar `rclone` (`backup:`), sem colar valores no chat.
+  - **Segurança do backup externo (`Sprint 4 / futuro`):** `ultron_AAAA-MM-DD.sql.gz` atualmente sobe comprimido sem criptografia no Google Drive; avaliar `rclone crypt` em ADR futura.
+  - **Pendências futuras mantidas:** `LocalWorkerOllamaClient` (`01-cloud-core`), `ADR-016` + `Sprint 5B` (`02-web-hud`), validação ao vivo das APIs da `Sprint 6` após a `5B` (Telegram, Gmail *read-only*, Alexa, RAG `pgvector`, Fábrica `CODE_FACTORY`), autostart pós-reboot do `UltronWorker` (atualmente `Ready`), oficializar Python `3.13.9`, desbloqueio Oracle (`0.3`), Blob Store Vercel (`0.7`), ADR `"Modo profundo do Ultron"`, listagem de IDs Groq e limpeza opcional dos testes `5A` (`daily_events_inbox id=2`, `user_overrides id=1`).
 - **Proximo passo exato:**
-  1. Se o sandbox falhar no `git push` (`schannel`), enviar no PowerShell local: `git push -u origin sprint/6-telegram` e `git push origin main`.
-  2. Compartilhar o repositório (e [docs/REVISAO_GERAL_PROJETO.md](docs/REVISAO_GERAL_PROJETO.md)) com o **Claude** para auditoria geral.
-  3. Rotacionar localmente os segredos no `.env` / `03-local-worker\.env` (sem colar valores no chat — **Regra 2**) e abrir nova conversa (**Regra 1**) para a **Sprint 5B (`02-web-hud`)**.
+  1. Usuário executar no PowerShell local o roteiro de rotação de segredos (`.env`, `03-local-worker\.env`, `ALTER USER` no `ultron-db`, reinício do `ultron-core`/`UltronWorker` e `rclone config reconnect backup:`), verificando apenas health/status sem expor segredos (**Regra 2**).
+  2. Abrir **nova conversa limpa** (**Regra 1**) a partir da `main` atualizada para implementar primeiro o **`LocalWorkerOllamaClient` (`sensitive=true` fail-closed)** e depois registrar **`ADR-016` + executar a Sprint `5B` (`02-web-hud` `localhost` + proxy Vite)**.
 - **Comandos para validar:**
   - `git status -sb`
-  - `git log --oneline --graph -n 10`
-  - `Push-Location 01-cloud-core; .\mvnw.cmd -o clean package; Pop-Location`
-  - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
+  - `netstat -ano | findstr ":5432 :8000 :8080 :11434"`
+  - `tailscale funnel status`
+  - `Invoke-RestMethod http://127.0.0.1:8080/api/health`
 - **Problemas e bloqueios:**
-  - Cadastro na Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` no sandbox da IA bloqueado por certificado TLS (`schannel: SEC_E_UNTRUSTED_ROOT`), exigindo execução no PowerShell local.
-- **Ultimo commit:** `90b1be5` (branch `main`; imediatamente anterior a este commit de revisão geral)
+  - Cadastro na Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `UltronWorker` em `Ready` até início manual ou novo logon no Windows; `git push` via sandbox da IA bloqueado por TLS (`schannel`).
+- **Ultimo commit:** `4af2626` (branch `main`; imediatamente anterior a este registro do parecer do Claude)

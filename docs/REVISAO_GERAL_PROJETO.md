@@ -88,3 +88,25 @@
 2. Para a ponte **`01-cloud-core -> 03-local-worker`** (`sensitive=true`, Gmail *read-only* e RAG `pgvector`): aprova implementar um `LocalWorkerOllamaClient` (`${LOCAL_WORKER_URL}/ollama/generate` e `/ollama/embed` com `X-API-Key`) acoplado ao `AiExecutionService` antes das integrações Gmail/RAG da Sprint 6?
 3. Para **migração de schema**: prefere introduzir **Flyway** na Sprint 6 (RAG/Fábrica) ou manter SQL idempotente versionado em `scripts/migrations/` para preservar `init.sql` limpo no Docker?
 4. Para a **Oracle (`Caddyfile`)**: confirma necessidade de nova ADR antes do deploy Oracle para responder `404` em `/api/internal*` na borda do Caddy?
+
+---
+
+## 6. Parecer da Auditoria Externa (Claude — 06/12/2026)
+
+*Registrado pelo Antigravity após retorno oficial do Arquiteto Sênior (Claude) sobre a revisão pré-5B (`base: main 90b1be5 + docs/REVISAO_GERAL_PROJETO.md em 4af2626`; código-fonte não lido diretamente pelo Claude nessa rodada).*
+
+### 6.1 Decisões e Diretrizes Aprovadas
+1. **Sprint `5B` (`02-web-hud`) — Exposição escalonada:** rodar em `localhost` + proxy Vite na fase de desenvolvimento; liberar celular no Plano B1 posteriormente via **Tailscale Serve privado** (`HTTPS *.ts.net`, sem abrir internet nem LAN); manter **Tailscale Funnel + Vercel** para a etapa Oracle.
+2. **Ponte `01-cloud-core -> 03-local-worker` (`LocalWorkerOllamaClient`):** aprovada a implementação com modo *fail-closed* para `sensitive=true`, **de preferência antes da Sprint `5B`** (para habilitar com segurança o toggle `"sensível"` no HUD; no Telegram manter `sensitive=false` por trafegar em servidor terceiro).
+3. **Migração de Schema (`Flyway`):** adotar **Flyway** na **1ª mudança de schema** (congelando `scripts/init.sql` como `V1` e usando `baselineOnMigrate=true` para bancos já existentes, como o `ultron-db` do B1).
+4. **Borda Oracle (`Caddyfile` + Override Tailscale):** antes de abrir a Oracle na internet, formalizar nova ADR ajustando o `Caddyfile` para allowlist bloqueando `/api/internal*` na borda pública **e** criar override Oracle publicando a porta `8080` do `cloud-core` estritamente no `${TAILSCALE_ORACLE_IP}` (pois `docker-compose.cloud.yml` usa apenas `expose: ["8080"]`, e sem esse bind privado o worker perderia acesso ao núcleo).
+
+### 6.2 Achados Extras e Portão Pré-5B Verificado (`06/12/2026 17:42`)
+- **Achados adicionados pelo Claude:**
+  - **Backup externo sem criptografia (`backup sem crypt`):** hoje `scripts/backup.sh` envia `ultron_AAAA-MM-DD.sql.gz` comprimido sem cifra para o Google Drive (`rclone`); recomenda-se `rclone crypt` (ou cifra antes do upload) + revogação/reconexão do token OAuth `rclone`.
+  - **Versão Python no Worker:** formalizar em ADR futura que `03-local-worker/.venv` opera com **Python `3.13.9`** (em vez de `3.12` citado inicialmente).
+  - **Rotação de segredos locais:** mantida como bloqueio crítico pré-exposição (`JWT_SECRET`, `WORKER_API_KEY`, `HUD_ADMIN_PASSWORD_HASH`, `DB_PASSWORD` e `rclone`).
+- **Portão pré-5B executado localmente (`06/12/2026 17:42`):**
+  - `git status -sb`: `## main...origin/main` (limpo em `4af2626`).
+  - `netstat -ano | findstr ":5432 :8000 :8080 :11434"`: apenas `127.0.0.1:8080` (`ultron-core`) e `127.0.0.1:11434` (`Ollama`) em `LISTENING`; `5432` isolado na rede Docker e `8000` desligado (`UltronWorker` em `Ready` até novo logon/start manual).
+  - `tailscale funnel status`: `No serve config` (borda pública fechada).
