@@ -160,19 +160,15 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
 
 ---
 
-### ADR-014: Acesso LAN Controlado (Plano B1), PWA + APK Capacitor e Persistência de Briefings (Sprint 5)
+### ADR-014: Escopo Reduzido da Sprint 5 (Backend Jobs + APIs), Adiamento do `02-web-hud` e Persistência de Briefings (Sprint 5)
 - **Data:** 06/12/2026
-- **Status:** Aprovado (opção escolhida pelo usuário em 06/12/2026 para acesso local pelo celular em rede doméstica)
+- **Status:** Aprovado (decisão explícita do usuário em 06/12/2026)
 - **Decisão:**
-  1. **Empacotamento híbrido do `02-web-hud` (PWA + APK Android via Capacitor):**
-     - O módulo `02-web-hud` permanece um projeto Vite + React + TypeScript + Tailwind + `vite-plugin-pwa` (compatível com deploy na Vercel Hobby e uso desktop em `localhost`) e adiciona empacotamento Android via `@capacitor/core` + `@capacitor/android` (`androidScheme: "http"` e `usesCleartextTraffic` / `network_security_config` permitindo HTTP na rede Wi-Fi local durante o Plano B1, mantendo compatibilidade com HTTPS quando migrar para a Oracle/Vercel).
-     - O cliente HTTP do HUD permite ajustar a URL base do núcleo em tempo de execução na tela de Login/Configuração (com padrão `VITE_API_URL`), evitando recompilar o APK se o IP LAN mudar ou na migração para HTTPS na Oracle.
-  2. **Exposição controlada do `01-cloud-core` na LAN durante o Plano B1 (sem alterar `docker-compose.cloud.yml`):**
-     - Em `docker-compose.pc.yml`, a publicação da porta `8080` passa de fixa (`127.0.0.1:8080:8080`) para parametrizada com padrão seguro **`${PC_CORE_BIND_IP:-127.0.0.1}:8080:8080`**, e o arquivo repassa **`CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}`** ao contêiner.
-     - Quando o usuário habilitar acesso pelo celular na LAN em seu `.env` local (`PC_CORE_BIND_IP=0.0.0.0`, mantendo `127.0.0.1:8080` ativo para o `03-local-worker`), deve aplicar em `scripts/setup-b1.ps1` a flag `-AllowLanHud` (cria regra de firewall TCP `8080` estritamente no perfil **`Private`** e `RemoteAddress = LocalSubnet`, nunca `Public`). Postgres (`ultron-db`), `03-local-worker` (`127.0.0.1:8000`) e Ollama (`127.0.0.1:11434`) continuam isolados sem exposição LAN; rotas `/api/internal/**` seguem protegidas por `ApiKeyFilter` (`X-API-Key`) e rotas do HUD por JWT `HS256` + `LoginRateLimiter`.
-     - **Risco aceito explícito:** o tráfego HTTP na LAN Wi-Fi doméstica trafega sem TLS enquanto estiver no modo B1 LAN (alternativa TLS continua sendo Tailscale Serve/Funnel ou Caddy na migração Oracle).
-     - Na migração futura para Oracle Cloud (`docker-compose.cloud.yml`), `CORS_ALLOWED_ORIGINS` deverá ser repassado via override ou compose da Oracle antes de subir com Caddy.
-  3. **Persistência e idempotência de `BriefingJob` (`06:30`) e `ClosingJob` (`22:30` `America/Cuiaba`) + *catch-up*:**
-     - Os briefings diários e *catch-ups* (ADR-008) usam exclusivamente as tabelas já existentes em `scripts/init.sql` (`daily_events_inbox`, `chat_conversations`, `chat_messages`), preservando `ddl-auto: validate` e o volume `pg_data` em produção sem exigir recriação do banco nem migração destrutiva.
+  1. **Adiamento do `02-web-hud` (Web/PWA/App celular) para etapa futura:**
+     - Por decisão do usuário na Sprint 5, a pasta `02-web-hud/` permanece reservada apenas com `.gitkeep` (sem frontend React/PWA, sem Capacitor/APK e sem exposição LAN/Vercel nesta sprint).
+     - Como consequência, `docker-compose.pc.yml` (`127.0.0.1:8080:8080`), `.env.example` e `scripts/setup-b1.ps1` permanecem fechados no modo loopback local (`ADR-008` / `ADR-013`) até que o frontend/app venha a ser construído no futuro.
+  2. **Persistência e idempotência de `BriefingJob` (`06:30`) e `ClosingJob` (`22:30` `America/Cuiaba`) + *catch-up*:**
+     - Os briefings diários e *catch-ups* (`ADR-008`) usam exclusivamente as tabelas já existentes em `scripts/init.sql` (`daily_events_inbox`, `chat_conversations`, `chat_messages`), preservando `ddl-auto: validate` e o volume `pg_data` em produção sem exigir recriação do banco nem migração destrutiva.
      - A idempotência diária usa marcadores `source = 'BRIEFING_JOB'` / `'CLOSING_JOB'` e `category = 'MORNING:<YYYY-MM-DD>'` / `'CLOSING:<YYYY-MM-DD>'` no fuso `America/Cuiaba`, com `priority = 'CATCH_UP'` quando executado após a janela programada.
-- **Motivo:** Permitir uso próprio do HUD no celular Android via Wi-Fi doméstico sem depender do aplicativo Tailscale no aparelho nem abrir túnel público na internet durante o Plano B1, preservando o caminho PWA/Vercel e o schema real já validado com backups.
+     - Seguindo a `ADR-011` ponto 5, `BriefingService` envia ao `FREE_POOL` apenas contagens e estados operacionais agregados, mantendo o texto bruto das pendências da inbox restrito ao banco local.
+- **Motivo:** Priorizar a entrega e validação do núcleo de agendamento/briefing e contratos REST do `01-cloud-core` sem acoplar o projeto agora a frontend web, Vercel ou empacotamento mobile.
