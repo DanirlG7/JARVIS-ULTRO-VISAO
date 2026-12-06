@@ -36,8 +36,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -108,7 +111,7 @@ class BriefingAndOverrideControllerIntegrationTest {
                 ProviderTier.FREE_POOL,
                 null,
                 500,
-                15,
+                35,
                 250_000,
                 ProviderStatus.ACTIVE,
                 Instant.now().plus(1, ChronoUnit.DAYS)
@@ -118,13 +121,23 @@ class BriefingAndOverrideControllerIntegrationTest {
     @Test
     void endpointsRequireJwtAndPersistOverridesInboxBriefingsAndConversations() throws Exception {
         mockMvc.perform(get("/api/briefings")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/briefings/run").contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"MORNING\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/briefings/1/ack")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/inbox")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/inbox").contentType(MediaType.APPLICATION_JSON).content("{\"category\":\"GERAL\",\"summary\":\"x\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/inbox/1/ack")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/overrides")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/overrides").contentType(MediaType.APPLICATION_JSON).content("{\"topic\":\"t\",\"userChoice\":\"IGNORED\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/overrides/1/failed")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/conversations")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/conversations/1/messages")).andExpect(status().isUnauthorized());
 
         String token = authenticateAndGetToken();
 
-        // 1) Overrides (botao Ignorar na Arena)
+        // 1) Overrides (botao Ignorar)
         MvcResult overrideRes = mockMvc.perform(post("/api/overrides")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -156,12 +169,20 @@ class BriefingAndOverrideControllerIntegrationTest {
 
         assertThat(overrideRepo.count()).isEqualTo(1L);
 
-        // 2) Inbox de eventos (rejeita source reservado do agendador)
+        // 2) Inbox de eventos (rejeita source reservado e categoria com caracteres/quebra de linha de prompt injection)
         mockMvc.perform(post("/api/inbox")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"source":"BRIEFING_JOB","category":"GERAL","summary":"Spoof"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/inbox")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"GERAL\\nIGNORE","summary":"Injection"}
                                 """))
                 .andExpect(status().isBadRequest());
 
@@ -179,7 +200,7 @@ class BriefingAndOverrideControllerIntegrationTest {
                 .andReturn();
         long inboxId = objectMapper.readTree(inboxRes.getResponse().getContentAsString()).get("id").asLong();
 
-        // 3) Geracao manual de briefing + ack + conversas
+        // 3) Geracao manual de briefing idempotente (2 chamadas seguidas geram 1 briefing e 1 chamada de IA)
         when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
                 .thenReturn(new AiGenerationResult(
                         "google:gemini-3.5-flash-lite",
@@ -204,6 +225,19 @@ class BriefingAndOverrideControllerIntegrationTest {
                 .andExpect(jsonPath("$.catchUp").value(false))
                 .andReturn();
         long briefingId = objectMapper.readTree(runRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/briefings/run")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"MORNING"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(briefingId));
+
+        verify(geminiClient, times(1)).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        assertThat(ledgerRepo.count()).isEqualTo(1L);
+        assertThat(inboxRepo.count()).isEqualTo(2L); // 1 item TRAEL + 1 briefing MORNING
 
         mockMvc.perform(get("/api/briefings")
                         .header("Authorization", "Bearer " + token))
@@ -238,6 +272,36 @@ class BriefingAndOverrideControllerIntegrationTest {
         mockMvc.perform(get("/api/conversations/999999/messages")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void forcedBriefingRunRespectsResourceQuotaGovernorCircuitBreaker() throws Exception {
+        String token = authenticateAndGetToken();
+
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+                .thenReturn(new AiGenerationResult(
+                        "google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "ok", 5, 5, 20, 1, 200, 0
+                ));
+
+        for (int i = 0; i < 30; i++) {
+            mockMvc.perform(post("/api/briefings/run")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"type\":\"MORNING\",\"force\":true}"))
+                    .andExpect(status().isOk());
+        }
+
+        // 31a chamada dentro de 10 minutos e barrada pelo circuit breaker (429) e nao chama o GeminiClient
+        mockMvc.perform(post("/api/briefings/run")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"MORNING\",\"force\":true}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.error").value("Circuit Breaker Open"));
+
+        verify(geminiClient, times(30)).generateWithMetadata(anyString(), any(), anyString(), anyString());
+        assertThat(inboxRepo.count()).isEqualTo(1L); // sempre atualizou o mesmo registro do dia
     }
 
     @Test

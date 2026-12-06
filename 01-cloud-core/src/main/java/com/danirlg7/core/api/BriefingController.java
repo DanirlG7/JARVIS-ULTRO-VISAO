@@ -5,6 +5,7 @@ import com.danirlg7.core.scheduler.DailyEventInbox;
 import com.danirlg7.core.scheduler.DailyEventInboxRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,12 +32,15 @@ public class BriefingController {
     ) {
     }
 
-    public record RunBriefingRequest(@Size(max = 20) String type) {
+    public record RunBriefingRequest(
+            @Size(max = 20) String type,
+            Boolean force
+    ) {
     }
 
     public record CreateInboxItemRequest(
-            @Size(max = 50) String source,
-            @NotBlank @Size(max = 40) String category,
+            @Size(max = 50) @Pattern(regexp = "^$|^[A-Za-z0-9_-]{1,40}$") String source,
+            @NotBlank @Size(max = 32) @Pattern(regexp = "^[A-Za-z0-9_-]{1,32}$") String category,
             @NotBlank @Size(max = 4000) String summary,
             Instant dueDate,
             @Size(max = 15) String priority
@@ -94,9 +98,10 @@ public class BriefingController {
         String rawType = request == null || request.type() == null || request.type().isBlank()
                 ? "MORNING"
                 : request.type().trim().toUpperCase(Locale.ROOT);
+        boolean force = request != null && Boolean.TRUE.equals(request.force());
         return switch (rawType) {
-            case "MORNING" -> briefingService.generateMorningBriefing(false, true);
-            case "CLOSING" -> briefingService.generateEveningClosing(false, true);
+            case "MORNING" -> briefingService.generateMorningBriefing(false, force);
+            case "CLOSING" -> briefingService.generateEveningClosing(false, force);
             default -> throw new IllegalArgumentException("Tipo invalido: use MORNING ou CLOSING");
         };
     }

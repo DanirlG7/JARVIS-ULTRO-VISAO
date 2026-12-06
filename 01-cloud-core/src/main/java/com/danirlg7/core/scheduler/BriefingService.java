@@ -1,5 +1,6 @@
 package com.danirlg7.core.scheduler;
 
+import com.danirlg7.core.finops.CircuitBreakerOpenException;
 import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ProviderStatus;
 import com.danirlg7.core.finops.ProviderTier;
@@ -12,6 +13,7 @@ import com.danirlg7.core.orchestrator.UserOverride;
 import com.danirlg7.core.orchestrator.UserOverrideRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -27,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -52,6 +55,7 @@ public class BriefingService {
     private static final Logger log = LoggerFactory.getLogger(BriefingService.class);
     private static final DateTimeFormatter DATE_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter TIME_BR = DateTimeFormatter.ofPattern("HH:mm");
+    private static final Pattern SAFE_CATEGORY_KEY = Pattern.compile("^[A-Z0-9_-]{1,20}$");
 
     public enum ReportKind {
         MORNING(MORNING_SOURCE, "MORNING:", Persona.JARVIS, "Briefing Matinal (06:30)"),
@@ -170,7 +174,7 @@ public class BriefingService {
         List<UserOverride> overrides = overrideRepo.findTop5ByOrderByCreatedAtDesc();
 
         String safeAiPrompt = buildSafePrompt(kind, nowCuiaba, catchUp, pendingInbox, quotas, nodes, localOnline, overrides);
-        String narrative = invokeAiWithFallback(kind, safeAiPrompt, nowCuiaba, pendingInbox, quotas, nodes, localOnline, overrides);
+        String narrative = invokeAiWithFallback(kind, force, safeAiPrompt, nowCuiaba, pendingInbox, quotas, nodes, localOnline, overrides);
         String fullSummary = composeFinalSummary(kind, nowCuiaba, catchUp, narrative, pendingInbox);
 
         String priority = catchUp ? PRIORITY_CATCH_UP : PRIORITY_NORMAL;
@@ -187,12 +191,20 @@ public class BriefingService {
         entity.setPriority(priority);
         entity.setAcknowledged(false);
 
-        DailyEventInbox saved = inboxRepo.save(entity);
-        return toView(saved);
+        try {
+            DailyEventInbox saved = inboxRepo.save(entity);
+            return toView(saved);
+        } catch (DataIntegrityViolationException ex) {
+            // Garantia adicional caso indice unico parcial no banco barre corrida concorrente
+            return inboxRepo.findFirstBySourceAndCategoryOrderByIdDesc(kind.source, category)
+                    .map(BriefingService::toView)
+                    .orElseThrow(() -> ex);
+        }
     }
 
     private String invokeAiWithFallback(
             ReportKind kind,
+            boolean force,
             String safeAiPrompt,
             ZonedDateTime nowCuiaba,
             List<DailyEventInbox> pendingInbox,
@@ -210,6 +222,12 @@ public class BriefingService {
                     null
             );
             return result.reply();
+        } catch (CircuitBreakerOpenException ex) {
+            if (force) {
+                throw ex;
+            }
+            log.warn("Briefing {} caiu em modo deterministico por circuit breaker aberto", kind.name());
+            return buildDeterministicFallback(kind, nowCuiaba, pendingInbox, quotas, nodes, localOnline, overrides);
         } catch (RuntimeException ex) {
             log.warn("Briefing {} caiu em modo deterministico por indisponibilidade de IA: {}",
                     kind.name(), ex.getClass().getSimpleName());
@@ -230,7 +248,7 @@ public class BriefingService {
         // ADR-011 ponto 5: envia apenas contagens e estados operacionais agregados ao FREE_POOL (nunca textos crus da inbox).
         Map<String, Long> byCategory = pendingInbox.stream()
                 .collect(Collectors.groupingBy(
-                        item -> item.getCategory() == null ? "GERAL" : item.getCategory(),
+                        item -> sanitizeCategoryForPrompt(item.getCategory()),
                         Collectors.counting()
                 ));
         long highPriorityCount = pendingInbox.stream()
@@ -383,6 +401,14 @@ public class BriefingService {
             }
         }
         return sb.toString();
+    }
+
+    private static String sanitizeCategoryForPrompt(String rawCategory) {
+        if (rawCategory == null) {
+            return "GERAL";
+        }
+        String normalized = rawCategory.trim().toUpperCase(Locale.ROOT);
+        return SAFE_CATEGORY_KEY.matcher(normalized).matches() ? normalized : "OUTROS";
     }
 
     public static BriefingView toView(DailyEventInbox item) {
