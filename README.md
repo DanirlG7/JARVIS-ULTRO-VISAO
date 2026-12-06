@@ -22,8 +22,8 @@ A comunicação interna é 100% isolada via rede Mesh VPN **Tailscale**.
 - [x] **Sprint 4 (`sprint/4-deploy-backup`):** `deploy-oracle.sh` (`--oracle`/`--b1`), `backup.sh` com `rclone` obrigatório + `--verify-restore` validado em banco limpo, e `setup-b1.ps1` (`UltronBackup` + Funnel allowlist).
 - [x] **Sprint 5A (`sprint/5-hud-briefing`, backend):** `BriefingJob` (`06:30`), `ClosingJob` (`22:30` `America/Cuiaba`), *catch-up*, índice `idx_daily_events_unique_job` e APIs `/api/briefings`, `/api/inbox`, `/api/overrides`, `/api/conversations` (`ADR-014`).
 - [x] **Sprint 5B (`sprint/5-hud-frontend`, `ADR-016`):** `LocalWorkerOllamaClient` *fail-closed* para `sensitive=true` no `01-cloud-core` (`80/80` testes) + frontend `02-web-hud/` (React + TypeScript + Tailwind + PWA em `127.0.0.1` com proxy Vite, temas, chat sensível, Arena de Debate, Cotas/PC e Briefings/Inbox).
-- [x] **Sprint 6 — Telegram (`sprint/6-telegram`, desativado por padrão):** *long polling* restrito por `TELEGRAM_CHAT_ID`, alertas de briefing/*burn rate* e `/api/integrations/telegram/*` (`ADR-015`).
-- [ ] **Sprint 6 restante (próxima após rotação de segredos/validação ao vivo):** validação ao vivo do Telegram, Gmail API *read-only* (Ollama local), Alexa, RAG (`pgvector`) e Fábrica de Código.
+- [x] **Sprint 6 — Telegram (`sprint/6-telegram`, dormente/desativado por padrão):** *long polling* restrito por `TELEGRAM_CHAT_ID` (`ADR-015`), mantido inativo no código em favor de **App PC em segundo plano + APK mobile**.
+- [ ] **Próximas etapas:** **1) J.A.R.V.I.S. completo** (Flyway + perfis customizáveis + memória + rotina/briefing); **2) U.L.T.R.O.N.** + multi-APIs + Gmail *read-only* + RAG (`pgvector`) + Fábrica de Código; **3) App PC em segundo plano + APK Android**.
 
 ---
 
