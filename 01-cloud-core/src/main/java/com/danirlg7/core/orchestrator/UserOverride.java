@@ -81,6 +81,10 @@ public class UserOverride {
         return failedLater;
     }
 
+    public void setFailedLater(boolean failedLater) {
+        this.failedLater = failedLater;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

@@ -1,9 +1,10 @@
 services:
   cloud-core:
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${PC_CORE_BIND_IP:-127.0.0.1}:8080:8080"
     environment:
       LOCAL_WORKER_URL: http://host.docker.internal:8000
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

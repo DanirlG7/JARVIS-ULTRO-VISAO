@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface UserOverrideRepository extends JpaRepository<UserOverride, Long> {
     List<UserOverride> findTop5ByOrderByCreatedAtDesc();
+
+    List<UserOverride> findTop20ByOrderByCreatedAtDescIdDesc();
 }

@@ -8,6 +8,9 @@ param(
     [switch]$SkipFunnel,
     [switch]$SkipBackupTask,
     [switch]$ResetFunnelOnly,
+    [switch]$AllowLanHud,
+    [switch]$RemoveLanHud,
+    [string]$LanRemoteAddress = "LocalSubnet",
     [string]$TargetCoreUrl = "http://127.0.0.1:8080",
     [string]$BackupTime = "03:00"
 )
@@ -23,8 +26,13 @@ $AllowedPublicPrefixes = @(
     "/api/auth",
     "/api/ask",
     "/api/debate",
-    "/api/quotas"
+    "/api/quotas",
+    "/api/briefings",
+    "/api/inbox",
+    "/api/overrides",
+    "/api/conversations"
 )
+$LanFirewallRuleName = "Ultron Core HUD (LAN Private)"
 
 function Assert-LoopbackCoreUrl {
     param([string]$Url)
@@ -49,6 +57,19 @@ if ($ResetFunnelOnly) {
 
 if (-not (Test-Path $EnvFile)) {
     throw "Arquivo .env nao encontrado na raiz ($RepoRoot). Crie a partir de .env.example antes de executar."
+}
+
+if ($RemoveLanHud) {
+    Get-NetFirewallRule -DisplayName $LanFirewallRuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    Write-Host "Regra de firewall LAN '$LanFirewallRuleName' removida (se existente)."
+}
+
+if ($AllowLanHud) {
+    Write-Host "[LAN] Configurando firewall TCP 8080 restrito ao perfil Private ($LanRemoteAddress) pela ADR-014..."
+    Get-NetFirewallRule -DisplayName $LanFirewallRuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName $LanFirewallRuleName -Direction Inbound `
+        -Profile Private -Protocol TCP -LocalPort 8080 -RemoteAddress $LanRemoteAddress -Action Allow | Out-Null
+    Write-Host "[LAN] Regra '$LanFirewallRuleName' aplicada (somente Private / $LanRemoteAddress). Garanta PC_CORE_BIND_IP=0.0.0.0 e CORS_ALLOWED_ORIGINS no .env."
 }
 
 if ($UpCompose) {

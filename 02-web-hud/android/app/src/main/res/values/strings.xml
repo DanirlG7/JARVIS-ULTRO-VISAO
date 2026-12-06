@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ULTRON HUD</string>
+    <string name="title_activity_main">ULTRON HUD</string>
+    <string name="package_name">com.danirlg7.ultronhud</string>
+    <string name="custom_url_scheme">com.danirlg7.ultronhud</string>
+</resources>

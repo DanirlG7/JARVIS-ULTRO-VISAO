@@ -26,6 +26,14 @@ backups/
 **/target/
 **/.venv/
 **/__pycache__/
+02-web-hud/dist/
+*.tsbuildinfo
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/local.properties
+*.apk
+*.aab
 
 # Logs e arquivos temporarios do sistema
 *.log
