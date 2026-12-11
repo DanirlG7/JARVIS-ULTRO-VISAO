@@ -50,7 +50,7 @@ const COMPLEXITY_OPTIONS: Array<{ value: ComplexityLevel; label: string; hint: s
 
 export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefreshTelemetry }) => {
   const { handleApiError } = useAuth();
-  const { persona, setPersona, theme } = usePersona();
+  const { persona, setPersona, theme, allThemes } = usePersona();
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
@@ -136,6 +136,7 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
         complexity,
         sensitive,
         conversationId: activeConversationId,
+        allowPersonaHandoff: true,
       });
 
       setActiveConversationId(res.conversationId);
@@ -269,17 +270,19 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
               </p>
             </div>
           ) : (
-            messages.map((msg) => (
+            messages.map((msg) => {
+              const msgTheme = allThemes[msg.persona] || theme;
+              return (
               <div
                 key={msg.id}
                 className={`rounded-xl border p-3.5 ${
                   msg.role === "user"
                     ? "ml-auto max-w-[90%] border-slate-700 bg-slate-950/90"
-                    : `mr-auto max-w-[95%] ${theme.softBg}`
+                    : `mr-auto max-w-[95%] ${msgTheme.softBg}`
                 }`}
               >
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
-                  <span>
+                  <span className={msg.role === "assistant" ? msgTheme.accent : undefined}>
                     {msg.role === "user" ? "DANIEL" : msg.persona}
                     {msg.sensitive && msg.role === "user" ? " · SENSIVEL" : ""}
                   </span>
@@ -322,7 +325,8 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                   </div>
                 )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -373,6 +377,24 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
               Aviso fail-closed (ADR-011): PC local esta offline ou em GAMING/ECO; o nucleo recusara envio externo (HTTP 503).
             </p>
           )}
+
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-400">
+            <span>Chamar no mesmo fio:</span>
+            <button
+              type="button"
+              onClick={() => setInput((prev) => (prev.startsWith("@ultron") ? prev : `@ultron ${prev}`.trimStart()))}
+              className="rounded border border-red-500/40 bg-red-950/30 px-2 py-0.5 text-red-300 hover:bg-red-900/40"
+            >
+              @ultron
+            </button>
+            <button
+              type="button"
+              onClick={() => setInput((prev) => (prev.startsWith("@visao") ? prev : `@visao ${prev}`.trimStart()))}
+              className="rounded border border-amber-500/40 bg-amber-950/30 px-2 py-0.5 text-amber-300 hover:bg-amber-900/40"
+            >
+              @visao
+            </button>
+          </div>
 
           <div className="flex gap-2">
             <textarea

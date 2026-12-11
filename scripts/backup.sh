@@ -75,6 +75,33 @@ read_env_var() {
 DB_USER=$(read_env_var "$ENV_FILE" "DB_USER")
 DB_PASSWORD=$(read_env_var "$ENV_FILE" "DB_PASSWORD")
 RCLONE_REMOTE=$(read_env_var "$ENV_FILE" "RCLONE_REMOTE")
+WORKER_API_KEY=$(read_env_var "$ENV_FILE" "WORKER_API_KEY")
+BACKUP_REPORT_URL=$(read_env_var "$ENV_FILE" "BACKUP_REPORT_URL")
+BACKUP_REPORT_URL="${BACKUP_REPORT_URL:-http://127.0.0.1:8080/api/internal/backups}"
+
+report_backup_to_core() {
+  local b_date="$1"
+  local b_file="$2"
+  local b_bytes="$3"
+  local b_remote="$4"
+  local b_restore="$5"
+  local b_status="$6"
+
+  command -v curl >/dev/null 2>&1 || return 0
+  [ -n "${WORKER_API_KEY:-}" ] || return 0
+  case "$WORKER_API_KEY" in
+    gerar-com-openssl-rand-hex-32|mesma-chave-do-nucleo|changeme) return 0 ;;
+  esac
+
+  local payload
+  payload=$(printf '{"backupDate":"%s","fileName":"%s","sizeBytes":%s,"remoteSynced":%s,"verifiedRestore":%s,"status":"%s"}' \
+    "$b_date" "$b_file" "$b_bytes" "$b_remote" "$b_restore" "$b_status")
+
+  curl -fsS -m 5 -X POST "$BACKUP_REPORT_URL" \
+    -H "Content-Type: application/json" \
+    -H "X-API-Key: $WORKER_API_KEY" \
+    -d "$payload" >/dev/null 2>&1 || true
+}
 
 [ -n "$DB_USER" ] || { echo "ERRO: DB_USER nao definido em '$ENV_FILE'." >&2; exit 1; }
 [ -n "$DB_PASSWORD" ] || { echo "ERRO: DB_PASSWORD nao definido em '$ENV_FILE'." >&2; exit 1; }
@@ -188,7 +215,8 @@ if [ ! -s "$TMP_FILE" ] || ! gzip -t "$TMP_FILE"; then
 fi
 
 mv "$TMP_FILE" "$FILE"
-echo "[backup] Dump validado: $(basename "$FILE") ($(wc -c < "$FILE" | tr -d ' ') bytes)"
+BACKUP_SIZE_BYTES=$(wc -c < "$FILE" | tr -d ' ')
+echo "[backup] Dump validado: $(basename "$FILE") ($BACKUP_SIZE_BYTES bytes)"
 
 find "$DIR" -maxdepth 1 -name 'ultron_*.sql.gz' -type f -mtime +"$RETENTION_DAYS" -delete
 
@@ -196,8 +224,10 @@ if [ "$LOCAL_ONLY" = false ]; then
   echo "[backup] Enviando copia externa via rclone..."
   rclone copy "$FILE" "$RCLONE_REMOTE"
   echo "[backup] Copia externa via rclone concluida."
+  report_backup_to_core "$STAMP" "$(basename "$FILE")" "$BACKUP_SIZE_BYTES" "true" "false" "SUCCESS"
 else
   echo "[backup] Modo --local-only ativo: copia rclone ignorada neste diagnostico."
+  report_backup_to_core "$STAMP" "$(basename "$FILE")" "$BACKUP_SIZE_BYTES" "false" "false" "LOCAL_ONLY"
 fi
 
 # Restore de teste (executar em banco vazio sem init.sql):

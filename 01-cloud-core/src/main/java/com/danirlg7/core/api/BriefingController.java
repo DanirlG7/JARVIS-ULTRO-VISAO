@@ -1,5 +1,7 @@
 package com.danirlg7.core.api;
 
+import com.danirlg7.core.scheduler.BackupHistory;
+import com.danirlg7.core.scheduler.BackupHistoryService;
 import com.danirlg7.core.scheduler.BriefingService;
 import com.danirlg7.core.scheduler.DailyEventInbox;
 import com.danirlg7.core.scheduler.DailyEventInboxRepository;
@@ -7,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,8 +72,35 @@ public class BriefingController {
         }
     }
 
+    public record BackupHistoryResponse(
+            Long id,
+            String backupDate,
+            String fileName,
+            long sizeBytes,
+            boolean remoteSynced,
+            boolean verifiedRestore,
+            String status,
+            String details,
+            Instant createdAt
+    ) {
+        static BackupHistoryResponse from(BackupHistory entity) {
+            return new BackupHistoryResponse(
+                    entity.getId(),
+                    entity.getBackupDate().toString(),
+                    entity.getFileName(),
+                    entity.getSizeBytes(),
+                    entity.isRemoteSynced(),
+                    entity.isVerifiedRestore(),
+                    entity.getStatus(),
+                    entity.getDetails(),
+                    entity.getCreatedAt()
+            );
+        }
+    }
+
     private final BriefingService briefingService;
     private final DailyEventInboxRepository inboxRepo;
+    private final BackupHistoryService backupHistoryService;
     private final Clock clock;
 
     public BriefingController(
@@ -78,8 +108,19 @@ public class BriefingController {
             DailyEventInboxRepository inboxRepo,
             Clock clock
     ) {
+        this(briefingService, inboxRepo, null, clock);
+    }
+
+    @Autowired
+    public BriefingController(
+            BriefingService briefingService,
+            DailyEventInboxRepository inboxRepo,
+            BackupHistoryService backupHistoryService,
+            Clock clock
+    ) {
         this.briefingService = briefingService;
         this.inboxRepo = inboxRepo;
+        this.backupHistoryService = backupHistoryService;
         this.clock = clock;
     }
 
@@ -154,5 +195,16 @@ public class BriefingController {
                 .orElseThrow(() -> new ResourceNotFoundException("Item da inbox nao encontrado"));
         item.setAcknowledged(true);
         return InboxItemResponse.from(inboxRepo.save(item));
+    }
+
+    @GetMapping("/api/backups")
+    @Transactional(readOnly = true)
+    public List<BackupHistoryResponse> listBackups() {
+        if (backupHistoryService == null) {
+            return List.of();
+        }
+        return backupHistoryService.findRecent().stream()
+                .map(BackupHistoryResponse::from)
+                .toList();
     }
 }

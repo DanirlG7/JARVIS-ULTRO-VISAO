@@ -5,10 +5,15 @@ import com.danirlg7.core.node.LocalTaskQueueRepository;
 import com.danirlg7.core.node.NodeHeartbeat;
 import com.danirlg7.core.node.NodeHeartbeatRepository;
 import com.danirlg7.core.node.TaskStatus;
+import com.danirlg7.core.scheduler.BackupHistory;
+import com.danirlg7.core.scheduler.BackupHistoryService;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -64,8 +70,32 @@ public class InternalController {
     ) {
     }
 
+    public record RecordBackupRequest(
+            LocalDate backupDate,
+            @NotBlank @Size(max = 160) String fileName,
+            @Min(0) Long sizeBytes,
+            Boolean remoteSynced,
+            Boolean verifiedRestore,
+            @Size(max = 20) String status,
+            @Size(max = 400) String details
+    ) {
+    }
+
+    public record RecordBackupResponse(
+            Long id,
+            String backupDate,
+            String fileName,
+            long sizeBytes,
+            boolean remoteSynced,
+            boolean verifiedRestore,
+            String status,
+            Instant createdAt
+    ) {
+    }
+
     private final NodeHeartbeatRepository heartbeatRepo;
     private final LocalTaskQueueRepository taskQueueRepo;
+    private final BackupHistoryService backupHistoryService;
     private final Clock clock;
 
     public InternalController(
@@ -73,8 +103,19 @@ public class InternalController {
             LocalTaskQueueRepository taskQueueRepo,
             Clock clock
     ) {
+        this(heartbeatRepo, taskQueueRepo, null, clock);
+    }
+
+    @Autowired
+    public InternalController(
+            NodeHeartbeatRepository heartbeatRepo,
+            LocalTaskQueueRepository taskQueueRepo,
+            BackupHistoryService backupHistoryService,
+            Clock clock
+    ) {
         this.heartbeatRepo = heartbeatRepo;
         this.taskQueueRepo = taskQueueRepo;
+        this.backupHistoryService = backupHistoryService;
         this.clock = clock;
     }
 
@@ -123,6 +164,33 @@ public class InternalController {
             throw new ResourceNotFoundException("Tarefa nao encontrada");
         }
         return new TaskDoneResponse(id, targetStatus.name(), completedAt);
+    }
+
+    @PostMapping("/api/internal/backups")
+    @Transactional
+    public ResponseEntity<RecordBackupResponse> recordBackup(@Valid @RequestBody RecordBackupRequest request) {
+        if (backupHistoryService == null) {
+            throw new IllegalStateException("Servico de historico de backups indisponivel");
+        }
+        BackupHistory saved = backupHistoryService.record(new BackupHistoryService.RecordBackupCommand(
+                request.backupDate(),
+                request.fileName(),
+                request.sizeBytes(),
+                request.remoteSynced(),
+                request.verifiedRestore(),
+                request.status(),
+                request.details()
+        ));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new RecordBackupResponse(
+                saved.getId(),
+                saved.getBackupDate().toString(),
+                saved.getFileName(),
+                saved.getSizeBytes(),
+                saved.isRemoteSynced(),
+                saved.isVerifiedRestore(),
+                saved.getStatus(),
+                saved.getCreatedAt()
+        ));
     }
 
     private static TaskStatus parseTerminalStatus(String rawStatus) {

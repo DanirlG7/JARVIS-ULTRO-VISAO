@@ -255,4 +255,36 @@ class LocalWorkerOllamaClientTest {
         );
         assertThat(sanitized).doesNotContain(WORKER_API_KEY).contains("[REDACTED]");
     }
+
+    @Test
+    void generateSendsTemperatureAndNumPredictOptionsWhenProvided() {
+        String responseJson = """
+                {
+                  "model": "qwen2.5-coder:7b",
+                  "response": "Resposta local parametrizada.",
+                  "tokens_in": 20,
+                  "tokens_out": 10,
+                  "latency_ms": 150,
+                  "state": "IDLE"
+                }
+                """;
+
+        generateServer.expect(requestTo(WORKER_URL + "/ollama/generate"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(ApiKeyFilter.API_KEY_HEADER, WORKER_API_KEY))
+                .andExpect(jsonPath("$.options.temperature").value(0.3))
+                .andExpect(jsonPath("$.options.num_predict").value(768))
+                .andRespond(withSuccess(responseJson, MediaType.APPLICATION_JSON));
+
+        AiGenerationResult result = client.generateWithMetadata(
+                LocalWorkerOllamaClient.LOCAL_CHAT_PROVIDER,
+                Persona.JARVIS,
+                "SYS_JARVIS",
+                "Resumo seguro",
+                new AiCallOptions(0.30, 768)
+        );
+
+        generateServer.verify();
+        assertThat(result.content()).isEqualTo("Resposta local parametrizada.");
+    }
 }

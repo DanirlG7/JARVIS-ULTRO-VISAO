@@ -200,3 +200,27 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   3. **Versão oficial do Python em `03-local-worker`:**
      - Oficializar que `03-local-worker/.venv` no Windows 11 opera com **Python `3.13.9`** (em substituição à referência inicial `3.12` do Guia Mestre v4, já validada com `30/30` testes `pytest` na Sprint 3).
 - **Motivo:** Garantir que o HUD web/PWA e o toggle de dados sensíveis sejam construídos e validados localmente sem ampliar a superfície de ataque do Plano B1 antes da rotação de segredos e sem depender de cadastro na Oracle ou publicação externa imediata.
+
+---
+
+### ADR-017: Flyway (`V1` Baseline + `V2`), Módulo de Perfis/Rotina/Backups e Cérebro Blindado do J.A.R.V.I.S. (Sprint 6)
+- **Data:** 06/12/2026
+- **Status:** Aprovado (diretriz Flyway aprovada pelo arquiteto Claude na Seção 6 de `docs/REVISAO_GERAL_PROJETO.md` e escopo J.A.R.V.I.S. confirmado pelo usuário)
+- **Decisão:**
+  1. **Introdução do Flyway (`flyway-core` + `flyway-database-postgresql`):**
+     - `scripts/init.sql` permanece congelado na raiz e é espelhado literalmente em `01-cloud-core/src/main/resources/db/migration/V1__baseline_init.sql`.
+     - `application.yml` habilita `spring.flyway.enabled: true`, `baseline-on-migrate: true`, `baseline-version: 1` e `validate-on-migrate: true`, preservando `spring.jpa.hibernate.ddl-auto: validate` para garantir integridade do volume `pg_data` existente no Plano B1 e compatibilidade com deploys novos na Oracle.
+     - O perfil `test` com H2 (`ADR-012`) mantém `spring.flyway.enabled: false` e `ddl-auto: create-drop` porque a `V1` usa recursos nativos PostgreSQL (`CREATE EXTENSION vector`, `vector(768)`, `JSONB` e índice parcial `WHERE`); a aplicação real das migrações `V1+V2` é validada contra container `pgvector/pgvector:pg16`.
+  2. **Migração `V2__jarvis_profiles_routines_backups.sql`:**
+     - `persona_profiles`: estrutura única da tríade (semeada com `jarvis`, `ultron` e `visao`) contendo `slug`, `display_name`, `subtitle`, `accent_theme`, `system_prompt`, `temperature`, `max_output_tokens`, `default_complexity`, `sensitive_by_default`, estilo (`tone`, `verbosity`, `sarcasm_level`, `addressing`) e ficha `user_context` (rotina TRAEL/UNIC, fuso `America/Cuiaba`, segurança operacional), permitindo personalização imediata do J.A.R.V.I.S. e expansão direta para U.L.T.R.O.N. e V.I.S.Ã.O. na sessão seguinte.
+     - `daily_routines`: agenda recorrente (`DAILY`, `WEEKLY`, `MONTHLY`, `ONCE`) em `America/Cuiaba` para alimentar o contexto do chat e os briefings automáticos.
+     - `backup_history`: registro de execuções, tamanho, sincronia `rclone` e verificação de restore para alimentar o `BriefingService`.
+  3. **Cérebro Blindado, Memória Real, Hiperparâmetros e Briefing Enriquecido:**
+     - `PersonaContextBuilder` + interface extensível `ContextContributor` (SPI) classificam cada bloco como `SAFE_METADATA` ou `SENSITIVE_LOCAL_ONLY` (`ADR-011` ponto 5 / `ADR-014` / `ADR-016`): quando `sensitive=false` (elegível ao `FREE_POOL`), dados sensíveis são descartados na raiz antes do envio, e dados externos/usuário são delimitados contra *prompt injection*.
+     - `AiExecutionService.ask(...)` passa a injetar histórico recente de `chat_messages` (suportando múltiplas personas na mesma conversa com `1` chamada FinOps por turno) e repassa `AiCallOptions` (`temperature`, `maxOutputTokens`) ao `GeminiClient` (`generationConfig`) e ao `LocalWorkerOllamaClient` (`options.temperature` e `options.num_predict`, já suportadas pelo `03-local-worker` sem alterar código da Sprint 3).
+     - `BriefingService` remove o limite artificial de 6 linhas e consolida rotina do dia, prazos/faturas próximos de `daily_events_inbox`, telemetria do PC/worker, cotas, `user_overrides` e `backup_history`.
+     - Novos endpoints JWT `ADMIN` `/api/personas/**` e `/api/routines/**`, mais `POST /api/internal/backups` sob `@Order(1)` (`X-API-Key`).
+  4. **Desvio controlado em `scripts/backup.sh` (`Regra 3`):**
+     - Ao concluir um backup real (não `--dry-run`), se `WORKER_API_KEY` estiver configurada no `.env` e `curl` disponível, `scripts/backup.sh` envia notificação não bloqueante (`|| true`) para `POST ${BACKUP_REPORT_URL:-http://127.0.0.1:8080/api/internal/backups}` sem jamais falhar o backup se o núcleo estiver desligado.
+- **Motivo:** Viabilizar evolução segura de schema em bancos vivos, personalização operacional máxima do J.A.R.V.I.S. com isolamento estrito de dados sensíveis e base modular pronta para a expansão da tríade e integrações futuras.
+- **Adendo `V3` (10/12/2026 — Perfil Livre sem TRAEL):** Adicionada a migração `V3__jarvis_free_agent_no_trael.sql` removendo o vínculo e a rotina padrão da `TRAEL` (`daily_routines`) e tornando o perfil padrão do J.A.R.V.I.S. (`V3`, `PersonaProfileService` e `prompts/jarvis.md`) um agente livre e proativo sem foco único ou dependência de horário fixo, priorizando análise ampla (vagas, recibos, faturas, cuidados pessoais, estudos, backups e riscos) com destaque de urgência.

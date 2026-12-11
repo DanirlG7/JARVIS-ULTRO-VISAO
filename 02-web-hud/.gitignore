@@ -1,5 +1,6 @@
 dist
 dist-ssr
+.vite
 *.local
 *.tsbuildinfo
 coverage

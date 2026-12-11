@@ -6,6 +6,7 @@ import { PersonaProvider } from "./context/PersonaThemeContext";
 import { ArenaDebatePage } from "./pages/ArenaDebatePage";
 import { BriefingsInboxPage } from "./pages/BriefingsInboxPage";
 import { HomeChatPage } from "./pages/HomeChatPage";
+import { JarvisProfilePage } from "./pages/JarvisProfilePage";
 import { LoginPage } from "./pages/LoginPage";
 import { QuotasPage } from "./pages/QuotasPage";
 
@@ -63,6 +64,7 @@ const AuthenticatedShell: React.FC = () => {
       {activeTab === "briefings" && (
         <BriefingsInboxPage onPendingCountChange={setPendingCount} />
       )}
+      {activeTab === "jarvis" && <JarvisProfilePage />}
     </HudLayout>
   );
 };

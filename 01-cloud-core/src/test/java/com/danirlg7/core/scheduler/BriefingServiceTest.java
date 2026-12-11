@@ -53,6 +53,12 @@ class BriefingServiceTest {
     @Mock
     private AiExecutionService executionService;
 
+    @Mock
+    private DailyRoutineService routineService;
+
+    @Mock
+    private BackupHistoryService backupHistoryService;
+
     @Test
     void scheduledAnnotationsUseExactCuiabaCronAndTimezone() throws NoSuchMethodException {
         Method morning = BriefingJob.class.getMethod("runMorningBriefing");
@@ -199,5 +205,70 @@ class BriefingServiceTest {
         ArgumentCaptor<DailyEventInbox> captor = ArgumentCaptor.forClass(DailyEventInbox.class);
         verify(inboxRepo).save(captor.capture());
         assertThat(captor.getValue().getSummary()).contains("[MODO DETERMINISTICO - IA INDISPONIVEL]");
+    }
+
+    @Test
+    void enrichedMorningBriefingCombinesRoutinesDeadlinesBackupsWithoutSixLineLimit() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-06T10:30:00Z")); // 06:30 Cuiaba
+        BriefingService service = new BriefingService(
+                inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock,
+                null, routineService, backupHistoryService
+        );
+
+        DailyRoutine trael = new DailyRoutine(
+                "Registro de ponto TRAEL", "TRAEL", "DAILY", null, null, null, "07:30", "HIGH", true, null,
+                clock.instant(), clock.instant()
+        );
+        BackupHistory backup = new BackupHistory(
+                java.time.LocalDate.of(2026, 12, 6),
+                "ultron_2026-12-06.sql.gz",
+                4085L,
+                true,
+                true,
+                "SUCCESS",
+                null,
+                clock.instant()
+        );
+        DailyEventInbox invoice = new DailyEventInbox(
+                "HUD",
+                "FATURA",
+                "Fatura energia vence em 24h",
+                clock.instant().plusSeconds(86400),
+                "HIGH",
+                false
+        );
+
+        when(inboxRepo.findFirstBySourceAndCategoryOrderByIdDesc(BriefingService.MORNING_SOURCE, "MORNING:2026-12-06"))
+                .thenReturn(Optional.empty());
+        when(inboxRepo.findBySourceNotInAndAcknowledgedFalseOrderByIdDesc(BriefingService.BRIEFING_SOURCES))
+                .thenReturn(List.of(invoice));
+        when(routineService.listForDate(java.time.LocalDate.of(2026, 12, 6))).thenReturn(List.of(trael));
+        when(backupHistoryService.findRecent()).thenReturn(List.of(backup));
+        when(governor.summarizeQuotas()).thenReturn(List.of());
+        when(heartbeatRepo.findAll()).thenReturn(List.of(new NodeHeartbeat("pc-cuiaba", "IDLE", clock.instant())));
+        when(governor.isLocalNodeOnline()).thenReturn(true);
+        when(overrideRepo.findTop5ByOrderByCreatedAtDesc()).thenReturn(List.of());
+        when(executionService.ask(eq("JARVIS"), anyString(), eq("NORMAL"), eq(false), isNull()))
+                .thenReturn(new AiExecutionService.AskCommandResult(1L, "JARVIS", "google:gemini-3.5-flash-lite",
+                        "Bom dia, Senhor. Rotina e contingencias alinhadas.", 20, 15, 50, false, null));
+        when(inboxRepo.save(any(DailyEventInbox.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BriefingService.BriefingView view = service.generateMorningBriefing(false, false);
+
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(executionService).ask(eq("JARVIS"), promptCaptor.capture(), eq("NORMAL"), eq(false), isNull());
+        assertThat(promptCaptor.getValue())
+                .doesNotContain("6 linhas")
+                .doesNotContain("Fatura energia vence em 24h")
+                .contains("Registro de ponto TRAEL")
+                .contains("prazos/faturas ate 48h=1")
+                .contains("2026-12-06 (SUCCESS, rclone=true, restore=true)");
+
+        assertThat(view.summary())
+                .contains("Rotina fixa de hoje (1):")
+                .contains("Registro de ponto TRAEL")
+                .contains("Historico de Backups:")
+                .contains("ultron_2026-12-06.sql.gz")
+                .contains("Fatura energia vence em 24h");
     }
 }

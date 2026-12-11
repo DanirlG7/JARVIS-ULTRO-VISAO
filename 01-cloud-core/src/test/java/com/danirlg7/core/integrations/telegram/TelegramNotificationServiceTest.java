@@ -141,7 +141,7 @@ class TelegramNotificationServiceTest {
             return c;
         });
         lenient().when(ledgerRepo.save(any(AiTokenLedger.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString()))
+        when(geminiClient.generateWithMetadata(eq("google:gemini-3.5-flash-lite"), eq(Persona.JARVIS), anyString(), anyString(), any()))
                 .thenReturn(new AiGenerationResult("google:gemini-3.5-flash-lite", "gemini-3.5-flash-lite",
                         "Bom dia, Senhor.", 15, 10, 40, 1, 200, 0));
 

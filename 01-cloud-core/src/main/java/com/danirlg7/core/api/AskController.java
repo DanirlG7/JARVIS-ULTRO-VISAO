@@ -16,7 +16,8 @@ public class AskController {
             @NotBlank @Size(max = 16000) String message,
             @Size(max = 20) String complexity,
             Boolean sensitive,
-            Long conversationId
+            Long conversationId,
+            Boolean allowPersonaHandoff
     ) {
     }
 
@@ -46,7 +47,8 @@ public class AskController {
                 request.message(),
                 request.complexity(),
                 Boolean.TRUE.equals(request.sensitive()),
-                request.conversationId()
+                request.conversationId(),
+                Boolean.TRUE.equals(request.allowPersonaHandoff())
         );
         return new AskResponse(
                 result.conversationId(),

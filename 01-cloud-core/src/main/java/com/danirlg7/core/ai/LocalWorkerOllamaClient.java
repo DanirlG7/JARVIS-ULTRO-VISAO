@@ -124,6 +124,16 @@ public class LocalWorkerOllamaClient implements AiClient {
             String systemPrompt,
             String prompt
     ) {
+        return generateWithMetadata(providerName, persona, systemPrompt, prompt, AiCallOptions.defaults());
+    }
+
+    public AiGenerationResult generateWithMetadata(
+            String providerName,
+            Persona persona,
+            String systemPrompt,
+            String prompt,
+            AiCallOptions options
+    ) {
         String modelId = resolveGenerateModelId(providerName);
         String normalizedProvider = normalizeGenerateProviderName(providerName);
         if (prompt == null || prompt.isBlank()) {
@@ -138,6 +148,16 @@ public class LocalWorkerOllamaClient implements AiClient {
         body.put("prompt", prompt);
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             body.put("system", systemPrompt);
+        }
+        if (options != null && options.hasGenerationOverrides()) {
+            Map<String, Object> ollamaOptions = new LinkedHashMap<>();
+            if (options.temperature() != null) {
+                ollamaOptions.put("temperature", options.temperature());
+            }
+            if (options.maxOutputTokens() != null) {
+                ollamaOptions.put("num_predict", options.maxOutputTokens());
+            }
+            body.put("options", ollamaOptions);
         }
 
         Instant startedAt = clock.instant();

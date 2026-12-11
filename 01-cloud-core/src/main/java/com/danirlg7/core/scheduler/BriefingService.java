@@ -12,6 +12,7 @@ import com.danirlg7.core.node.NodeHeartbeatRepository;
 import com.danirlg7.core.orchestrator.AiExecutionService;
 import com.danirlg7.core.orchestrator.UserOverride;
 import com.danirlg7.core.orchestrator.UserOverrideRepository;
+import com.danirlg7.core.persona.PersonaContextBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,8 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,8 +39,8 @@ import java.util.stream.Collectors;
 
 /**
  * Gera e persiste briefings matinais (06:30) e fechamentos noturnos (22:30)
- * no fuso America/Cuiaba, com logica de catch-up (ADR-008) e protecao de dados
- * sensiveis contra envio a provedores FREE_POOL (ADR-011).
+ * no fuso America/Cuiaba, combinando rotina fixa, prazos/faturas proximos da inbox,
+ * status do PC/worker, cotas, overrides e historico de backups sem corte artificial de 6 linhas.
  */
 @Service
 public class BriefingService {
@@ -57,6 +60,7 @@ public class BriefingService {
     private static final Logger log = LoggerFactory.getLogger(BriefingService.class);
     private static final DateTimeFormatter DATE_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter TIME_BR = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATETIME_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Pattern SAFE_CATEGORY_KEY = Pattern.compile("^[A-Z0-9_-]{1,20}$");
 
     public enum ReportKind {
@@ -98,6 +102,8 @@ public class BriefingService {
     private final AiExecutionService executionService;
     private final Clock clock;
     private final TelegramNotificationService telegramNotifier;
+    private final DailyRoutineService routineService;
+    private final BackupHistoryService backupHistoryService;
 
     public BriefingService(
             DailyEventInboxRepository inboxRepo,
@@ -107,7 +113,19 @@ public class BriefingService {
             AiExecutionService executionService,
             Clock clock
     ) {
-        this(inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock, null);
+        this(inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock, null, null, null);
+    }
+
+    public BriefingService(
+            DailyEventInboxRepository inboxRepo,
+            ResourceQuotaGovernor governor,
+            NodeHeartbeatRepository heartbeatRepo,
+            UserOverrideRepository overrideRepo,
+            AiExecutionService executionService,
+            Clock clock,
+            TelegramNotificationService telegramNotifier
+    ) {
+        this(inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock, telegramNotifier, null, null);
     }
 
     @Autowired
@@ -118,7 +136,9 @@ public class BriefingService {
             UserOverrideRepository overrideRepo,
             AiExecutionService executionService,
             Clock clock,
-            TelegramNotificationService telegramNotifier
+            TelegramNotificationService telegramNotifier,
+            DailyRoutineService routineService,
+            BackupHistoryService backupHistoryService
     ) {
         this.inboxRepo = inboxRepo;
         this.governor = governor;
@@ -127,6 +147,8 @@ public class BriefingService {
         this.executionService = executionService;
         this.clock = clock;
         this.telegramNotifier = telegramNotifier;
+        this.routineService = routineService;
+        this.backupHistoryService = backupHistoryService;
     }
 
     public synchronized BriefingView generateMorningBriefing(boolean catchUp, boolean force) {
@@ -192,15 +214,23 @@ public class BriefingService {
             return toView(existing.get());
         }
 
-        List<DailyEventInbox> pendingInbox = inboxRepo.findBySourceNotInAndAcknowledgedFalseOrderByIdDesc(BRIEFING_SOURCES);
+        List<DailyEventInbox> pendingInbox = sortPendingByUrgency(
+                inboxRepo.findBySourceNotInAndAcknowledgedFalseOrderByIdDesc(BRIEFING_SOURCES)
+        );
+        List<DailyRoutine> todayRoutines = routineService != null ? routineService.listForDate(today) : List.of();
+        List<BackupHistory> recentBackups = backupHistoryService != null ? backupHistoryService.findRecent() : List.of();
         List<QuotaSummary> quotas = governor.summarizeQuotas();
         List<NodeHeartbeat> nodes = heartbeatRepo.findAll();
         boolean localOnline = governor.isLocalNodeOnline();
         List<UserOverride> overrides = overrideRepo.findTop5ByOrderByCreatedAtDesc();
 
-        String safeAiPrompt = buildSafePrompt(kind, nowCuiaba, catchUp, pendingInbox, quotas, nodes, localOnline, overrides);
-        String narrative = invokeAiWithFallback(kind, force, safeAiPrompt, nowCuiaba, pendingInbox, quotas, nodes, localOnline, overrides);
-        String fullSummary = composeFinalSummary(kind, nowCuiaba, catchUp, narrative, pendingInbox);
+        String safeAiPrompt = buildSafePrompt(
+                kind, nowCuiaba, catchUp, todayRoutines, pendingInbox, quotas, nodes, localOnline, overrides, recentBackups
+        );
+        String narrative = invokeAiWithFallback(
+                kind, force, safeAiPrompt, nowCuiaba, todayRoutines, pendingInbox, quotas, nodes, localOnline, overrides, recentBackups
+        );
+        String fullSummary = composeFinalSummary(kind, nowCuiaba, catchUp, narrative, todayRoutines, pendingInbox, recentBackups);
 
         String priority = catchUp ? PRIORITY_CATCH_UP : PRIORITY_NORMAL;
         DailyEventInbox entity = existing.orElseGet(() -> new DailyEventInbox(
@@ -224,7 +254,6 @@ public class BriefingService {
             }
             return view;
         } catch (DataIntegrityViolationException ex) {
-            // Garantia adicional caso indice unico parcial no banco barre corrida concorrente
             return inboxRepo.findFirstBySourceAndCategoryOrderByIdDesc(kind.source, category)
                     .map(BriefingService::toView)
                     .orElseThrow(() -> ex);
@@ -236,11 +265,13 @@ public class BriefingService {
             boolean force,
             String safeAiPrompt,
             ZonedDateTime nowCuiaba,
+            List<DailyRoutine> todayRoutines,
             List<DailyEventInbox> pendingInbox,
             List<QuotaSummary> quotas,
             List<NodeHeartbeat> nodes,
             boolean localOnline,
-            List<UserOverride> overrides
+            List<UserOverride> overrides,
+            List<BackupHistory> recentBackups
     ) {
         try {
             AiExecutionService.AskCommandResult result = executionService.ask(
@@ -256,11 +287,15 @@ public class BriefingService {
                 throw ex;
             }
             log.warn("Briefing {} caiu em modo deterministico por circuit breaker aberto", kind.name());
-            return buildDeterministicFallback(kind, nowCuiaba, pendingInbox, quotas, nodes, localOnline, overrides);
+            return buildDeterministicFallback(
+                    kind, nowCuiaba, todayRoutines, pendingInbox, quotas, nodes, localOnline, overrides, recentBackups
+            );
         } catch (RuntimeException ex) {
             log.warn("Briefing {} caiu em modo deterministico por indisponibilidade de IA: {}",
                     kind.name(), ex.getClass().getSimpleName());
-            return buildDeterministicFallback(kind, nowCuiaba, pendingInbox, quotas, nodes, localOnline, overrides);
+            return buildDeterministicFallback(
+                    kind, nowCuiaba, todayRoutines, pendingInbox, quotas, nodes, localOnline, overrides, recentBackups
+            );
         }
     }
 
@@ -268,13 +303,15 @@ public class BriefingService {
             ReportKind kind,
             ZonedDateTime nowCuiaba,
             boolean catchUp,
+            List<DailyRoutine> todayRoutines,
             List<DailyEventInbox> pendingInbox,
             List<QuotaSummary> quotas,
             List<NodeHeartbeat> nodes,
             boolean localOnline,
-            List<UserOverride> overrides
+            List<UserOverride> overrides,
+            List<BackupHistory> recentBackups
     ) {
-        // ADR-011 ponto 5: envia apenas contagens e estados operacionais agregados ao FREE_POOL (nunca textos crus da inbox).
+        // ADR-011 ponto 5: envia apenas contagens, rotinas sem notas sensiveis e estados agregados ao FREE_POOL.
         Map<String, Long> byCategory = pendingInbox.stream()
                 .collect(Collectors.groupingBy(
                         item -> sanitizeCategoryForPrompt(item.getCategory()),
@@ -282,6 +319,10 @@ public class BriefingService {
                 ));
         long highPriorityCount = pendingInbox.stream()
                 .filter(item -> "HIGH".equalsIgnoreCase(item.getPriority()))
+                .count();
+        Instant dueCutoff = nowCuiaba.toInstant().plus(48, ChronoUnit.HOURS);
+        long dueSoonCount = pendingInbox.stream()
+                .filter(item -> item.getDueDate() != null && !item.getDueDate().isAfter(dueCutoff))
                 .count();
 
         int totalRequestsUsed = quotas.stream()
@@ -297,45 +338,72 @@ public class BriefingService {
                 .map(n -> n.getNodeName() + "=" + n.getState())
                 .collect(Collectors.joining(", "));
 
+        String routinesSummary = todayRoutines.isEmpty()
+                ? "nenhuma rotina cadastrada"
+                : todayRoutines.stream()
+                .map(r -> (r.getTargetTime() != null ? r.getTargetTime() : "DIA_TODO")
+                        + " [" + sanitizeCategoryForPrompt(r.getCategory()) + "] "
+                        + PersonaContextBuilder.sanitizeInline(r.getTitle(), 100))
+                .collect(Collectors.joining("; "));
+
+        String backupSummary = recentBackups.isEmpty()
+                ? "nenhum backup registrado no nucleo"
+                : String.format(
+                        "%s (%s, rclone=%s, restore=%s)",
+                        recentBackups.getFirst().getBackupDate(),
+                        recentBackups.getFirst().getStatus(),
+                        recentBackups.getFirst().isRemoteSynced(),
+                        recentBackups.getFirst().isVerifiedRestore()
+                );
+
         long failedOverrides = overrides.stream().filter(UserOverride::isFailedLater).count();
 
         String statusJanela = catchUp ? "ATRASADO (catch-up apos queda/desligamento do PC)" : "NO HORARIO";
         if (kind == ReportKind.MORNING) {
             return String.format(
-                    "Gere o Briefing Matinal das 06:30 (Cuiaba: %s %s, status=%s) em no maximo 6 linhas objetivas. "
-                            + "Resumo operacional: pendencias abertas=%d (alta prioridade=%d, categorias=%s); "
-                            + "no local online=%s (%s); uso FREE_POOL hoje=%d reqs (alertas 80%%=%d, cooldown=%d). "
-                            + "Foque em rotina, seguranca operacional e prioridades do dia.",
+                    "Gere o Briefing Matinal completo das 06:30 (Cuiaba: %s %s, status=%s), estruturado por topicos sem corte artificial de linhas. "
+                            + "Dados operacionais: rotina de hoje=%s; pendencias abertas=%d (alta prioridade=%d, prazos/faturas ate 48h=%d, categorias=%s); "
+                            + "no local online=%s (%s); ultimo backup=%s; uso FREE_POOL hoje=%d reqs (alertas 80%%=%d, cooldown=%d); overrides recentes=%d (falhas=%d). "
+                            + "Entregue orientacao pratica de rotina, prazos, seguranca operacional e contingencias.",
                     nowCuiaba.format(DATE_BR),
                     nowCuiaba.format(TIME_BR),
                     statusJanela,
+                    routinesSummary,
                     pendingInbox.size(),
                     highPriorityCount,
+                    dueSoonCount,
                     byCategory.isEmpty() ? "nenhuma" : byCategory,
                     localOnline,
                     nodeSummary,
+                    backupSummary,
                     totalRequestsUsed,
                     burnAlerts,
-                    cooldownCount
+                    cooldownCount,
+                    overrides.size(),
+                    failedOverrides
             );
         }
 
         return String.format(
-                "Gere o Fechamento Noturno das 22:30 (Cuiaba: %s %s, status=%s) em no maximo 6 linhas objetivas. "
-                        + "Auditoria do dia: pendencias ainda abertas=%d (alta prioridade=%d); "
-                        + "uso FREE_POOL hoje=%d reqs (alertas 80%%=%d, cooldown=%d); "
-                        + "no local online=%s (%s); user_overrides recentes=%d (falharam depois=%d). "
-                        + "Avalie FinOps, desperdicios e preparo para amanha.",
+                "Gere o Fechamento Noturno completo das 22:30 (Cuiaba: %s %s, status=%s), estruturado por topicos sem corte artificial de linhas. "
+                        + "Auditoria do dia: rotina programada=%s; pendencias ainda abertas=%d (alta prioridade=%d, prazos ate 48h=%d, categorias=%s); "
+                        + "uso FREE_POOL hoje=%d reqs (alertas 80%%=%d, cooldown=%d); no local online=%s (%s); "
+                        + "ultimo backup=%s; user_overrides recentes=%d (falharam depois=%d). "
+                        + "Avalie FinOps, desperdicios, riscos e preparo objetivo para amanha.",
                 nowCuiaba.format(DATE_BR),
                 nowCuiaba.format(TIME_BR),
                 statusJanela,
+                routinesSummary,
                 pendingInbox.size(),
                 highPriorityCount,
+                dueSoonCount,
+                byCategory.isEmpty() ? "nenhuma" : byCategory,
                 totalRequestsUsed,
                 burnAlerts,
                 cooldownCount,
                 localOnline,
                 nodeSummary,
+                backupSummary,
                 overrides.size(),
                 failedOverrides
         );
@@ -344,11 +412,13 @@ public class BriefingService {
     private static String buildDeterministicFallback(
             ReportKind kind,
             ZonedDateTime nowCuiaba,
+            List<DailyRoutine> todayRoutines,
             List<DailyEventInbox> pendingInbox,
             List<QuotaSummary> quotas,
             List<NodeHeartbeat> nodes,
             boolean localOnline,
-            List<UserOverride> overrides
+            List<UserOverride> overrides,
+            List<BackupHistory> recentBackups
     ) {
         int freePoolReqs = quotas.stream()
                 .filter(q -> q.tier() == ProviderTier.FREE_POOL)
@@ -358,19 +428,25 @@ public class BriefingService {
         String pcState = nodes.isEmpty()
                 ? "OFFLINE"
                 : nodes.stream().map(n -> n.getNodeName() + ":" + n.getState()).collect(Collectors.joining(", "));
+        String backupStatus = recentBackups.isEmpty()
+                ? "sem registro no nucleo"
+                : recentBackups.getFirst().getBackupDate() + " (" + recentBackups.getFirst().getStatus() + ")";
 
         if (kind == ReportKind.MORNING) {
             return String.format(
                     "[MODO DETERMINISTICO - IA INDISPONIVEL]%n"
                             + "Bom dia, Daniel (%s %s Cuiaba).%n"
+                            + "- Rotinas programadas hoje: %d%n"
                             + "- Pendencias abertas na inbox: %d%n"
-                            + "- No local: %s (%s)%n"
+                            + "- No local: %s (%s) | Ultimo backup: %s%n"
                             + "- Cotas FREE_POOL usadas hoje: %d req(s) | Alertas 80%%: %d",
                     nowCuiaba.format(DATE_BR),
                     nowCuiaba.format(TIME_BR),
+                    todayRoutines.size(),
                     pendingInbox.size(),
                     localOnline ? "ONLINE" : "OFFLINE",
                     pcState,
+                    backupStatus,
                     freePoolReqs,
                     alerts
             );
@@ -380,17 +456,19 @@ public class BriefingService {
         return String.format(
                 "[MODO DETERMINISTICO - IA INDISPONIVEL]%n"
                         + "Fechamento diario (%s %s Cuiaba).%n"
-                        + "- Pendencias restantes na inbox: %d%n"
+                        + "- Rotinas do dia: %d | Pendencias restantes na inbox: %d%n"
                         + "- FinOps FREE_POOL hoje: %d req(s) | Alertas 80%%: %d%n"
-                        + "- Overrides recentes: %d (falhas posteriores: %d) | PC: %s",
+                        + "- Overrides recentes: %d (falhas posteriores: %d) | PC: %s | Backup: %s",
                 nowCuiaba.format(DATE_BR),
                 nowCuiaba.format(TIME_BR),
+                todayRoutines.size(),
                 pendingInbox.size(),
                 freePoolReqs,
                 alerts,
                 overrides.size(),
                 failedOverrides,
-                pcState
+                pcState,
+                backupStatus
         );
     }
 
@@ -399,7 +477,9 @@ public class BriefingService {
             ZonedDateTime nowCuiaba,
             boolean catchUp,
             String narrative,
-            List<DailyEventInbox> pendingInbox
+            List<DailyRoutine> todayRoutines,
+            List<DailyEventInbox> pendingInbox,
+            List<BackupHistory> recentBackups
     ) {
         StringBuilder sb = new StringBuilder();
         sb.append(kind.label)
@@ -413,23 +493,75 @@ public class BriefingService {
         }
         sb.append("\n\n").append(narrative == null ? "" : narrative.trim());
 
+        if (!todayRoutines.isEmpty()) {
+            sb.append("\n\nRotina fixa de hoje (").append(todayRoutines.size()).append("):");
+            for (DailyRoutine routine : todayRoutines) {
+                sb.append("\n- [")
+                        .append(routine.getTargetTime() != null ? routine.getTargetTime() : "DIA TODO")
+                        .append(" | ")
+                        .append(routine.getCategory())
+                        .append(" | ")
+                        .append(routine.getPriority())
+                        .append("] ")
+                        .append(routine.getTitle());
+            }
+        }
+
+        sb.append("\n\nHistorico de Backups:");
+        if (recentBackups.isEmpty()) {
+            sb.append("\n- Nenhum backup reportado no historico do nucleo ainda.");
+        } else {
+            int limit = Math.min(3, recentBackups.size());
+            for (int i = 0; i < limit; i++) {
+                BackupHistory b = recentBackups.get(i);
+                sb.append("\n- [")
+                        .append(b.getBackupDate())
+                        .append(" | ")
+                        .append(b.getStatus())
+                        .append("] ")
+                        .append(b.getFileName())
+                        .append(" (")
+                        .append(b.getSizeBytes())
+                        .append(" bytes, rclone=")
+                        .append(b.isRemoteSynced() ? "OK" : "LOCAL")
+                        .append(b.isVerifiedRestore() ? ", restore=VERIFICADO" : "")
+                        .append(")");
+            }
+        }
+
         if (!pendingInbox.isEmpty()) {
             sb.append("\n\nItens pendentes na Inbox (").append(pendingInbox.size()).append("):");
-            int limit = Math.min(8, pendingInbox.size());
+            int limit = Math.min(25, pendingInbox.size());
             for (int i = 0; i < limit; i++) {
                 DailyEventInbox item = pendingInbox.get(i);
                 sb.append("\n- [")
                         .append(item.getCategory())
                         .append(" | ")
-                        .append(item.getPriority())
-                        .append("] ")
-                        .append(item.getSummary());
+                        .append(item.getPriority());
+                if (item.getDueDate() != null) {
+                    sb.append(" | vence ")
+                            .append(item.getDueDate().atZone(CUIABA_ZONE).format(DATETIME_BR));
+                }
+                sb.append("] ").append(item.getSummary());
             }
             if (pendingInbox.size() > limit) {
                 sb.append("\n- ... e mais ").append(pendingInbox.size() - limit).append(" item(ns).");
             }
         }
         return sb.toString();
+    }
+
+    private static List<DailyEventInbox> sortPendingByUrgency(List<DailyEventInbox> pending) {
+        if (pending == null || pending.isEmpty()) {
+            return List.of();
+        }
+        return pending.stream()
+                .sorted(Comparator
+                        .comparing((DailyEventInbox item) -> item.getDueDate() == null ? Instant.MAX : item.getDueDate())
+                        .thenComparingInt(item -> "HIGH".equalsIgnoreCase(item.getPriority()) ? 0
+                                : ("NORMAL".equalsIgnoreCase(item.getPriority()) ? 1 : 2))
+                        .thenComparing(DailyEventInbox::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
     }
 
     private static String sanitizeCategoryForPrompt(String rawCategory) {
