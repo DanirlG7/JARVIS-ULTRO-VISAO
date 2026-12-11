@@ -35,7 +35,7 @@ public class OverridesContextContributor implements ContextContributor {
     public Optional<ContextBlock> contribute(ContextBuildRequest request) {
         List<UserOverride> overrides = overrideRepo.findTop5ByOrderByCreatedAtDesc();
         long failedCount = overrides.stream().filter(UserOverride::isFailedLater).count();
-        boolean triggerSarcasm = !overrides.isEmpty();
+        boolean triggerSarcasm = failedCount > 0;
 
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(

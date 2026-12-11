@@ -26,7 +26,10 @@ public class UserPreferenceService {
     private static final BigDecimal REINFORCEMENT_STEP = new BigDecimal("0.05");
 
     private static final Pattern EXPLICIT_MEMORY_PATTERN = Pattern.compile(
-            "(?i)(?:lembre(?:-se)?\\s+que|anote\\s+(?:minha\\s+)?preferencia|minha\\s+preferencia\\s+e|prefiro\\s+sempre|sempre\\s+que\\s+eu\\s+pedir)\\s+([^\\n.!?]{8,180})"
+            "(?i)(?:lembre(?:-se)?\\s+que|anote\\s+(?:minha\\s+)?preferencia|anote\\s+(?:minha\\s+)?preferência|minha\\s+preferencia\\s+[eé]|minha\\s+preferência\\s+[eé]|prefiro\\s+sempre|sempre\\s+que\\s+eu\\s+pedir)\\s+([^\\n.!?]{8,180})"
+    );
+    private static final Pattern CORRECTION_MEMORY_PATTERN = Pattern.compile(
+            "(?i)(?:^|[.!;\\n]\\s*)(?:errado|est[aá]\\s+errado|voc[eê]\\s+errou|n[aã]o\\s+fa[cç]a\\s+(?:assim|isso)|da\\s+pr[oó]xima\\s+vez|na\\s+pr[oó]xima\\s+vez|a\\s+partir\\s+de\\s+agora|nunca\\s+mais\\s+(?:fa[cç]a|mande|use|responda)|pare\\s+de|evite\\s+sempre)[,:\\s]+([^\\n.!?]{10,200})"
     );
     private static final Pattern SECRET_LIKE_PATTERN = Pattern.compile(
             "(?i)(gsk_[A-Za-z0-9_\\-]+|sk-[A-Za-z0-9_\\-]+|ya29\\.[A-Za-z0-9_\\-.]+|AIza[A-Za-z0-9_\\-]+|bearer\\s+[A-Za-z0-9_\\-.]{12,}|(password|senha|secret|token|api[_-]?key)\\s*[:=]\\s*\\S+)"
@@ -161,8 +164,8 @@ public class UserPreferenceService {
         if (userMessage == null || userMessage.isBlank()) {
             return Optional.empty();
         }
-        String normalized = userMessage.trim();
-        if (SECRET_LIKE_PATTERN.matcher(normalized).find()) {
+        String normalized = PersonaContextBuilder.stripPassiveBlocksAndControlTags(userMessage);
+        if (normalized.isBlank() || SECRET_LIKE_PATTERN.matcher(normalized).find()) {
             return Optional.empty();
         }
         String lower = normalized.toLowerCase(Locale.ROOT);
@@ -197,7 +200,7 @@ public class UserPreferenceService {
         Matcher matcher = EXPLICIT_MEMORY_PATTERN.matcher(normalized);
         if (matcher.find()) {
             String snippet = matcher.group(1).trim();
-            if (!snippet.isEmpty() && !SECRET_LIKE_PATTERN.matcher(snippet).find()) {
+            if (!snippet.isEmpty() && !snippet.contains("?") && !SECRET_LIKE_PATTERN.matcher(snippet).find()) {
                 String key = normalizeKey("pref_" + truncate(snippet, 42));
                 return Optional.of(upsert(new SavePreferenceCommand(
                         key,
@@ -208,6 +211,24 @@ public class UserPreferenceService {
                         sensitive,
                         true
                 )));
+            }
+        }
+        if (!normalized.endsWith("?")) {
+            Matcher correctionMatcher = CORRECTION_MEMORY_PATTERN.matcher(normalized);
+            if (correctionMatcher.find()) {
+                String snippet = correctionMatcher.group(1).trim();
+                if (snippet.length() >= 10 && !snippet.contains("?") && !SECRET_LIKE_PATTERN.matcher(snippet).find()) {
+                    String key = normalizeKey("licao_" + truncate(snippet, 42));
+                    return Optional.of(upsert(new SavePreferenceCommand(
+                            key,
+                            "OPERACIONAL",
+                            "Licao aprendida: " + truncate(snippet, 280),
+                            "INFERRED",
+                            new BigDecimal("0.60"),
+                            sensitive,
+                            true
+                    )));
+                }
             }
         }
         return Optional.empty();

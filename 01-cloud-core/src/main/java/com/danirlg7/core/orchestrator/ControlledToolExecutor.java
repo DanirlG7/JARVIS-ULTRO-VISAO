@@ -50,6 +50,9 @@ public class ControlledToolExecutor {
     private static final int MAX_TOOLS_PER_TURN = 3;
     private static final Pattern TOOL_CALL_PATTERN = Pattern.compile("(?is)<tool_call>\\s*(\\{.*?\\})\\s*</tool_call>");
     private static final Set<String> ALLOWED_TASK_TYPES = Set.of("FILE_JANITOR", "CODE_FACTORY", "RAG_INDEX");
+    private static final Set<String> ALLOWED_SHORTCUT_ACTIONS = Set.of(
+            "OPEN_ALLOWED_DIR", "OPEN_ALLOWED_FILE", "OPEN_ALLOWED_URL", "LAUNCH_ALLOWED_APP"
+    );
 
     public record ExecutedAction(
             String tool,
@@ -227,13 +230,16 @@ public class ControlledToolExecutor {
         String prefKey = args.path("prefKey").asText("").trim();
         String prefValue = args.path("prefValue").asText("").trim();
         String category = args.path("category").asText("GERAL").trim();
+        String rawSource = args.path("source").asText("").trim().toUpperCase(Locale.ROOT);
+        String source = "INFERRED".equals(rawSource) ? "INFERRED" : "LEARNED";
+        BigDecimal confidence = "INFERRED".equals(source) ? new BigDecimal("0.65") : new BigDecimal("0.85");
         boolean sensitive = sensitiveAllowed || args.path("sensitive").asBoolean(false);
         var saved = preferenceService.upsert(new UserPreferenceService.SavePreferenceCommand(
                 prefKey,
                 category,
                 prefValue,
-                "LEARNED",
-                new BigDecimal("0.85"),
+                source,
+                confidence,
                 sensitive,
                 true
         ));
@@ -256,32 +262,74 @@ public class ControlledToolExecutor {
             payload.putAll(objectMapper.convertValue(payloadNode, new TypeReference<Map<String, Object>>() {
             }));
         }
+
+        if ("FILE_JANITOR".equals(taskType)) {
+            String targetDir = String.valueOf(payload.getOrDefault("target_dir", "")).trim();
+            if (targetDir.isBlank()) {
+                throw new IllegalArgumentException("target_dir obrigatorio para FILE_JANITOR");
+            }
+            if (isExplicitFalse(payload.get("dry_run"))) {
+                Map<String, Object> confirmPayload = new LinkedHashMap<>(payload);
+                confirmPayload.put("target_dir", targetDir);
+                confirmPayload.put("dry_run", false);
+                return new ExecutedAction(
+                        "enqueue_worker_task",
+                        "CONFIRMATION_REQUIRED",
+                        "Confirmacao explicita obrigatoria para mover duplicados no disco (FILE_JANITOR dry_run=false em " + targetDir + ").",
+                        Map.of(
+                                "confirmType", "WORKER_TASK",
+                                "taskType", "FILE_JANITOR",
+                                "payload", confirmPayload,
+                                "dryRunLocked", true
+                        )
+                );
+            }
+            payload.put("target_dir", targetDir);
+            payload.put("dry_run", true);
+        }
+
         LocalTaskQueue task = taskQueueRepo.save(new LocalTaskQueue(
                 taskType,
                 payload,
                 TaskStatus.PENDING,
                 clock.instant()
         ));
+        String detail = "FILE_JANITOR".equals(taskType)
+                ? "Simulacao FILE_JANITOR (dry_run=true) enfileirada (#" + task.getId() + ")"
+                : "Tarefa " + taskType + " enfileirada (#" + task.getId() + ")";
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("taskId", task.getId());
+        data.put("taskType", taskType);
+        data.put("status", task.getStatus().name());
+        if ("FILE_JANITOR".equals(taskType)) {
+            data.put("dryRun", true);
+        }
         return new ExecutedAction(
                 "enqueue_worker_task",
                 "OK",
-                "Tarefa " + taskType + " enfileirada (#" + task.getId() + ")",
-                Map.of("taskId", task.getId(), "taskType", taskType, "status", task.getStatus().name())
+                detail,
+                data
         );
     }
 
     private ExecutedAction handleRunSafeShortcut(JsonNode args) {
-        if (workerActionClient == null) {
-            return new ExecutedAction("run_safe_shortcut", "FAILED", "Cliente de worker nao configurado", Map.of());
+        String action = args.path("action").asText("").trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_SHORTCUT_ACTIONS.contains(action)) {
+            throw new IllegalArgumentException("action invalida em run_safe_shortcut");
         }
-        String action = args.path("action").asText("").trim();
         String target = args.path("target").asText("").trim();
-        LocalWorkerActionClient.WorkerShortcutResult result = workerActionClient.runShortcut(action, target);
+        if (target.isBlank()) {
+            throw new IllegalArgumentException("target obrigatorio em run_safe_shortcut");
+        }
         return new ExecutedAction(
                 "run_safe_shortcut",
-                result.ok() ? "OK" : "FAILED",
-                result.detail(),
-                Map.of("action", result.action(), "target", result.target(), "state", result.state())
+                "CONFIRMATION_REQUIRED",
+                "Confirmacao explicita obrigatoria antes de acionar atalho no PC: " + action + " -> " + truncate(target, 160),
+                Map.of(
+                        "confirmType", "WORKER_SHORTCUT",
+                        "action", action,
+                        "target", target
+                )
         );
     }
 
@@ -421,6 +469,16 @@ public class ControlledToolExecutor {
             return fallback;
         }
         return upper.length() > maxLen ? upper.substring(0, maxLen) : upper;
+    }
+
+    private static boolean isExplicitFalse(Object value) {
+        if (value == null) {
+            return false;
+        }
+        if (value instanceof Boolean b) {
+            return !b;
+        }
+        return "false".equalsIgnoreCase(String.valueOf(value).trim());
     }
 
     private static String truncate(String text, int maxLen) {

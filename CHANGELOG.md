@@ -2,6 +2,20 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.12.2] - 2026-12-11
+### Adicionado / Evoluído (Sprint 6 — Etapa 2B `sprint/6-jarvis-brain-v5`, `ADR-019`)
+- **Isolamento XML e Prompt Unificado `Flyway V5` (`01-cloud-core`):**
+  - `PersonaContextBuilder.java` passa a separar `user_preferences` de `<dados_operacionais_somente_leitura>` em bloco próprio `<licoes_e_preferencias_aprendidas>`, com reforço de precedência da segurança e ampliação de `stripControlTags`/`stripPassiveBlocksAndControlTags`.
+  - Nova migração `V5__jarvis_brain_v5.sql` sincronizada com `PersonaProfileService.java` e `prompts/jarvis.md`: adota `[clock_cuiaba]`, formato `ALERTA:`, resposta explícita `"Nao tenho essa informacao"`, seções `AUTONOMIA`, `APRENDIZADO`, `SEGURANCA` (`OPCAO A`) e limite de 1 frase de sarcasmo.
+- **Travas de Código e Confirmação Explícita (`ControlledToolExecutor` + HUD):**
+  - `ControlledToolExecutor.java` bloqueia execução automática de `FILE_JANITOR` com `dry_run=false` e de `run_safe_shortcut` vindos de `<tool_call>`, retornando `CONFIRMATION_REQUIRED` com payload estruturado; `FILE_JANITOR` automático do chat força `dry_run=true`.
+  - `02-web-hud/src/pages/HomeChatPage.tsx` passa a renderizar botões explícitos (`Simular (dry_run)`, `Confirmar Execucao Real`, `Confirmar e Executar`, `Recusar`) acionando as rotas JWT `/api/worker/shortcuts/run` e `/api/worker/tasks` apenas após clique do usuário.
+- **Cálculos Prontos e Aprendizado Contínuo (`0` chamadas extras de IA):**
+  - `InboxAndBackupContextContributor.java` entrega contagens `48h`/`72h`/atrasados, contagem regressiva exata por item em modo local (`ATRASADO`/`VENCE EM`) e idade em horas (`stale36h`) do último backup.
+  - `NodeAndQuotaContextContributor.java` lista provedores `FREE_POOL` em `COOLDOWN` ou `>= 70%` (`BURN>=80%`); `OverridesContextContributor.java` restringe `flagSarcasmoCirurgico=ATIVO` a `failedCount > 0`.
+  - `UserPreferenceService.java` sanitiza blocos passivos antes do regex e captura correções em linguagem natural (`"errado, ..."`, `"não faça..."`, `"da próxima vez..."`) como `INFERRED` (`0.60`), reforçando a cada repetição.
+- **Verificação:** `01-cloud-core` (`.\mvnw.cmd -o clean package`) com **`113/113` testes Java passando**; `02-web-hud` (`tsc -b && vite build` PWA + Vitest) com **`8/8` testes passando**; `03-local-worker` com **`33/33` testes pytest passando**; aplicação ao vivo da `V5` no Docker/Postgres 16 real pendente de rebuild pelo usuário (Regra 2).
+
 ## [0.12.1] - 2026-12-11
 ### Corrigido (Revisão e hardening da `sprint/6-autonomia-apis`)
 - **Contratos HUD <-> Backend/Worker:** corrigidos `AudioTranscriptionResult` (`provider`/`model`) e `runGmailTriage` (`maxResults`/`query`) em `02-web-hud/src/api/client.ts`; `QuotasPage.tsx` agora envia `project_dir`, `project_name` e `prompt` para `CODE_FACTORY` (e `poller.py` passa a aceitar também `target_dir` com fallback de `prompt`).

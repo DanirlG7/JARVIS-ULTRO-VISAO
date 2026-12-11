@@ -75,6 +75,7 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
   const [memoryNotice, setMemoryNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmingActionKey, setConfirmingActionKey] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaChunksRef = useRef<BlobPart[]>([]);
 
@@ -203,6 +204,80 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
       window.setTimeout(() => setCopiedId(null), 2000);
     } catch {
       // clipboard opcional em ambientes restritos
+    }
+  }
+
+  function updateMessageAction(msgId: string, actionIndex: number, updated: ExecutedAction) {
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== msgId || !m.actionsExecuted) return m;
+        const nextActions = m.actionsExecuted.map((item, idx) => (idx === actionIndex ? updated : item));
+        return { ...m, actionsExecuted: nextActions };
+      })
+    );
+  }
+
+  async function handleConfirmPendingAction(
+    msgId: string,
+    idx: number,
+    action: ExecutedAction,
+    mode: "execute" | "dry_run" | "cancel"
+  ) {
+    const actionKey = `${msgId}-${idx}`;
+    if (confirmingActionKey) return;
+
+    if (mode === "cancel") {
+      updateMessageAction(msgId, idx, {
+        ...action,
+        status: "CANCELLED",
+        detail: "Acao recusada pelo operador antes de executar no PC.",
+      });
+      return;
+    }
+
+    const data = action.data || {};
+    const confirmType = String(data.confirmType || "");
+    setError(null);
+    setConfirmingActionKey(actionKey);
+
+    try {
+      if (confirmType === "WORKER_SHORTCUT") {
+        const shortcutAction = String(data.action || "");
+        const target = String(data.target || "");
+        const res = await hudApi.runWorkerShortcut(shortcutAction, target);
+        updateMessageAction(msgId, idx, {
+          ...action,
+          status: res.ok ? "OK" : "FAILED",
+          detail: `${res.detail} (PC: ${res.state})`,
+        });
+        onRefreshTelemetry();
+      } else if (confirmType === "WORKER_TASK") {
+        const taskType = String(data.taskType || "FILE_JANITOR") as "FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX";
+        const basePayload =
+          data.payload && typeof data.payload === "object"
+            ? { ...(data.payload as Record<string, unknown>) }
+            : {};
+        basePayload.dry_run = mode === "dry_run";
+        const task = await hudApi.enqueueWorkerTask(taskType, basePayload);
+        const modeLabel = mode === "dry_run" ? "Simulacao (dry_run=true)" : "Limpeza real (dry_run=false)";
+        updateMessageAction(msgId, idx, {
+          ...action,
+          status: "OK",
+          detail: `${modeLabel} confirmada e enfileirada (#${task.id} · ${task.status}).`,
+        });
+        onRefreshTelemetry();
+      }
+    } catch (err) {
+      handleApiError(err);
+      const errMsg = err instanceof Error ? err.message : "Falha ao confirmar acao no worker local.";
+      setError(errMsg);
+      updateMessageAction(msgId, idx, {
+        ...action,
+        status: "FAILED",
+        detail: errMsg,
+      });
+    } finally {
+      setConfirmingActionKey(null);
     }
   }
 
@@ -439,20 +514,77 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                 )}
 
                 {msg.actionsExecuted && msg.actionsExecuted.length > 0 && (
-                  <div className="mt-2 space-y-1 border-t border-slate-800/80 pt-2">
-                    {msg.actionsExecuted.map((action, idx) => (
-                      <div
-                        key={`${msg.id}-act-${idx}`}
-                        className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/75 px-2.5 py-1 font-mono text-[11px] text-slate-300"
-                      >
-                        <Wrench className="h-3 w-3 shrink-0 text-cyan-400" />
-                        <span className={action.status === "OK" ? "text-emerald-300" : "text-amber-300"}>
-                          [{action.status}]
-                        </span>
-                        <span className="font-semibold text-slate-200">{action.tool}:</span>
-                        <span className="text-slate-300">{action.detail}</span>
-                      </div>
-                    ))}
+                  <div className="mt-2 space-y-1.5 border-t border-slate-800/80 pt-2">
+                    {msg.actionsExecuted.map((action, idx) => {
+                      const needsConfirm =
+                        action.status === "CONFIRMATION_REQUIRED" && Boolean(action.data?.confirmType);
+                      const actionKey = `${msg.id}-${idx}`;
+                      const busy = confirmingActionKey === actionKey;
+                      const confirmType = String(action.data?.confirmType || "");
+                      return (
+                        <div
+                          key={actionKey}
+                          className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] ${
+                            needsConfirm
+                              ? "border-amber-500/50 bg-amber-950/30 text-amber-100"
+                              : "border-slate-700/80 bg-slate-950/75 text-slate-300"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Wrench className="h-3 w-3 shrink-0 text-cyan-400" />
+                            <span
+                              className={
+                                action.status === "OK"
+                                  ? "text-emerald-300"
+                                  : needsConfirm
+                                  ? "text-amber-300"
+                                  : action.status === "CANCELLED"
+                                  ? "text-slate-400"
+                                  : "text-amber-300"
+                              }
+                            >
+                              [{action.status}]
+                            </span>
+                            <span className="font-semibold text-slate-200">{action.tool}:</span>
+                            <span className="text-slate-300">{action.detail}</span>
+                          </div>
+                          {needsConfirm && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              {confirmType === "WORKER_TASK" && (
+                                <button
+                                  type="button"
+                                  disabled={Boolean(confirmingActionKey)}
+                                  onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "dry_run")}
+                                  className="rounded border border-cyan-500/50 bg-cyan-950/50 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900/60 disabled:opacity-50"
+                                >
+                                  {busy ? "Processando..." : "Simular (dry_run)"}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={Boolean(confirmingActionKey)}
+                                onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "execute")}
+                                className="rounded border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/35 disabled:opacity-50"
+                              >
+                                {busy
+                                  ? "Confirmando..."
+                                  : confirmType === "WORKER_TASK"
+                                  ? "Confirmar Execucao Real"
+                                  : "Confirmar e Executar"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(confirmingActionKey)}
+                                onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "cancel")}
+                                className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 disabled:opacity-50"
+                              >
+                                Recusar
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

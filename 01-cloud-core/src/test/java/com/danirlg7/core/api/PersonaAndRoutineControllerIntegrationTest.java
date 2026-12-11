@@ -321,7 +321,7 @@ class PersonaAndRoutineControllerIntegrationTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value("J.A.R.V.I.S."))
-                .andExpect(jsonPath("$.subtitle").value("Agente Livre, Proativo e Radar de Urgencias"))
+                .andExpect(jsonPath("$.subtitle").value("Agente Livre, Evolutivo e Radar de Urgencias"))
                 .andExpect(jsonPath("$.sensitiveByDefault").value(false))
                 .andExpect(jsonPath("$.userContext").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("TRAEL"))));
     }

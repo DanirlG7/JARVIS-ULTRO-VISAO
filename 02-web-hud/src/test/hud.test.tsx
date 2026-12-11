@@ -826,4 +826,124 @@ describe("02-web-hud Sprint 5B", () => {
       prompt: "Gerar relatorio Mark II",
     });
   });
+
+  it("exige confirmacao explicita no HUD para acoes pendentes de atalho e FILE_JANITOR", async () => {
+    window.sessionStorage.setItem(
+      "ultron_hud_session_v1",
+      JSON.stringify({ token: "jwt-confirm-1", expiresAtMs: Date.now() + 3600_000, username: "daniel" })
+    );
+
+    let shortcutCalledPayload: Record<string, unknown> | null = null;
+    let janitorEnqueuedPayload: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "ACTIVE", online: true, lastSeen: "2026-12-11T12:00:00Z" }],
+          serverTimeCuiaba: "2026-12-11T10:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/inbox")) return jsonResponse([]);
+      if (url.endsWith("/api/radar")) {
+        return jsonResponse({
+          generatedAt: "2026-12-11T12:00:00Z",
+          criticalCount: 0,
+          highCount: 0,
+          warningCount: 0,
+          pcOnline: true,
+          pcState: "ACTIVE",
+          alerts: [],
+        });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/ask")) {
+        return jsonResponse({
+          conversationId: 88,
+          persona: "JARVIS",
+          provider: "google:gemini-3.5-flash-lite",
+          reply: "Aguardando sua confirmacao, Daniel.",
+          tokensIn: 25,
+          tokensOut: 14,
+          latencyMs: 90,
+          burnRateAlert: false,
+          warning: null,
+          actionsExecuted: [
+            {
+              tool: "run_safe_shortcut",
+              status: "CONFIRMATION_REQUIRED",
+              detail: "Confirmacao explicita obrigatoria antes de acionar atalho no PC: LAUNCH_ALLOWED_APP -> notepad",
+              data: {
+                confirmType: "WORKER_SHORTCUT",
+                action: "LAUNCH_ALLOWED_APP",
+                target: "notepad",
+              },
+            },
+            {
+              tool: "enqueue_worker_task",
+              status: "CONFIRMATION_REQUIRED",
+              detail: "Confirmacao explicita obrigatoria para mover duplicados (dry_run=false).",
+              data: {
+                confirmType: "WORKER_TASK",
+                taskType: "FILE_JANITOR",
+                payload: { target_dir: "C:\\Docs", dry_run: false },
+                dryRunLocked: true,
+              },
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/worker/shortcuts/run") && init?.method === "POST") {
+        shortcutCalledPayload = JSON.parse(String(init.body));
+        return jsonResponse({
+          ok: true,
+          action: "LAUNCH_ALLOWED_APP",
+          target: "notepad",
+          detail: "Aplicativo notepad iniciado.",
+          state: "ACTIVE",
+        });
+      }
+      if (url.endsWith("/api/worker/tasks") && init?.method === "POST") {
+        janitorEnqueuedPayload = JSON.parse(String(init.body));
+        return jsonResponse(
+          {
+            id: 404,
+            taskType: "FILE_JANITOR",
+            payload: janitorEnqueuedPayload?.payload ?? {},
+            result: null,
+            status: "PENDING",
+            createdAt: "2026-12-11T12:00:00Z",
+            completedAt: null,
+          },
+          201
+        );
+      }
+      return jsonResponse({});
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(await screen.findByPlaceholderText(/Enviar comando para JARVIS/i), "Abra notepad e limpe Docs");
+    await user.click(screen.getByRole("button", { name: /Enviar/i }));
+
+    expect(await screen.findByText(/Aguardando sua confirmacao, Daniel\./i)).toBeInTheDocument();
+    expect(shortcutCalledPayload).toBeNull();
+    expect(janitorEnqueuedPayload).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /Confirmar e Executar/i }));
+    expect(await screen.findByText(/Aplicativo notepad iniciado\./i)).toBeInTheDocument();
+    expect(shortcutCalledPayload).toEqual({ action: "LAUNCH_ALLOWED_APP", target: "notepad" });
+
+    await user.click(screen.getByRole("button", { name: /Simular \(dry_run\)/i }));
+    expect(await screen.findByText(/Simulacao \(dry_run=true\) confirmada e enfileirada \(#404/i)).toBeInTheDocument();
+    expect(janitorEnqueuedPayload).toEqual({
+      taskType: "FILE_JANITOR",
+      payload: { target_dir: "C:\\Docs", dry_run: true },
+    });
+  });
 });

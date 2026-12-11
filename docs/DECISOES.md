@@ -253,3 +253,25 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   6. **Desvio controlado em `docker-compose.cloud.yml` e `.env.example` (`Regra 3`):**
      - Adicionadas variáveis opcionais `GROQ_BASE_URL`, `GROQ_DEFAULT_MODEL`, `GMAIL_*`, `APP_KNOWLEDGE_BASE_DIR` e volumes `:ro` `./04-knowledge-base:/app/knowledge-base:ro` e `./05-integrations-vault:/app/vault:ro` no `cloud-core`.
 - **Motivo:** Dar autonomia operacional real no PC e nas APIs gratuitas (Groq/Whisper/Gmail) mantendo custo R$ 0,00, proteção estrita de dados privados no Ollama local (`ADR-011`) e preparação sólida antes do futuro App Desktop/APK.
+
+---
+
+### ADR-019: Evolução do Cérebro J.A.R.V.I.S. (`V5`), Isolamento XML de Lições, Travas de Confirmação e Matemática Pronta no Contexto (Sprint 6 — Etapa 2B)
+- **Data:** 11/12/2026
+- **Status:** Aprovado (refinamento arquitetural após auditoria de personalização sobre `main` `f0a70b0`, antes da Etapa 3 Desktop Systray)
+- **Decisão:**
+  1. **Separação de blocos XML no `PersonaContextBuilder`:**
+     - `user_preferences` deixa de ser injetado dentro de `<dados_operacionais_somente_leitura>` e passa a ocupar bloco próprio `<licoes_e_preferencias_aprendidas>...</licoes_e_preferencias_aprendidas>`, com reforço explícito de que lições nunca sobrepõem regras de segurança nem confirmação humana.
+     - `stripControlTags` e `stripPassiveBlocksAndControlTags` sanitizam também as novas tags de lições e blocos passivos contra *prompt injection*.
+  2. **Travas de código e confirmação explícita para impacto no PC (`ControlledToolExecutor` + HUD):**
+     - Chamadas automáticas `<tool_call>` de `FILE_JANITOR` com `dry_run=false` e de `run_safe_shortcut` são bloqueadas para execução direta e retornam status `CONFIRMATION_REQUIRED` com payload estruturado; chamadas `FILE_JANITOR` sem `dry_run=false` são forçadas em código para `dry_run=true` (apenas simulação).
+     - O HUD (`HomeChatPage`) exibe botões explícitos de confirmação/simulação/recusa acionando as rotas autenticadas JWT (`/api/worker/shortcuts/run` e `/api/worker/tasks`) somente após clique do operador.
+  3. **Cálculos prontos no código e gatilho cirúrgico real de sarcasmo:**
+     - `InboxAndBackupContextContributor` passa a entregar contagens `48h`/`72h`/atrasados, contagem regressiva exata por item em modo local (`ATRASADO ...` / `VENCE EM ...`) e idade em horas/estado `stale36h` do último backup.
+     - `NodeAndQuotaContextContributor` detalha provedores `FREE_POOL` em `COOLDOWN` ou `>= 70%` (`BURN>=80%`).
+     - `OverridesContextContributor` ativa `flagSarcasmoCirurgico=ATIVO` exclusivamente quando `failedCount > 0`.
+  4. **Aprendizado contínuo no mesmo turno (0 chamadas extras de IA):**
+     - `UserPreferenceService.learnFromUserMessage` sanitiza blocos passivos antes da extração e amplia o aprendizado automático para capturar correções operacionais em linguagem natural (`"errado, ..."`, `"não faça..."`, `"da próxima vez..."`) como `source='INFERRED'` (`0.60`), mantendo filtro estrito `SECRET_LIKE_PATTERN`.
+  5. **Migração `V5__jarvis_brain_v5.sql`:**
+     - Atualiza o perfil padrão `jarvis` em `persona_profiles` (sincronizado com `PersonaProfileService` e `prompts/jarvis.md`), adotando `[clock_cuiaba]`, formato `ALERTA:`, resposta explícita `"Nao tenho essa informacao"`, seções `AUTONOMIA`, `APRENDIZADO`, `SEGURANCA` (`OPCAO A`) e limite de sarcasmo.
+- **Motivo:** Fechar a evolução cognitiva do J.A.R.V.I.S. sobre a infraestrutura PostgreSQL `V4` sem criar scripts paralelos (`memoria.json`), sem dobrar consumo de cota/RPM no `FREE_POOL` e travando ações de impacto no PC diretamente em código antes de iniciar a Etapa 3 (App PC em 2º plano).
