@@ -129,29 +129,28 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-017: Flyway (`V1` baseline congelado de `init.sql` + `baselineOnMigrate=true` + `V2`), tabelas `persona_profiles`/`daily_routines`/`backup_history`, cérebro modular blindado (`ContextContributor` SPI + memória real + `AiCallOptions`), Briefing enriquecido sem corte de 6 linhas e hook não bloqueante em `scripts/backup.sh` — *Aprovado em 06/12/2026*.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 06/12/2026 - Antigravity (Sprint 6 — Módulo J.A.R.V.I.S. Completo + Flyway + `ADR-017`) -> próximo: **1) Usuário subir rebuild do `ultron-core` para aplicar Flyway `V1+V2` no `ultron-db` e testar editor de perfil/rotina/memória no HUD (`127.0.0.1:5173`); 2) Merge `sprint/6-jarvis-core` na `main`; 3) Próxima sessão: evoluir U.L.T.R.O.N. + V.I.S.Ã.O. + Multi-APIs (`OpenAiCompatibleClient`/Groq)**
-- **Sprint atual:** `Sprint 6 — Módulo J.A.R.V.I.S. Completo` concluída na branch `sprint/6-jarvis-core` (criada a partir da `main` `8fecb33` / árvore idêntica à `sprint/5-hud-frontend` `48e9b50`)
-- **Concluido nesta sessao:**
-  - **`ADR-017` ([docs/DECISOES.md](docs/DECISOES.md)) e Flyway (`V1` + `V2`):** `flyway-core` e `flyway-database-postgresql` adicionados ao [01-cloud-core/pom.xml](01-cloud-core/pom.xml); `scripts/init.sql` congelado em `V1__baseline_init.sql` com `baseline-on-migrate=true` + `validate-on-migrate=true` mantendo `ddl-auto: validate`; migração `V2__jarvis_profiles_routines_backups.sql` criando `persona_profiles` (semeada com `jarvis`, `ultron`, `visao`), `daily_routines` (seeds TRAEL/UNIC/Backup) e `backup_history`.
-  - **Cérebro Blindado e Memória Real (`01-cloud-core`):** pacote `persona/` (`PersonaProfileService`, `ContextContributor` SPI com 5 contribuintes, `PersonaContextBuilder` separando `SAFE_METADATA` vs `SENSITIVE_LOCAL_ONLY` + proteção anti-*prompt injection* e memória multi-turno `chat_messages`, `UnifiedPersonaResolver` para `@ultron`/`@visao`/`@jarvis` no mesmo fio), `AiCallOptions` repassado ao `GeminiClient` (`generationConfig`) e `LocalWorkerOllamaClient` (`options.temperature`/`num_predict`), `BriefingService` sem corte de 6 linhas combinando rotina/prazos/PC/backups, e APIs `/api/personas/**`, `/api/routines/**`, `GET /api/backups`, `POST /api/internal/backups` (+ hook opcional em `scripts/backup.sh`).
-  - **Atualização no `02-web-hud/`:** aba `Perfil J.A.R.V.I.S.` (`JarvisProfilePage.tsx`), gestão de rotina diária e painel de backups em `BriefingsInboxPage.tsx`, e atalhos `@ultron`/`@visao` + cores por persona no `HomeChatPage.tsx`.
-  - **Verificações executadas:**
-    - `01-cloud-core`: `.\mvnw.cmd -o clean package` -> **`89/89` testes Java passando** (`BUILD SUCCESS`).
-    - `02-web-hud`: `npm run build` (`tsc -b && vite build` + PWA) e `npm test` -> **`5/5` testes Vitest passando**.
-    - `scripts/backup.sh`: validado via Git Bash (`-n` e `--dry-run --local-only --env-file .env.example`).
-    - **Postgres 16 real (container temporário `pgvector/pgvector:pg16`):** simulado `init.sql` pré-existente -> boot do JAR com Flyway `baselineOnMigrate=true` (`V1`) + `V2` + Hibernate `ddl-auto: validate` -> **`HTTP 200 /api/health`**, `3` perfis e `3` rotinas confirmados.
+- **Data / IA:** 10/12/2026 - Antigravity (Sprint 6 — J.A.R.V.I.S. Livre sem TRAEL + Flyway `V3`) -> próximo: **1) Usuário subir rebuild do `ultron-core` para aplicar `V3` no `ultron-db` e confirmar HUD (`127.0.0.1:5173`); 2) Merge `sprint/6-jarvis-core` na `main` + `git push`; 3) Próxima sessão: evoluir U.L.T.R.O.N. + V.I.S.Ã.O. + ações J.A.R.V.I.S. + Groq**
+- **Sprint atual:** `Sprint 6 — Módulo J.A.R.V.I.S. Completo` ajustada na branch `sprint/6-jarvis-core` (Flyway `V1+V2` já aplicados no B1; aguardando rebuild para aplicar `V3` e fechar merge na `main`)
+- **Concluido nesta sessao (sobre `8cac844`):**
+  - Removido vínculo da `TRAEL` e reformulado o J.A.R.V.I.S. como **agente livre, proativo e sem foco fixo ou dependência de horário** (analisando vagas, recibos, faturas, cuidados pessoais, estudos/prazos, backups e riscos com destaque de urgência):
+    - Criada migração `V3__jarvis_free_agent_no_trael.sql` (preservando `V2` intacta para não quebrar checksum do Flyway já aplicado no `ultron-db`): remove `TRAEL` de `daily_routines` e atualiza `persona_profiles` (`jarvis`).
+    - Atualizados [PersonaProfileService.java](01-cloud-core/src/main/java/com/danirlg7/core/persona/PersonaProfileService.java), [prompts/jarvis.md](prompts/jarvis.md), [JarvisProfilePage.tsx](02-web-hud/src/pages/JarvisProfilePage.tsx), [BriefingsInboxPage.tsx](02-web-hud/src/pages/BriefingsInboxPage.tsx), [PersonaAndRoutineControllerIntegrationTest.java](01-cloud-core/src/test/java/com/danirlg7/core/api/PersonaAndRoutineControllerIntegrationTest.java), [docs/DECISOES.md](docs/DECISOES.md) (`Adendo V3` em `ADR-017`) e [CHANGELOG.md](CHANGELOG.md).
+  - **Verificações após a última alteração:**
+    - `01-cloud-core`: `.\mvnw.cmd -o clean package` -> **`89/89` testes Java passando** (`40.791 s`, `BUILD SUCCESS`).
+    - `02-web-hud`: `npm run build` (`tsc -b && vite build` PWA) e `npm test` -> **`5/5` testes Vitest passando** (`7.28 s`).
+    - **PostgreSQL `16.16` real (container temporário `pgvector/pgvector:pg16`):** validada cadeia completa `init.sql` (`V1` baseline) -> `V2` -> `V3` + `ddl-auto: validate` + `/api/health` `{"ok":true}` (`daily_routines` sem `TRAEL`; `jarvis` atualizado para `"Agente Livre, Proativo e Radar de Urgencias"`).
 - **Achados e pontos de atencao (Regra 6):**
-  - **[Segurança / `Regra 2`]:** mantida obrigatoriedade da rotação local de `HUD_ADMIN_PASSWORD_HASH`, `JWT_SECRET`, `WORKER_API_KEY`, `DB_PASSWORD` e `rclone` antes de habilitar qualquer acesso remoto (`Tailscale Serve` / `APK` / `Oracle`).
-  - **H2 em testes:** `application-test.yml` mantém `spring.flyway.enabled: false` (H2 não suporta `CREATE EXTENSION vector` / `vector(768)` da `V1`); validação do Flyway segue obrigatória contra Postgres 16 real (executada nesta sessão).
-  - **Pendências futuras mantidas:** evolução profunda de **U.L.T.R.O.N.** (`CODE_FACTORY` + auditoria FinOps avançada) e **V.I.S.Ã.O.**, conector multi-APIs (`OpenAiCompatibleClient`/Groq), **App PC em segundo plano + APK Android**, Gmail *read-only* + RAG `pgvector`, validar `UltronWorker` em `127.0.0.1:8000` com `"Dado sensível"`, `rclone crypt`, desbloqueio Oracle (`0.3`) e Blob Store Vercel (`0.7`).
+  - **[Segurança / `Regra 2`]:** rotação local (`DB_PASSWORD`, `JWT_SECRET`, `WORKER_API_KEY`, `HUD_ADMIN_PASSWORD_HASH`, `rclone`) já concluída em `06/12`; manter fora do Git.
+  - **H2 em testes:** `application-test.yml` mantém `spring.flyway.enabled: false`; validações reais do Flyway seguem contra Postgres 16 (`V1+V2+V3` validado).
+  - **Pendências futuras mantidas:** monitor automático de urgência sem hora marcada + ações pelo chat (criar rotina/inbox/`ACK`/`FILE_JANITOR`), evolução profunda de **U.L.T.R.O.N.** (`CODE_FACTORY` + auditoria `ai_token_ledger` + Arena com contexto operacional) e **V.I.S.Ã.O.** (compressor real de histórico longo + RAG `pgvector`), conector **Groq (`OpenAiCompatibleClient`)**, **App PC em segundo plano + APK Android**, Gmail *read-only*, `rclone crypt`, desbloqueio Oracle (`0.3`) e Blob Store Vercel (`0.7`).
 - **Proximo passo exato:**
-  1. Usuário executar `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml up -d --build` para subir o novo `ultron-core` e aplicar automaticamente o Flyway `V1` baseline + `V2` no `ultron-db` existente.
-  2. Rodar `Set-Location 02-web-hud; npm run dev` e validar ao vivo em `http://127.0.0.1:5173`: editar o perfil em `Perfil J.A.R.V.I.S.`, cadastrar rotina e gerar briefing em `Briefings & Inbox`, e testar memória multi-turno + `@ultron` no chat.
-  3. Integrar `sprint/6-jarvis-core` na `main` (e enviar push via PowerShell local) antes da próxima sessão (U.L.T.R.O.N. + Multi-APIs).
+  1. Usuário executar `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file .env up -d --build` para aplicar a `V3` no `ultron-db` e testar no HUD `http://127.0.0.1:5173`.
+  2. Fazer merge `--no-ff` de `sprint/6-jarvis-core` na `main` + `git push` ao GitHub.
+  3. Abrir nova conversa limpa (**Regra 1**) para evoluir ações do J.A.R.V.I.S., U.L.T.R.O.N., V.I.S.Ã.O. e Groq.
 - **Comandos para validar:**
   - `Push-Location 01-cloud-core; .\mvnw.cmd -o clean package; Pop-Location`
   - `Set-Location 02-web-hud; npm run build; npm test`
   - `git status -sb; git log -n 5 --oneline`
 - **Problemas e bloqueios:**
   - Cadastro na Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` via sandbox da IA bloqueado por TLS (`schannel`).
-- **Ultimo commit:** `8fecb33` (branch `main`, base desta `sprint/6-jarvis-core`)
+- **Ultimo commit:** `8cac844` (branch `sprint/6-jarvis-core`, imediatamente anterior a este commit da `V3`)

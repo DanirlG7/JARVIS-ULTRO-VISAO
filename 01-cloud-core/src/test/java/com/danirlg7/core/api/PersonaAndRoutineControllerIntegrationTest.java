@@ -316,12 +316,14 @@ class PersonaAndRoutineControllerIntegrationTest {
         );
         assertThat(localSysCaptor.getValue()).contains("SENHA_BANCARIA_SECRETA");
 
-        // 7) Reset restaura o perfil padrao do JARVIS
+        // 7) Reset restaura o perfil padrao do JARVIS (modo livre sem TRAEL)
         mockMvc.perform(post("/api/personas/jarvis/reset")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value("J.A.R.V.I.S."))
-                .andExpect(jsonPath("$.sensitiveByDefault").value(false));
+                .andExpect(jsonPath("$.subtitle").value("Agente Livre, Proativo e Radar de Urgencias"))
+                .andExpect(jsonPath("$.sensitiveByDefault").value(false))
+                .andExpect(jsonPath("$.userContext").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("TRAEL"))));
     }
 
     @Test

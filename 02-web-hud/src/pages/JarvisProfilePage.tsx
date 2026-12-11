@@ -168,7 +168,7 @@ export const JarvisProfilePage: React.FC = () => {
             <span>Perfil Operacional &amp; Cerebro ({selectedSlug.toUpperCase()})</span>
           </h2>
           <p className="text-xs text-slate-400">
-            Personalize prompt, temperatura, tom e ficha de contexto (TRAEL/UNIC/Cuiaba). Perfis de U.L.T.R.O.N. e V.I.S.A.O. ja estao semeados para a proxima sessao.
+            Personalize prompt, temperatura, tom e ficha livre de contexto (foco amplo e fuso America/Cuiaba). Perfis de U.L.T.R.O.N. e V.I.S.A.O. ja estao semeados para a proxima sessao.
           </p>
         </div>
 
@@ -399,7 +399,7 @@ export const JarvisProfilePage: React.FC = () => {
 
           <div>
             <label htmlFor="profile-user-context" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
-              Ficha de Contexto (TRAEL / UNIC / America/Cuiaba / Regras Operacionais)
+              Ficha de Contexto (Atuacao Livre / Oportunidades / Cuidados / America/Cuiaba)
             </label>
             <textarea
               id="profile-user-context"

@@ -56,7 +56,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
   const [todayRoutines, setTodayRoutines] = useState<DailyRoutine[]>([]);
   const [backups, setBackups] = useState<BackupHistoryItem[]>([]);
   const [routineTitle, setRoutineTitle] = useState("");
-  const [routineCategory, setRoutineCategory] = useState("TRAEL");
+  const [routineCategory, setRoutineCategory] = useState("GERAL");
   const [routineSchedule, setRoutineSchedule] = useState<RoutineScheduleType>("WEEKLY");
   const [routineDays, setRoutineDays] = useState("MON,TUE,WED,THU,FRI");
   const [routineDayOfMonth, setRoutineDayOfMonth] = useState(1);
@@ -387,7 +387,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   maxLength={32}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="TRAEL"
+                  placeholder="GERAL"
                   className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
                 />
               </div>
@@ -505,7 +505,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                 maxLength={160}
                 value={routineTitle}
                 onChange={(e) => setRoutineTitle(e.target.value)}
-                placeholder="Ex.: Registro de ponto TRAEL"
+                placeholder="Ex.: Revisar vagas, recibos e prazos"
                 className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
