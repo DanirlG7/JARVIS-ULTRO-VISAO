@@ -12,6 +12,14 @@ public class AiProperties {
     private int geminiMaxAttempts = 2;
     private long geminiRetryBackoffMs = 300L;
     private String groqApiKey = "";
+    private String groqBaseUrl = "https://api.groq.com/openai/v1";
+    private String groqDefaultModel = "qwen/qwen3.8-27b";
+    private String groqWhisperModel = "whisper-large-v3-turbo";
+    private int groqTimeoutSeconds = 30;
+    private int groqMaxAttempts = 2;
+    private long groqRetryBackoffMs = 300L;
+    private String openaiApiKey = "";
+    private String openaiBaseUrl = "https://api.openai.com/v1";
     private String localWorkerUrl = "http://127.0.0.1:8000";
     private int localWorkerGenerateTimeoutSeconds = 65;
     private int localWorkerEmbedTimeoutSeconds = 20;
@@ -72,6 +80,70 @@ public class AiProperties {
 
     public void setGroqApiKey(String groqApiKey) {
         this.groqApiKey = groqApiKey;
+    }
+
+    public String getGroqBaseUrl() {
+        return groqBaseUrl;
+    }
+
+    public void setGroqBaseUrl(String groqBaseUrl) {
+        this.groqBaseUrl = groqBaseUrl;
+    }
+
+    public String getGroqDefaultModel() {
+        return groqDefaultModel;
+    }
+
+    public void setGroqDefaultModel(String groqDefaultModel) {
+        this.groqDefaultModel = groqDefaultModel;
+    }
+
+    public String getGroqWhisperModel() {
+        return groqWhisperModel;
+    }
+
+    public void setGroqWhisperModel(String groqWhisperModel) {
+        this.groqWhisperModel = groqWhisperModel;
+    }
+
+    public int getGroqTimeoutSeconds() {
+        return groqTimeoutSeconds;
+    }
+
+    public void setGroqTimeoutSeconds(int groqTimeoutSeconds) {
+        this.groqTimeoutSeconds = groqTimeoutSeconds;
+    }
+
+    public int getGroqMaxAttempts() {
+        return groqMaxAttempts;
+    }
+
+    public void setGroqMaxAttempts(int groqMaxAttempts) {
+        this.groqMaxAttempts = groqMaxAttempts;
+    }
+
+    public long getGroqRetryBackoffMs() {
+        return groqRetryBackoffMs;
+    }
+
+    public void setGroqRetryBackoffMs(long groqRetryBackoffMs) {
+        this.groqRetryBackoffMs = groqRetryBackoffMs;
+    }
+
+    public String getOpenaiApiKey() {
+        return openaiApiKey;
+    }
+
+    public void setOpenaiApiKey(String openaiApiKey) {
+        this.openaiApiKey = openaiApiKey;
+    }
+
+    public String getOpenaiBaseUrl() {
+        return openaiBaseUrl;
+    }
+
+    public void setOpenaiBaseUrl(String openaiBaseUrl) {
+        this.openaiBaseUrl = openaiBaseUrl;
     }
 
     public String getLocalWorkerUrl() {

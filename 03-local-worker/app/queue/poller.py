@@ -9,32 +9,20 @@ from typing import Any
 import requests
 
 from app.janitor.file_janitor import quarantine_duplicates
-from app.software_factory.report_generator import write_ultron_report
+from app.rag_indexer import index_knowledge_directory
+from app.security_paths import (
+    FORBIDDEN_SYSTEM_PATHS,
+    is_forbidden_system_path,
+    parse_allowed_roots,
+    validate_allowed_path,
+)
+from app.software_factory.report_generator import run_code_factory_task
 
 BLOCKED_STATES_DURING_TASK = frozenset({"GAMING", "ECO"})
-FORBIDDEN_SYSTEM_PATHS = (
-    Path("C:/Windows"),
-    Path("C:/Program Files"),
-    Path("C:/Program Files (x86)"),
-    Path("C:/ProgramData"),
-)
 
 
 def _is_forbidden_worker_path(target: Path) -> bool:
-    try:
-        resolved = target.resolve()
-    except OSError:
-        return True
-
-    if len(resolved.parts) <= 1:
-        return True
-
-    resolved_lower = str(resolved).lower()
-    for forbidden in FORBIDDEN_SYSTEM_PATHS:
-        forbidden_lower = str(forbidden).lower()
-        if resolved_lower == forbidden_lower or resolved_lower.startswith(forbidden_lower + os.sep):
-            return True
-    return False
+    return is_forbidden_system_path(target)
 
 
 def send_heartbeat(
@@ -75,17 +63,29 @@ def heartbeat_loop(
             time.sleep(interval_seconds)
 
 
-def execute_task(task: dict[str, Any], state_getter: Callable[[], str]) -> tuple[str, dict[str, Any]]:
-    """Despacha uma tarefa puxada da fila, abortando se o estado virar GAMING ou ECO."""
+def execute_task(
+    task: dict[str, Any],
+    state_getter: Callable[[], str],
+    *,
+    allowed_roots: list[Path] | None = None,
+    core_url: str | None = None,
+    api_key: str | None = None,
+    ollama_url: str | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Despacha tarefa da fila respeitando WORKER_ALLOWED_ROOTS e devolvendo REQUEUE em GAMING/ECO."""
     current = state_getter()
     if current in BLOCKED_STATES_DURING_TASK:
-        return "FAILED", {"aborted": True, "reason": f"STATE_CHANGED_TO_{current}"}
+        return "REQUEUE", {"aborted": True, "reason": f"STATE_CHANGED_TO_{current}"}
 
     task_type = str(task.get("task_type") or "").strip().upper()
     payload = task.get("payload") or {}
     if not isinstance(payload, dict):
         return "FAILED", {"error": "INVALID_PAYLOAD"}
 
+    roots = parse_allowed_roots() if allowed_roots is None else allowed_roots
+    resolved_core_url = core_url or os.getenv("CLOUD_CORE_URL", "http://127.0.0.1:8080").strip()
+    resolved_api_key = api_key or os.getenv("WORKER_API_KEY", "").strip()
+    resolved_ollama_url = ollama_url or os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").strip()
     should_abort = lambda: state_getter() in BLOCKED_STATES_DURING_TASK
 
     try:
@@ -93,13 +93,16 @@ def execute_task(task: dict[str, Any], state_getter: Callable[[], str]) -> tuple
             raw_target = payload.get("target_dir")
             if not raw_target:
                 return "FAILED", {"error": "MISSING_TARGET_DIR"}
-            target = Path(str(raw_target))
-            if _is_forbidden_worker_path(target) or not target.exists():
-                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_TARGET_DIR"}
+            try:
+                target = validate_allowed_path(str(raw_target), roots, must_exist=True, expect_dir=True)
+            except (PermissionError, FileNotFoundError, NotADirectoryError, ValueError) as exc:
+                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_TARGET_DIR", "detail": str(exc)}
 
-            quarantine = Path(str(payload.get("quarantine_dir") or "C:/Ultron_Quarentena"))
-            if _is_forbidden_worker_path(quarantine):
-                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_QUARANTINE_DIR"}
+            raw_quarantine = str(payload.get("quarantine_dir") or (target / "_Ultron_Quarentena"))
+            try:
+                quarantine = validate_allowed_path(raw_quarantine, roots)
+            except (PermissionError, ValueError) as exc:
+                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_QUARANTINE_DIR", "detail": str(exc)}
 
             dry_run = bool(payload.get("dry_run", True))
             manifest = quarantine_duplicates(
@@ -120,35 +123,64 @@ def execute_task(task: dict[str, Any], state_getter: Callable[[], str]) -> tuple
             prompt = str(payload.get("prompt") or "").strip()
             delivered = str(payload.get("delivered") or "").strip()
             next_evolution = str(payload.get("next_evolution") or "").strip()
+            use_ollama = bool(payload.get("use_ollama", False))
             if not raw_project_dir or not project_name:
                 return "FAILED", {"error": "MISSING_CODE_FACTORY_FIELDS"}
 
-            project_dir = Path(str(raw_project_dir))
-            if _is_forbidden_worker_path(project_dir):
-                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_PROJECT_DIR"}
+            try:
+                project_dir = validate_allowed_path(str(raw_project_dir), roots)
+            except (PermissionError, ValueError) as exc:
+                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_PROJECT_DIR", "detail": str(exc)}
 
-            report_path = write_ultron_report(
+            result = run_code_factory_task(
                 project_dir=project_dir,
                 project_name=project_name,
                 prompt=prompt,
                 delivered=delivered,
                 next_evolution=next_evolution,
+                use_ollama=use_ollama,
+                ollama_url=resolved_ollama_url,
+                should_abort=should_abort,
             )
-            return "DONE", {"report_path": str(report_path)}
+            return "DONE", result
 
         if task_type == "RAG_INDEX":
-            return "FAILED", {"error": "RAG_INDEX_SCHEDULED_FOR_SPRINT_6"}
+            raw_target = payload.get("target_dir")
+            if not raw_target:
+                return "FAILED", {"error": "MISSING_TARGET_DIR"}
+            try:
+                target_dir = validate_allowed_path(str(raw_target), roots, must_exist=True, expect_dir=True)
+            except (PermissionError, FileNotFoundError, NotADirectoryError, ValueError) as exc:
+                return "FAILED", {"error": "INVALID_OR_FORBIDDEN_TARGET_DIR", "detail": str(exc)}
+
+            result = index_knowledge_directory(
+                target_dir,
+                allowed_roots=roots,
+                ollama_url=resolved_ollama_url,
+                core_url=resolved_core_url,
+                api_key=resolved_api_key,
+                chunk_size=int(payload.get("chunk_size", 800)),
+                overlap=int(payload.get("overlap", 120)),
+                should_abort=should_abort,
+            )
+            return "DONE", result
 
         return "FAILED", {"error": f"UNKNOWN_TASK_TYPE:{task_type}"}
     except RuntimeError as exc:
         if "ABORTED_BY_GOVERNOR" in str(exc):
-            return "FAILED", {"aborted": True, "reason": "ABORTED_BY_GOVERNOR"}
+            return "REQUEUE", {"aborted": True, "reason": "ABORTED_BY_GOVERNOR"}
         return "FAILED", {"error": str(exc)}
     except Exception as exc:  # noqa: BLE001 - reporta falha da tarefa sem derrubar o poller
         return "FAILED", {"error": str(exc)}
 
 
-def poll_once(core_url: str, api_key: str, state_getter: Callable[[], str]) -> bool:
+def poll_once(
+    core_url: str,
+    api_key: str,
+    state_getter: Callable[[], str],
+    *,
+    allowed_roots: list[Path] | None = None,
+) -> bool:
     """Executa um ciclo de polling apenas quando o estado for IDLE (ADR-003)."""
     if state_getter() != "IDLE":
         return False
@@ -160,13 +192,34 @@ def poll_once(core_url: str, api_key: str, state_getter: Callable[[], str]) -> b
         return False
 
     task = resp.json()
-    status, result = execute_task(task, state_getter)
-    requests.post(
-        f"{base}/api/internal/tasks/{task['id']}/done",
-        json={"status": status, "result": result},
-        headers=headers,
-        timeout=10,
+    status, result = execute_task(
+        task,
+        state_getter,
+        allowed_roots=allowed_roots,
+        core_url=core_url,
+        api_key=api_key,
     )
+    if status == "REQUEUE":
+        rq_resp = requests.post(
+            f"{base}/api/internal/tasks/{task['id']}/requeue",
+            json={"reason": result.get("reason", "GAMING_OR_ECO"), "result": result},
+            headers=headers,
+            timeout=10,
+        )
+        if rq_resp.status_code == 404:
+            requests.post(
+                f"{base}/api/internal/tasks/{task['id']}/done",
+                json={"status": "FAILED", "result": result},
+                headers=headers,
+                timeout=10,
+            )
+    else:
+        requests.post(
+            f"{base}/api/internal/tasks/{task['id']}/done",
+            json={"status": status, "result": result},
+            headers=headers,
+            timeout=10,
+        )
     return True
 
 

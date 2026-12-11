@@ -18,6 +18,13 @@ export interface HealthResponse {
   ok: boolean;
 }
 
+export interface ExecutedAction {
+  tool: string;
+  status: string;
+  detail: string;
+  data?: Record<string, unknown>;
+}
+
 export interface AskRequest {
   persona: PersonaMode;
   message: string;
@@ -25,6 +32,7 @@ export interface AskRequest {
   sensitive: boolean;
   conversationId?: number | null;
   allowPersonaHandoff?: boolean;
+  useRag?: boolean | null;
 }
 
 export interface AskResponse {
@@ -37,12 +45,16 @@ export interface AskResponse {
   latencyMs: number;
   burnRateAlert: boolean;
   warning: string | null;
+  actionsExecuted?: ExecutedAction[];
 }
 
 export interface ConversationSummary {
   id: number;
   title: string | null;
   persona: PersonaMode;
+  compressedSummary?: string | null;
+  compressedUpToMessageId?: number | null;
+  containsSensitive?: boolean;
   createdAt: string;
 }
 
@@ -116,11 +128,210 @@ export interface QuotaSummary {
   burnRateAlert: boolean;
 }
 
+export interface FinOpsProviderUsage {
+  providerName: string;
+  calls: number;
+  tokensIn: number;
+  tokensOut: number;
+  rateLimited429: number;
+  avgLatencyMs: number;
+}
+
+export interface FinOpsWindowSummary {
+  since: string;
+  until: string;
+  totalCalls: number;
+  totalTokensIn: number;
+  totalTokensOut: number;
+  total429: number;
+  byProvider: FinOpsProviderUsage[];
+}
+
 export interface QuotasResponse {
   localOnline: boolean;
   nodes: NodeStatus[];
   serverTimeCuiaba: string;
   providers: QuotaSummary[];
+  ledger24h?: FinOpsWindowSummary;
+  ledger7d?: FinOpsWindowSummary;
+}
+
+export interface RadarAlert {
+  id: string;
+  category: string;
+  severity: "CRITICAL" | "HIGH" | "WARNING";
+  title: string;
+  summary: string;
+  targetRoute: string;
+  resourceId: number | null;
+  dueAt: string | null;
+}
+
+export interface RadarSnapshot {
+  generatedAt: string;
+  criticalCount: number;
+  highCount: number;
+  warningCount: number;
+  pcOnline: boolean;
+  pcState: string;
+  alerts: RadarAlert[];
+}
+
+export interface AudioTranscriptionResult {
+  providerName: string;
+  modelId: string;
+  text: string;
+  language: string;
+  latencyMs: number;
+  attemptCount: number;
+  burnRateAlert: boolean;
+  warning: string | null;
+}
+
+export interface UserPreferenceItem {
+  id: number;
+  prefKey: string;
+  category: string;
+  prefValue: string;
+  source: "MANUAL" | "LEARNED" | "OVERRIDE" | "INFERRED";
+  confidence: number;
+  reinforcementCount: number;
+  sensitive: boolean;
+  active: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavePreferenceRequest {
+  prefKey: string;
+  category?: string;
+  prefValue: string;
+  source?: "MANUAL" | "LEARNED" | "OVERRIDE" | "INFERRED";
+  confidence?: number;
+  sensitive?: boolean;
+  active?: boolean;
+}
+
+export interface RagStatusSnapshot {
+  baseDir: string;
+  dirExists: boolean;
+  postgresVectorEnabled: boolean;
+  totalChunks: number;
+  distinctFiles: number;
+  pillars: string[];
+}
+
+export interface RagChunkMatch {
+  id: number;
+  pillar: string;
+  filePath: string;
+  chunkIndex: number;
+  contentChunk: string;
+  similarity: number;
+}
+
+export interface RagSearchResponse {
+  query: string;
+  vectorUsed: boolean;
+  matches: RagChunkMatch[];
+}
+
+export interface RagIndexResult {
+  scannedFiles: number;
+  indexedChunks: number;
+  skippedUnchangedChunks: number;
+  failedChunks: number;
+  mode: string;
+}
+
+export interface CompressionResult {
+  conversationId: number;
+  totalMessages: number;
+  compressedMessagesCount: number;
+  compressedUpToMessageId: number | null;
+  compressedSummary: string;
+  containsSensitive: boolean;
+  mode: string;
+}
+
+export interface GmailStatusSnapshot {
+  enabled: boolean;
+  configured: boolean;
+  query: string;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  lastTriagedCount: number;
+  totalTriaged: number;
+}
+
+export interface TriagedEmailItem {
+  gmailMessageId: string;
+  category: string;
+  priority: string;
+  relevant: boolean;
+  inboxEventId: number | null;
+  summary: string;
+}
+
+export interface GmailTriageRunResult {
+  fetchedCount: number;
+  newlyTriagedCount: number;
+  createdInboxCount: number;
+  items: TriagedEmailItem[];
+}
+
+export interface WorkerFileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  sizeBytes: number;
+  modifiedAt: string;
+  ext: string;
+}
+
+export interface WorkerFileListResult {
+  path: string;
+  entries: WorkerFileEntry[];
+  truncated: boolean;
+  state: string;
+}
+
+export interface WorkerFileReadResult {
+  path: string;
+  name: string;
+  ext: string;
+  sizeBytes: number;
+  truncated: boolean;
+  content: string;
+  state: string;
+}
+
+export interface WorkerShortcutResult {
+  ok: boolean;
+  action: string;
+  target: string;
+  detail: string;
+  state: string;
+}
+
+export interface WorkerTaskView {
+  id: number;
+  taskType: "FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX" | string;
+  payload: Record<string, unknown> | null;
+  result: Record<string, unknown> | null;
+  status: "PENDING" | "RUNNING" | "DONE" | "FAILED" | string;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface ProjectReportView {
+  id: number;
+  projectName: string;
+  originalPrompt: string;
+  architectureSummary: string | null;
+  futureImprovements: string | null;
+  createdAt: string;
 }
 
 export interface BriefingView {
@@ -372,7 +583,7 @@ export function buildApiUrl(path: string): string {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   auth?: boolean;
   allowEmpty?: boolean;
@@ -397,7 +608,8 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     Accept: "application/json",
   };
 
-  if (body !== undefined) {
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -414,7 +626,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     response = await fetch(buildApiUrl(path), {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
       signal,
     });
   } catch {
@@ -611,5 +823,116 @@ export const hudApi = {
 
   listBackups(signal?: AbortSignal): Promise<BackupHistoryItem[]> {
     return request<BackupHistoryItem[]>("/api/backups", { signal });
+  },
+
+  transcribeAudio(
+    file: Blob | File,
+    opts?: { language?: string; sensitive?: boolean }
+  ): Promise<AudioTranscriptionResult> {
+    const form = new FormData();
+    const filename = file instanceof File && file.name ? file.name : "gravacao.webm";
+    form.append("file", file, filename);
+    if (opts?.language) {
+      form.append("language", opts.language);
+    }
+    if (opts?.sensitive !== undefined) {
+      form.append("sensitive", String(opts.sensitive));
+    }
+    return request<AudioTranscriptionResult>("/api/audio/transcribe", {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  getRadar(signal?: AbortSignal): Promise<RadarSnapshot> {
+    return request<RadarSnapshot>("/api/radar", { signal });
+  },
+
+  listPreferences(signal?: AbortSignal): Promise<UserPreferenceItem[]> {
+    return request<UserPreferenceItem[]>("/api/preferences", { signal });
+  },
+
+  savePreference(payload: SavePreferenceRequest): Promise<UserPreferenceItem> {
+    return request<UserPreferenceItem>("/api/preferences", { method: "POST", body: payload });
+  },
+
+  togglePreference(id: number, active: boolean): Promise<UserPreferenceItem> {
+    return request<UserPreferenceItem>(`/api/preferences/${id}/active`, {
+      method: "PATCH",
+      body: { active },
+    });
+  },
+
+  deletePreference(id: number): Promise<void> {
+    return request<void>(`/api/preferences/${id}`, { method: "DELETE", allowEmpty: true });
+  },
+
+  getRagStatus(signal?: AbortSignal): Promise<RagStatusSnapshot> {
+    return request<RagStatusSnapshot>("/api/rag/status", { signal });
+  },
+
+  reindexRag(): Promise<RagIndexResult> {
+    return request<RagIndexResult>("/api/rag/index", { method: "POST" });
+  },
+
+  searchRag(query: string, topK = 4): Promise<RagSearchResponse> {
+    const q = encodeURIComponent(query);
+    return request<RagSearchResponse>(`/api/rag/search?q=${q}&topK=${topK}`);
+  },
+
+  compressConversation(conversationId: number): Promise<CompressionResult> {
+    return request<CompressionResult>(`/api/conversations/${conversationId}/compress`, {
+      method: "POST",
+    });
+  },
+
+  getGmailStatus(signal?: AbortSignal): Promise<GmailStatusSnapshot> {
+    return request<GmailStatusSnapshot>("/api/integrations/gmail/status", { signal });
+  },
+
+  runGmailTriage(maxMessages?: number, query?: string): Promise<GmailTriageRunResult> {
+    return request<GmailTriageRunResult>("/api/integrations/gmail/triage", {
+      method: "POST",
+      body: { maxMessages, query },
+    });
+  },
+
+  listWorkerFiles(path: string, maxEntries = 50): Promise<WorkerFileListResult> {
+    return request<WorkerFileListResult>("/api/worker/files/list", {
+      method: "POST",
+      body: { path, maxEntries },
+    });
+  },
+
+  readWorkerFile(path: string, maxBytes?: number): Promise<WorkerFileReadResult> {
+    return request<WorkerFileReadResult>("/api/worker/files/read", {
+      method: "POST",
+      body: { path, maxBytes },
+    });
+  },
+
+  runWorkerShortcut(action: string, target: string): Promise<WorkerShortcutResult> {
+    return request<WorkerShortcutResult>("/api/worker/shortcuts/run", {
+      method: "POST",
+      body: { action, target },
+    });
+  },
+
+  listWorkerTasks(signal?: AbortSignal): Promise<WorkerTaskView[]> {
+    return request<WorkerTaskView[]>("/api/worker/tasks", { signal });
+  },
+
+  enqueueWorkerTask(
+    taskType: "FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX",
+    payload?: Record<string, unknown>
+  ): Promise<WorkerTaskView> {
+    return request<WorkerTaskView>("/api/worker/tasks", {
+      method: "POST",
+      body: { taskType, payload },
+    });
+  },
+
+  listProjectReports(signal?: AbortSignal): Promise<ProjectReportView[]> {
+    return request<ProjectReportView[]>("/api/projects/reports", { signal });
   },
 };

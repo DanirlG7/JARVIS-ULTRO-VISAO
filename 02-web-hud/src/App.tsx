@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { hudApi, type QuotasResponse } from "./api/client";
+import { hudApi, type QuotasResponse, type RadarSnapshot } from "./api/client";
 import { HudLayout, type HudTab } from "./components/HudLayout";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { PersonaProvider } from "./context/PersonaThemeContext";
@@ -14,15 +14,18 @@ const AuthenticatedShell: React.FC = () => {
   const { handleApiError } = useAuth();
   const [activeTab, setActiveTab] = useState<HudTab>("chat");
   const [quotasData, setQuotasData] = useState<QuotasResponse | null>(null);
+  const [radarData, setRadarData] = useState<RadarSnapshot | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
 
   const refreshTelemetry = useCallback(async () => {
     try {
-      const [quotas, inbox] = await Promise.all([
+      const [quotas, inbox, radar] = await Promise.all([
         hudApi.getQuotas(),
         hudApi.listInbox(),
+        hudApi.getRadar().catch(() => null),
       ]);
       setQuotasData(quotas);
+      setRadarData(radar);
       setPendingCount(inbox.filter((item) => !item.acknowledged).length);
     } catch (err) {
       handleApiError(err);
@@ -45,6 +48,7 @@ const AuthenticatedShell: React.FC = () => {
       nodes={quotasData?.nodes ?? []}
       serverTimeCuiaba={quotasData?.serverTimeCuiaba ?? null}
       pendingCount={pendingCount}
+      radar={radarData}
     >
       {activeTab === "chat" && (
         <HomeChatPage

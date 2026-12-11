@@ -9,6 +9,17 @@ from fastapi import FastAPI, Header, HTTPException
 
 load_dotenv()
 
+from app.files_and_shortcuts import (  # noqa: E402
+    FileListRequest,
+    FileListResponse,
+    FileReadRequest,
+    FileReadResponse,
+    ShortcutRunRequest,
+    ShortcutRunResponse,
+    list_allowed_directory,
+    read_allowed_file,
+    run_safe_shortcut,
+)
 from app.governor import resource_governor as gov  # noqa: E402
 from app.ollama_proxy import (  # noqa: E402
     OllamaEmbedRequest,
@@ -160,3 +171,34 @@ def ollama_embed(
         max_input_chars=_get_int_env("OLLAMA_MAX_INPUT_CHARS", 16000),
         timeout_seconds=_get_float_env("OLLAMA_EMBED_TIMEOUT_SECONDS", 15.0),
     )
+
+
+@app.post("/files/list", response_model=FileListResponse)
+def files_list(
+    body: FileListRequest,
+    x_api_key: str | None = Header(default=None),
+) -> FileListResponse:
+    require_key(x_api_key)
+    return list_allowed_directory(body, gov.STATE["current"])
+
+
+@app.post("/files/read", response_model=FileReadResponse)
+def files_read(
+    body: FileReadRequest,
+    x_api_key: str | None = Header(default=None),
+) -> FileReadResponse:
+    require_key(x_api_key)
+    return read_allowed_file(
+        body,
+        gov.STATE["current"],
+        default_max_bytes=_get_int_env("WORKER_MAX_READ_BYTES", 32768),
+    )
+
+
+@app.post("/shortcuts/run", response_model=ShortcutRunResponse)
+def shortcuts_run(
+    body: ShortcutRunRequest,
+    x_api_key: str | None = Header(default=None),
+) -> ShortcutRunResponse:
+    require_key(x_api_key)
+    return run_safe_shortcut(body, gov.STATE["current"])

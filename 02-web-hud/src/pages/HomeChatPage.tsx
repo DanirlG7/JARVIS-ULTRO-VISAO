@@ -1,19 +1,25 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Copy,
+  Database,
   History,
   Lock,
+  Mic,
+  Minimize2,
   Plus,
   Send,
   ShieldAlert,
   Sparkles,
+  Square,
+  Wrench,
 } from "lucide-react";
 import {
   ApiError,
   type AskResponse,
   type ComplexityLevel,
   type ConversationSummary,
+  type ExecutedAction,
   hudApi,
   type MessageSummary,
 } from "../api/client";
@@ -39,6 +45,7 @@ type LocalBubble = {
   warning?: string | null;
   sensitive?: boolean;
   createdAt?: string;
+  actionsExecuted?: ExecutedAction[];
 };
 
 const COMPLEXITY_OPTIONS: Array<{ value: ComplexityLevel; label: string; hint: string }> = [
@@ -58,11 +65,18 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
   const [input, setInput] = useState("");
   const [complexity, setComplexity] = useState<ComplexityLevel>("NORMAL");
   const [sensitive, setSensitive] = useState(false);
+  const [useRag, setUseRag] = useState(false);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+  const [memoryNotice, setMemoryNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaChunksRef = useRef<BlobPart[]>([]);
 
   const loadConversations = useCallback(async () => {
     setLoadingList(true);
@@ -137,6 +151,7 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
         sensitive,
         conversationId: activeConversationId,
         allowPersonaHandoff: true,
+        useRag,
       });
 
       setActiveConversationId(res.conversationId);
@@ -154,6 +169,7 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
           burnRateAlert: res.burnRateAlert,
           warning: res.warning,
           sensitive,
+          actionsExecuted: res.actionsExecuted,
         },
       ]);
       void loadConversations();
@@ -181,6 +197,75 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
       window.setTimeout(() => setCopiedId(null), 2000);
     } catch {
       // clipboard opcional em ambientes restritos
+    }
+  }
+
+  async function handleCompressMemory() {
+    if (!activeConversationId || compressing) return;
+    setError(null);
+    setMemoryNotice(null);
+    setCompressing(true);
+    try {
+      const res = await hudApi.compressConversation(activeConversationId);
+      setMemoryNotice(
+        `Memoria comprimida (${res.compressedMessagesCount} msg -> ${res.mode}): ${res.compressedSummary.slice(0, 140)}`
+      );
+      void loadConversations();
+    } catch (err) {
+      handleApiError(err);
+      setError(err instanceof Error ? err.message : "Falha ao comprimir memoria.");
+    } finally {
+      setCompressing(false);
+    }
+  }
+
+  async function handleAudioToggle() {
+    if (sensitive) {
+      setError("STT via Groq Whisper bloqueado com Dado sensivel ativo (ADR-011).");
+      return;
+    }
+    if (recording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError("Gravacao de microfone indisponivel neste navegador.");
+      return;
+    }
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      mediaChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          mediaChunksRef.current.push(ev.data);
+        }
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(mediaChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size === 0) return;
+        setTranscribing(true);
+        try {
+          const stt = await hudApi.transcribeAudio(blob, { language: "pt", sensitive: false });
+          if (stt.text) {
+            setInput((prev) => (prev ? `${prev.trimEnd()} ${stt.text}` : stt.text));
+          }
+          onRefreshTelemetry();
+        } catch (err) {
+          handleApiError(err);
+          setError(err instanceof Error ? err.message : "Falha ao transcrever audio no Whisper.");
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setError("Permissao de microfone negada ou dispositivo ausente.");
     }
   }
 
@@ -249,14 +334,33 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
               {activeConversationId ? `Conversa #${activeConversationId}` : "Nova sessao (1 chamada por turno)"}
             </p>
           </div>
-          {sensitive && (
-            <StatusPill
-              label="Modo Sensivel (Estritamente Local)"
-              tone={localOnline ? "emerald" : "red"}
-              icon={<Lock className="h-3 w-3" />}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {activeConversationId !== null && (
+              <button
+                type="button"
+                onClick={() => void handleCompressMemory()}
+                disabled={compressing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 disabled:opacity-50"
+              >
+                <Minimize2 className="h-3 w-3" />
+                <span>{compressing ? "Comprimindo..." : "Comprimir Memoria"}</span>
+              </button>
+            )}
+            {sensitive && (
+              <StatusPill
+                label="Modo Sensivel (Estritamente Local)"
+                tone={localOnline ? "emerald" : "red"}
+                icon={<Lock className="h-3 w-3" />}
+              />
+            )}
+          </div>
         </div>
+
+        {memoryNotice && (
+          <div className="mb-2 rounded-xl border border-amber-500/35 bg-amber-950/30 px-3 py-2 font-mono text-[11px] text-amber-200">
+            {memoryNotice}
+          </div>
+        )}
 
         <div className="flex-1 space-y-3 overflow-y-auto pr-1">
           {loadingMessages ? (
@@ -324,6 +428,24 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                     <span>{msg.warning}</span>
                   </div>
                 )}
+
+                {msg.actionsExecuted && msg.actionsExecuted.length > 0 && (
+                  <div className="mt-2 space-y-1 border-t border-slate-800/80 pt-2">
+                    {msg.actionsExecuted.map((action, idx) => (
+                      <div
+                        key={`${msg.id}-act-${idx}`}
+                        className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/75 px-2.5 py-1 font-mono text-[11px] text-slate-300"
+                      >
+                        <Wrench className="h-3 w-3 shrink-0 text-cyan-400" />
+                        <span className={action.status === "OK" ? "text-emerald-300" : "text-amber-300"}>
+                          [{action.status}]
+                        </span>
+                        <span className="font-semibold text-slate-200">{action.tool}:</span>
+                        <span className="text-slate-300">{action.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               );
             })
@@ -360,16 +482,30 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
               </select>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs">
-              <input
-                type="checkbox"
-                checked={sensitive}
-                onChange={(e) => setSensitive(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
-              />
-              <Lock className={`h-3.5 w-3.5 ${sensitive ? "text-emerald-400" : "text-slate-400"}`} />
-              <span className="font-medium text-slate-200">Dado sensivel (somente local)</span>
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={useRag}
+                  onChange={(e) => setUseRag(e.target.checked)}
+                  aria-label="Usar RAG na pergunta"
+                  className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500"
+                />
+                <Database className={`h-3.5 w-3.5 ${useRag ? "text-amber-400" : "text-slate-400"}`} />
+                <span className="font-medium text-slate-200">RAG Knowledge Base</span>
+              </label>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={sensitive}
+                  onChange={(e) => setSensitive(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
+                />
+                <Lock className={`h-3.5 w-3.5 ${sensitive ? "text-emerald-400" : "text-slate-400"}`} />
+                <span className="font-medium text-slate-200">Dado sensivel (somente local)</span>
+              </label>
+            </div>
           </div>
 
           {sensitive && localOnline === false && (
@@ -410,6 +546,27 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
               placeholder={`Enviar comando para ${persona}... (Ctrl+Enter)`}
               className={`flex-1 resize-none rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 ${theme.ring}`}
             />
+            <button
+              type="button"
+              onClick={() => void handleAudioToggle()}
+              disabled={transcribing || sensitive}
+              aria-label="Gravar audio Whisper STT"
+              title={
+                sensitive
+                  ? "Audio Whisper desabilitado com Dado sensivel ativo (ADR-011)"
+                  : recording
+                  ? "Parar gravacao e transcrever"
+                  : "Ditar comando por voz (Groq Whisper)"
+              }
+              className={`inline-flex items-center justify-center gap-1.5 self-end rounded-xl border px-3 py-3 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                recording
+                  ? "border-red-400 bg-red-600 text-white"
+                  : "border-slate-700 bg-slate-950 text-slate-200 hover:border-cyan-400"
+              }`}
+            >
+              {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              <span>{transcribing ? "STT..." : recording ? "Parar" : "Voz"}</span>
+            </button>
             <button
               type="submit"
               disabled={sending || !input.trim()}

@@ -6,6 +6,7 @@ import com.danirlg7.core.ai.AiGenerationResult;
 import com.danirlg7.core.ai.AiProviderException;
 import com.danirlg7.core.ai.GeminiClient;
 import com.danirlg7.core.ai.LocalWorkerOllamaClient;
+import com.danirlg7.core.ai.OpenAiCompatibleClient;
 import com.danirlg7.core.api.ResourceNotFoundException;
 import com.danirlg7.core.finops.NoEligibleProviderException;
 import com.danirlg7.core.finops.Persona;
@@ -19,6 +20,7 @@ import com.danirlg7.core.persona.PersonaContextBuilder;
 import com.danirlg7.core.persona.PersonaProfile;
 import com.danirlg7.core.persona.PersonaProfileService;
 import com.danirlg7.core.persona.UnifiedPersonaResolver;
+import com.danirlg7.core.persona.UserPreferenceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,8 +41,8 @@ public class AiExecutionService {
 
     private static final Logger log = LoggerFactory.getLogger(AiExecutionService.class);
     private static final Set<String> ALLOWED_COMPLEXITIES = Set.of("LOW", "NORMAL", "MEDIUM", "CRITICAL");
-    private static final Set<String> SUPPORTED_EXTERNAL_PREFIXES = Set.of("google:");
-    private static final Set<String> SUPPORTED_ALL_PREFIXES = Set.of("google:", "ollama-");
+    private static final Set<String> SUPPORTED_EXTERNAL_PREFIXES = Set.of("google:", "groq:");
+    private static final Set<String> SUPPORTED_ALL_PREFIXES = Set.of("google:", "groq:", "ollama-");
     private static final Set<String> SENSITIVE_LOCAL_PREFIXES = Set.of("ollama-");
 
     public record AskCommandResult(
@@ -52,8 +54,33 @@ public class AiExecutionService {
             int tokensOut,
             int latencyMs,
             boolean burnRateAlert,
-            String warning
+            String warning,
+            List<ControlledToolExecutor.ExecutedAction> actionsExecuted
     ) {
+        public AskCommandResult(
+                Long conversationId,
+                String persona,
+                String provider,
+                String reply,
+                int tokensIn,
+                int tokensOut,
+                int latencyMs,
+                boolean burnRateAlert,
+                String warning
+        ) {
+            this(
+                    conversationId,
+                    persona,
+                    provider,
+                    reply,
+                    tokensIn,
+                    tokensOut,
+                    latencyMs,
+                    burnRateAlert,
+                    warning,
+                    List.of()
+            );
+        }
     }
 
     public record DebateCommandResult(
@@ -83,6 +110,7 @@ public class AiExecutionService {
     private final ResourceQuotaGovernor governor;
     private final PersonaRouter personaRouter;
     private final GeminiClient geminiClient;
+    private final OpenAiCompatibleClient openAiCompatibleClient;
     private final LocalWorkerOllamaClient localWorkerOllamaClient;
     private final DualDebateEngine debateEngine;
     private final ChatConversationRepository conversationRepo;
@@ -93,6 +121,9 @@ public class AiExecutionService {
     private final PersonaProfileService personaProfileService;
     private final PersonaContextBuilder personaContextBuilder;
     private final UnifiedPersonaResolver unifiedPersonaResolver;
+    private final ControlledToolExecutor controlledToolExecutor;
+    private final MemoryCompressorService memoryCompressorService;
+    private final UserPreferenceService userPreferenceService;
 
     public AiExecutionService(
             ResourceQuotaGovernor governor,
@@ -136,7 +167,63 @@ public class AiExecutionService {
             LocalWorkerOllamaClient localWorkerOllamaClient
     ) {
         this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock,
-                telegramNotifier, localWorkerOllamaClient, null, null, null);
+                telegramNotifier, localWorkerOllamaClient, null, null, null, null);
+    }
+
+    public AiExecutionService(
+            ResourceQuotaGovernor governor,
+            PersonaRouter personaRouter,
+            GeminiClient geminiClient,
+            DualDebateEngine debateEngine,
+            ChatConversationRepository conversationRepo,
+            ChatMessageRepository messageRepo,
+            UserOverrideRepository overrideRepo,
+            Clock clock,
+            TelegramNotificationService telegramNotifier,
+            LocalWorkerOllamaClient localWorkerOllamaClient,
+            PersonaProfileService personaProfileService,
+            PersonaContextBuilder personaContextBuilder,
+            UnifiedPersonaResolver unifiedPersonaResolver
+    ) {
+        this(governor, personaRouter, geminiClient, debateEngine, conversationRepo, messageRepo, overrideRepo, clock,
+                telegramNotifier, localWorkerOllamaClient, personaProfileService, personaContextBuilder, unifiedPersonaResolver, null);
+    }
+
+    public AiExecutionService(
+            ResourceQuotaGovernor governor,
+            PersonaRouter personaRouter,
+            GeminiClient geminiClient,
+            DualDebateEngine debateEngine,
+            ChatConversationRepository conversationRepo,
+            ChatMessageRepository messageRepo,
+            UserOverrideRepository overrideRepo,
+            Clock clock,
+            TelegramNotificationService telegramNotifier,
+            LocalWorkerOllamaClient localWorkerOllamaClient,
+            PersonaProfileService personaProfileService,
+            PersonaContextBuilder personaContextBuilder,
+            UnifiedPersonaResolver unifiedPersonaResolver,
+            OpenAiCompatibleClient openAiCompatibleClient
+    ) {
+        this(
+                governor,
+                personaRouter,
+                geminiClient,
+                debateEngine,
+                conversationRepo,
+                messageRepo,
+                overrideRepo,
+                clock,
+                telegramNotifier,
+                localWorkerOllamaClient,
+                personaProfileService,
+                personaContextBuilder,
+                unifiedPersonaResolver,
+                openAiCompatibleClient,
+                null,
+                null,
+                null
+        );
     }
 
     @Autowired
@@ -153,7 +240,11 @@ public class AiExecutionService {
             LocalWorkerOllamaClient localWorkerOllamaClient,
             PersonaProfileService personaProfileService,
             PersonaContextBuilder personaContextBuilder,
-            UnifiedPersonaResolver unifiedPersonaResolver
+            UnifiedPersonaResolver unifiedPersonaResolver,
+            OpenAiCompatibleClient openAiCompatibleClient,
+            ControlledToolExecutor controlledToolExecutor,
+            MemoryCompressorService memoryCompressorService,
+            UserPreferenceService userPreferenceService
     ) {
         this.governor = governor;
         this.personaRouter = personaRouter;
@@ -168,6 +259,10 @@ public class AiExecutionService {
         this.personaProfileService = personaProfileService;
         this.personaContextBuilder = personaContextBuilder;
         this.unifiedPersonaResolver = unifiedPersonaResolver;
+        this.openAiCompatibleClient = openAiCompatibleClient;
+        this.controlledToolExecutor = controlledToolExecutor;
+        this.memoryCompressorService = memoryCompressorService;
+        this.userPreferenceService = userPreferenceService;
     }
 
     public AskCommandResult ask(
@@ -187,6 +282,18 @@ public class AiExecutionService {
             boolean sensitive,
             Long conversationId,
             boolean allowPersonaHandoff
+    ) {
+        return ask(rawPersona, message, rawComplexity, sensitive, conversationId, allowPersonaHandoff, null);
+    }
+
+    public AskCommandResult ask(
+            String rawPersona,
+            String message,
+            String rawComplexity,
+            boolean sensitive,
+            Long conversationId,
+            boolean allowPersonaHandoff,
+            Boolean useRag
     ) {
         Persona persona = unifiedPersonaResolver != null
                 ? unifiedPersonaResolver.resolve(rawPersona, message, allowPersonaHandoff)
@@ -208,8 +315,16 @@ public class AiExecutionService {
                 : null;
         final Long existingConversationId = existingConversation != null ? existingConversation.getId() : null;
 
+        if (userPreferenceService != null) {
+            try {
+                userPreferenceService.learnFromUserMessage(message, effectiveSensitive);
+            } catch (RuntimeException ex) {
+                log.debug("Aprendizado automatico de preferencia ignorado: {}", ex.getMessage());
+            }
+        }
+
         String promptWithMemory = personaContextBuilder != null
-                ? personaContextBuilder.buildUserPromptWithMemory(existingConversationId, persona, message)
+                ? personaContextBuilder.buildUserPromptWithMemory(existingConversationId, persona, message, effectiveSensitive)
                 : message;
 
         List<CallTrace> traces = new ArrayList<>();
@@ -227,17 +342,37 @@ public class AiExecutionService {
                     complexity,
                     effectiveSensitive,
                     true,
+                    controlledToolExecutor != null,
+                    useRag,
                     traces
             );
         };
 
-        String reply = debateEngine.runQuick(persona.name(), promptWithMemory, governedClient);
+        String rawReply = debateEngine.runQuick(persona.name(), promptWithMemory, governedClient);
         CallTrace trace = traces.getFirst();
 
+        List<ControlledToolExecutor.ExecutedAction> actionsExecuted = List.of();
+        String reply = rawReply;
+        if (controlledToolExecutor != null) {
+            ControlledToolExecutor.ToolExecutionOutcome outcome =
+                    controlledToolExecutor.executeToolsInReply(rawReply, effectiveSensitive);
+            reply = outcome.cleanReply();
+            actionsExecuted = outcome.actionsExecuted();
+        }
+
         Instant now = clock.instant();
-        ChatConversation conversation = existingConversation != null
-                ? existingConversation
-                : conversationRepo.save(new ChatConversation(truncateTitle(message), persona, now));
+        ChatConversation conversation;
+        if (existingConversation != null) {
+            conversation = existingConversation;
+            if (effectiveSensitive && !conversation.isContainsSensitive()) {
+                conversation.setContainsSensitive(true);
+                conversation = conversationRepo.save(conversation);
+            }
+        } else {
+            ChatConversation created = new ChatConversation(truncateTitle(message), persona, now);
+            created.setContainsSensitive(effectiveSensitive);
+            conversation = conversationRepo.save(created);
+        }
 
         messageRepo.save(new ChatMessage(
                 conversation.getId(),
@@ -258,6 +393,14 @@ public class AiExecutionService {
                 now
         ));
 
+        if (memoryCompressorService != null) {
+            try {
+                memoryCompressorService.compressIfNeeded(conversation.getId());
+            } catch (RuntimeException ex) {
+                log.debug("Compressao automatica de memoria ignorada: {}", ex.getMessage());
+            }
+        }
+
         return new AskCommandResult(
                 conversation.getId(),
                 persona.name(),
@@ -267,7 +410,8 @@ public class AiExecutionService {
                 trace.tokensOut(),
                 trace.latencyMs(),
                 trace.burnRateAlert(),
-                trace.warning()
+                trace.warning(),
+                actionsExecuted
         );
     }
 
@@ -296,7 +440,9 @@ public class AiExecutionService {
                     prompt,
                     complexity,
                     effectiveSensitive,
+                    true,
                     false,
+                    Boolean.FALSE,
                     traces
             );
         };
@@ -335,6 +481,8 @@ public class AiExecutionService {
             String complexity,
             boolean sensitive,
             boolean includeOperationalContext,
+            boolean toolsEnabled,
+            Boolean useRag,
             List<CallTrace> traces
     ) {
         if (sensitive && localWorkerOllamaClient == null) {
@@ -343,7 +491,16 @@ public class AiExecutionService {
             );
         }
 
-        String systemPrompt = resolveSystemPrompt(persona, profile, conversationId, rawMessage, sensitive, includeOperationalContext);
+        String systemPrompt = resolveSystemPrompt(
+                persona,
+                profile,
+                conversationId,
+                rawMessage,
+                sensitive,
+                includeOperationalContext,
+                toolsEnabled,
+                useRag
+        );
         AiCallOptions callOptions = profile != null
                 ? new AiCallOptions(
                         profile.getTemperature() != null ? profile.getTemperature().doubleValue() : null,
@@ -354,7 +511,7 @@ public class AiExecutionService {
         int estimatedTokens = Math.max(1, (systemPrompt.length() + prompt.length()) / 4);
         Set<String> supportedPrefixes = sensitive
                 ? SENSITIVE_LOCAL_PREFIXES
-                : (localWorkerOllamaClient != null ? SUPPORTED_ALL_PREFIXES : SUPPORTED_EXTERNAL_PREFIXES);
+                : resolveSupportedExternalPrefixes();
         RoutingDecision decision = governor.selectRouting(
                 RoutingRequest.of(complexity, sensitive, estimatedTokens, 1, supportedPrefixes)
         );
@@ -392,6 +549,11 @@ public class AiExecutionService {
             AiGenerationResult result;
             if (providerName.startsWith("google:")) {
                 result = geminiClient.generateWithMetadata(providerName, persona, systemPrompt, prompt, callOptions);
+            } else if (providerName.startsWith("groq:") || providerName.startsWith("openai:")) {
+                if (openAiCompatibleClient == null) {
+                    throw new NoEligibleProviderException("Cliente Groq/OpenAI-compatible nao habilitado: " + providerName);
+                }
+                result = openAiCompatibleClient.generateWithMetadata(providerName, persona, systemPrompt, prompt, callOptions);
             } else if (isLocalOllamaProvider(providerName)) {
                 if (localWorkerOllamaClient == null) {
                     throw new NoEligibleProviderException("Cliente Ollama local nao habilitado: " + providerName);
@@ -505,7 +667,9 @@ public class AiExecutionService {
             Long conversationId,
             String rawMessage,
             boolean sensitive,
-            boolean includeOperationalContext
+            boolean includeOperationalContext,
+            boolean toolsEnabled,
+            Boolean useRag
     ) {
         if (personaContextBuilder != null && profile != null) {
             return personaContextBuilder.buildSystemPrompt(
@@ -513,7 +677,9 @@ public class AiExecutionService {
                     conversationId,
                     rawMessage,
                     sensitive,
-                    includeOperationalContext
+                    includeOperationalContext,
+                    toolsEnabled,
+                    useRag
             );
         }
         try {
@@ -539,6 +705,18 @@ public class AiExecutionService {
                     .append("\n");
         }
         return sb.toString().trim();
+    }
+
+    private Set<String> resolveSupportedExternalPrefixes() {
+        List<String> prefixes = new ArrayList<>();
+        prefixes.add("google:");
+        if (openAiCompatibleClient != null) {
+            prefixes.add("groq:");
+        }
+        if (localWorkerOllamaClient != null) {
+            prefixes.add("ollama-");
+        }
+        return Set.copyOf(prefixes);
     }
 
     private static boolean isLocalOllamaProvider(String providerName) {

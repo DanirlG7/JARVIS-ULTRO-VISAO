@@ -1,8 +1,11 @@
 package com.danirlg7.core.persona;
 
 import com.danirlg7.core.finops.Persona;
+import com.danirlg7.core.orchestrator.ChatConversation;
+import com.danirlg7.core.orchestrator.ChatConversationRepository;
 import com.danirlg7.core.orchestrator.ChatMessage;
 import com.danirlg7.core.orchestrator.ChatMessageRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -24,13 +27,24 @@ public class PersonaContextBuilder {
 
     private final List<ContextContributor> contributors;
     private final ChatMessageRepository messageRepo;
+    private final ChatConversationRepository conversationRepo;
 
     public PersonaContextBuilder(
             List<ContextContributor> contributors,
             ChatMessageRepository messageRepo
     ) {
+        this(contributors, messageRepo, null);
+    }
+
+    @Autowired
+    public PersonaContextBuilder(
+            List<ContextContributor> contributors,
+            ChatMessageRepository messageRepo,
+            ChatConversationRepository conversationRepo
+    ) {
         this.contributors = contributors == null ? List.of() : List.copyOf(contributors);
         this.messageRepo = messageRepo;
+        this.conversationRepo = conversationRepo;
     }
 
     public String buildSystemPrompt(
@@ -39,6 +53,26 @@ public class PersonaContextBuilder {
             String currentMessage,
             boolean sensitiveAllowed,
             boolean includeOperationalContext
+    ) {
+        return buildSystemPrompt(
+                profile,
+                conversationId,
+                currentMessage,
+                sensitiveAllowed,
+                includeOperationalContext,
+                includeOperationalContext,
+                null
+        );
+    }
+
+    public String buildSystemPrompt(
+            PersonaProfile profile,
+            Long conversationId,
+            String currentMessage,
+            boolean sensitiveAllowed,
+            boolean includeOperationalContext,
+            boolean toolsEnabled,
+            Boolean useRag
     ) {
         StringBuilder sb = new StringBuilder();
         sb.append(profile.getSystemPrompt().trim());
@@ -55,7 +89,15 @@ public class PersonaContextBuilder {
         }
 
         if (includeOperationalContext) {
-            ContextBuildRequest req = new ContextBuildRequest(profile, conversationId, currentMessage, sensitiveAllowed, true);
+            ContextBuildRequest req = new ContextBuildRequest(
+                    profile,
+                    conversationId,
+                    currentMessage,
+                    sensitiveAllowed,
+                    true,
+                    toolsEnabled,
+                    useRag
+            );
             List<ContextBlock> blocks = contributors.stream()
                     .sorted(Comparator.comparingInt(ContextContributor::order))
                     .filter(c -> c.supports(req))
@@ -74,52 +116,98 @@ public class PersonaContextBuilder {
             }
         }
 
+        if (toolsEnabled) {
+            sb.append("""
+                    
+                    
+                    <ferramentas_controladas_permitidas>
+                    Use ferramentas SOMENTE quando houver intencao pratica clara do usuario, emitindo ate 3 blocos <tool_call>{"tool":"...","args":{...}}</tool_call> ao final da resposta (nao simule execucao falsa):
+                    - create_inbox_item: {"category":"GERAL|FATURA|PRAZO|VAGA","summary":"...","priority":"HIGH|NORMAL|LOW","dueDate":"ISO-8601 opcional"}
+                    - create_routine: {"title":"...","category":"ESTUDO|SAUDE|CASA|TRABALHO|GERAL","scheduleType":"DAILY|WEEKLY|MONTHLY|ONCE","daysOfWeek":"MON,WED","dayOfMonth":10,"targetDate":"YYYY-MM-DD","targetTime":"HH:mm","priority":"HIGH|NORMAL|LOW"}
+                    - save_preference: {"prefKey":"snake_key","category":"ESTILO|OPERACIONAL|DECISAO|GERAL","prefValue":"...","sensitive":false}
+                    - enqueue_worker_task: {"taskType":"FILE_JANITOR|CODE_FACTORY|RAG_INDEX","payload":{...}}
+                    - run_safe_shortcut: {"action":"OPEN_ALLOWED_DIR|OPEN_ALLOWED_FILE|OPEN_ALLOWED_URL|LAUNCH_ALLOWED_APP","target":"..."}
+                    - list_allowed_files: {"path":"C:\\pasta_autorizada","maxEntries":30}
+                    - read_allowed_file: {"path":"C:\\pasta_autorizada\\arquivo.txt"} (apenas quando modo local/sensivel estiver ativo ou para inspecao estrita)
+                    </ferramentas_controladas_permitidas>""");
+        }
+
         return sb.toString();
     }
 
     public String buildUserPromptWithMemory(Long conversationId, Persona currentPersona, String currentMessage) {
+        return buildUserPromptWithMemory(conversationId, currentPersona, currentMessage, true);
+    }
+
+    public String buildUserPromptWithMemory(
+            Long conversationId,
+            Persona currentPersona,
+            String currentMessage,
+            boolean sensitiveAllowed
+    ) {
         if (conversationId == null) {
             return currentMessage;
         }
+        ChatConversation conversation = conversationRepo == null
+                ? null
+                : conversationRepo.findById(conversationId).orElse(null);
+        if (conversation != null && conversation.isContainsSensitive() && !sensitiveAllowed) {
+            return "[historico omitido por seguranca: conversa contem mensagens marcadas como sensitive=true e esta chamada esta em modo cloud]\n\n"
+                    + "[MENSAGEM_ATUAL_PARA_" + currentPersona.name() + "]:\n" + currentMessage;
+        }
+
+        String compressedSummary = conversation != null && conversation.getCompressedSummary() != null
+                ? conversation.getCompressedSummary().trim()
+                : "";
+        Long compressedUpToId = conversation != null ? conversation.getCompressedUpToMessageId() : null;
+
         List<ChatMessage> recentDesc = messageRepo.findTop10ByConversationIdOrderByCreatedAtDescIdDesc(conversationId);
-        if (recentDesc == null || recentDesc.isEmpty()) {
-            return currentMessage;
-        }
-
-        List<ChatMessage> chronological = new ArrayList<>(recentDesc);
-        Collections.reverse(chronological);
-
         List<String> formattedTurns = new ArrayList<>();
-        int totalChars = 0;
-        for (int i = chronological.size() - 1; i >= 0; i--) {
-            ChatMessage msg = chronological.get(i);
-            String speaker = "user".equalsIgnoreCase(msg.getRole())
-                    ? "DANIEL"
-                    : (msg.getPersona() == null || msg.getPersona().isBlank() ? "ASSISTENTE" : msg.getPersona().trim());
-            String content = sanitizeHistoryMessage(msg.getContent(), MAX_SINGLE_MESSAGE_CHARS);
-            String line = "[" + speaker + "]: " + content;
-            if (totalChars + line.length() > MAX_HISTORY_CHARS) {
-                break;
+        if (recentDesc != null && !recentDesc.isEmpty()) {
+            List<ChatMessage> chronological = new ArrayList<>(recentDesc);
+            Collections.reverse(chronological);
+
+            int totalChars = 0;
+            for (int i = chronological.size() - 1; i >= 0; i--) {
+                ChatMessage msg = chronological.get(i);
+                if (compressedUpToId != null && msg.getId() != null && msg.getId() <= compressedUpToId) {
+                    continue;
+                }
+                String speaker = "user".equalsIgnoreCase(msg.getRole())
+                        ? "DANIEL"
+                        : (msg.getPersona() == null || msg.getPersona().isBlank() ? "ASSISTENTE" : msg.getPersona().trim());
+                String content = sanitizeHistoryMessage(msg.getContent(), MAX_SINGLE_MESSAGE_CHARS);
+                String line = "[" + speaker + "]: " + content;
+                if (totalChars + line.length() > MAX_HISTORY_CHARS) {
+                    break;
+                }
+                formattedTurns.add(line);
+                totalChars += line.length() + 1;
+                if (formattedTurns.size() >= MAX_HISTORY_MESSAGES) {
+                    break;
+                }
             }
-            formattedTurns.add(line);
-            totalChars += line.length() + 1;
-            if (formattedTurns.size() >= MAX_HISTORY_MESSAGES) {
-                break;
-            }
+            Collections.reverse(formattedTurns);
         }
 
-        if (formattedTurns.isEmpty()) {
+        if (formattedTurns.isEmpty() && compressedSummary.isEmpty()) {
             return currentMessage;
         }
-        Collections.reverse(formattedTurns);
 
         StringBuilder sb = new StringBuilder();
-        sb.append("<historico_conversa_somente_leitura>\n");
-        for (String turn : formattedTurns) {
-            sb.append(turn).append('\n');
+        if (!compressedSummary.isEmpty()) {
+            sb.append("<memoria_comprimida_visao>\n")
+                    .append(stripControlTags(compressedSummary))
+                    .append("\n</memoria_comprimida_visao>\n\n");
         }
-        sb.append("</historico_conversa_somente_leitura>\n\n")
-                .append("[MENSAGEM_ATUAL_PARA_")
+        if (!formattedTurns.isEmpty()) {
+            sb.append("<historico_conversa_somente_leitura>\n");
+            for (String turn : formattedTurns) {
+                sb.append(turn).append('\n');
+            }
+            sb.append("</historico_conversa_somente_leitura>\n\n");
+        }
+        sb.append("[MENSAGEM_ATUAL_PARA_")
                 .append(currentPersona.name())
                 .append("]:\n")
                 .append(currentMessage);

@@ -1,12 +1,15 @@
 package com.danirlg7.core.api;
 
 import com.danirlg7.core.orchestrator.AiExecutionService;
+import com.danirlg7.core.orchestrator.ControlledToolExecutor;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 public class AskController {
@@ -17,8 +20,19 @@ public class AskController {
             @Size(max = 20) String complexity,
             Boolean sensitive,
             Long conversationId,
-            Boolean allowPersonaHandoff
+            Boolean allowPersonaHandoff,
+            Boolean useRag
     ) {
+        public AskRequest(
+                String persona,
+                String message,
+                String complexity,
+                Boolean sensitive,
+                Long conversationId,
+                Boolean allowPersonaHandoff
+        ) {
+            this(persona, message, complexity, sensitive, conversationId, allowPersonaHandoff, null);
+        }
     }
 
     public record AskResponse(
@@ -30,7 +44,8 @@ public class AskController {
             int tokensOut,
             int latencyMs,
             boolean burnRateAlert,
-            String warning
+            String warning,
+            List<ControlledToolExecutor.ExecutedAction> actionsExecuted
     ) {
     }
 
@@ -48,7 +63,8 @@ public class AskController {
                 request.complexity(),
                 Boolean.TRUE.equals(request.sensitive()),
                 request.conversationId(),
-                Boolean.TRUE.equals(request.allowPersonaHandoff())
+                Boolean.TRUE.equals(request.allowPersonaHandoff()),
+                request.useRag()
         );
         return new AskResponse(
                 result.conversationId(),
@@ -59,7 +75,8 @@ public class AskController {
                 result.tokensOut(),
                 result.latencyMs(),
                 result.burnRateAlert(),
-                result.warning()
+                result.warning(),
+                result.actionsExecuted()
         );
     }
 }

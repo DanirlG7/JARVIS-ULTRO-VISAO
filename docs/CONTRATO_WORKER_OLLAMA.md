@@ -205,3 +205,22 @@ Antes de fixar regras de firewall no Windows ou alterar `--host`:
    - **Caso A:** Se o tráfego chegar por `127.0.0.1` (proxy de loopback do Docker Desktop), o worker pode permanecer com `--host 127.0.0.1` sem abrir regra extra para WSL no firewall.
    - **Caso B:** Se o tráfego falhar em `127.0.0.1` e chegar com IP da sub-rede `vEthernet (WSL*)` (ex.: `172.x.x.x`), utilizar `--host 0.0.0.0` e aplicar regra de firewall **escopada** com `-InterfaceAlias "vEthernet (WSL*)"` + `100.64.0.0/10` (Tailscale) — **nunca** liberar `Any` / rede local aberta (`scripts/setup-local.ps1 -BindHost 0.0.0.0 -AllowWslInterface`).
 4. Registrar o IP/interface medido no `## 8. HANDOFF` de `CONTEXTO_PROJETO.md` e executar o script `scripts/setup-local.ps1` com a configuração comprovada.
+
+---
+
+## 8. Autonomia Segura no PC (`ADR-018` — Sprint 6 Etapa 2)
+
+### 8.1 Allowlist `WORKER_ALLOWED_ROOTS` (*Fail-Closed*)
+- O worker exige que `WORKER_ALLOWED_ROOTS` (lista de diretórios separados por `;`) esteja configurada para qualquer operação de sistema de arquivos (`/files/*`, `FILE_JANITOR`, `CODE_FACTORY`, `RAG_INDEX`, `OPEN_ALLOWED_DIR`, `OPEN_ALLOWED_FILE`).
+- Se `WORKER_ALLOWED_ROOTS` estiver vazia/ausente, toda operação de disco é recusada (*fail-closed*).
+- Caminhos resolvidos (incluindo alvos de symlinks) devem estar estritamente contidos em uma raiz autorizada, e arquivos/pastas sensíveis (`.env`, `*.key`, `*.pem`, `05-integrations-vault`, `.git`, `FORBIDDEN_SYSTEM_PATHS`, raízes de drive) são sempre bloqueados (`403 Forbidden` nas rotas HTTP; `FAILED` nas tarefas em fila).
+
+### 8.2 Novos Endpoints Autenticados (`X-API-Key`, Política `503` em `GAMING`/`ECO`)
+- `POST /files/list`: lista entradas de uma pasta autorizada dentro de `WORKER_ALLOWED_ROOTS` (`max_entries <= 200`, sem sair da allowlist).
+- `POST /files/read`: lê conteúdo textual (`.txt`, `.md`, `.json`, `.csv`, `.log`, `.xml`, `.ofx`, `.html`, `.pdf` via extrator stdlib) limitado a `WORKER_MAX_READ_BYTES` (padrão `32768`).
+- `POST /shortcuts/run`: executa exclusivamente ações nomeadas na allowlist (`OPEN_ALLOWED_DIR`, `OPEN_ALLOWED_FILE`, `OPEN_ALLOWED_URL` `https://` em `WORKER_ALLOWED_URLS`, `LAUNCH_ALLOWED_APP` em `WORKER_ALLOWED_APPS`) sem `shell=True`.
+- Todas as três rotas aplicam `require_key` (`401`) antes de checar o estado do governador (`503` com `Retry-After: 60` em `GAMING`, `ECO` ou estado desconhecido).
+
+### 8.3 Tarefas em Fila (`IDLE`) e Requeue em `GAMING`/`ECO`
+- `FILE_JANITOR`, `CODE_FACTORY` (gera `ULTRON_REPORT.md` e opcionalmente síntese local via Ollama) e `RAG_INDEX` (gera chunks + embeddings `nomic-embed-text:latest` e envia via `POST /api/internal/rag/upsert`) executam apenas em `IDLE` e validam `WORKER_ALLOWED_ROOTS`.
+- Se o governador entrar em `GAMING` ou `ECO` durante a execução, o poller aborta a tarefa e chama `POST /api/internal/tasks/{id}/requeue` para devolvê-la ao estado `PENDING`.

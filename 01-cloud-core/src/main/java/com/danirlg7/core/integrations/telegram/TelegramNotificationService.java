@@ -105,6 +105,37 @@ public class TelegramNotificationService {
         }
     }
 
+    public void sendProactiveMessage(String message) {
+        if (!properties.isConfigured() || message == null || message.isBlank()) {
+            return;
+        }
+        sendAlertSafely(message.trim(), "proactive");
+    }
+
+    public void notifyDeduplicatedAlert(String alertKey, String message) {
+        if (!properties.isConfigured() || alertKey == null || alertKey.isBlank() || message == null || message.isBlank()) {
+            return;
+        }
+        LocalDate todayCuiaba = clock.instant().atZone(BriefingService.CUIABA_ZONE).toLocalDate();
+        AtomicBoolean shouldNotify = new AtomicBoolean(false);
+        burnAlertSentDates.compute("radar:" + alertKey.trim(), (ignored, lastDate) -> {
+            if (lastDate == null || lastDate.isBefore(todayCuiaba)) {
+                shouldNotify.set(true);
+                return todayCuiaba;
+            }
+            return lastDate;
+        });
+        if (!shouldNotify.get()) {
+            return;
+        }
+        if (burnAlertSentDates.size() > 200) {
+            burnAlertSentDates.entrySet().removeIf(entry -> entry.getValue().isBefore(todayCuiaba));
+        }
+        if (!sendAlertSafely(message.trim(), "radar-" + alertKey)) {
+            burnAlertSentDates.remove("radar:" + alertKey.trim(), todayCuiaba);
+        }
+    }
+
     public TestSendResult sendTestNotification(String customMessage) {
         if (!properties.isConfigured()) {
             return new TestSendResult(

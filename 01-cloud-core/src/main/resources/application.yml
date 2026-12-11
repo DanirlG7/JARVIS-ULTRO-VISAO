@@ -19,6 +19,10 @@ spring:
     name: ultron-cloud-core
   main:
     banner-mode: off
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 12MB
   web:
     resources:
       add-mappings: false
@@ -71,6 +75,14 @@ app:
     gemini-max-attempts: ${GEMINI_MAX_ATTEMPTS:2}
     gemini-retry-backoff-ms: ${GEMINI_RETRY_BACKOFF_MS:300}
     groq-api-key: ${GROQ_API_KEY:}
+    groq-base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+    groq-default-model: ${GROQ_DEFAULT_MODEL:qwen/qwen3.8-27b}
+    groq-whisper-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
+    groq-timeout-seconds: ${GROQ_TIMEOUT_SECONDS:30}
+    groq-max-attempts: ${GROQ_MAX_ATTEMPTS:2}
+    groq-retry-backoff-ms: ${GROQ_RETRY_BACKOFF_MS:300}
+    openai-api-key: ${OPENAI_API_KEY:}
+    openai-base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
     local-worker-url: ${LOCAL_WORKER_URL:http://127.0.0.1:8000}
     local-worker-generate-timeout-seconds: ${LOCAL_WORKER_GENERATE_TIMEOUT_SECONDS:65}
     local-worker-embed-timeout-seconds: ${LOCAL_WORKER_EMBED_TIMEOUT_SECONDS:20}
@@ -80,6 +92,28 @@ app:
     enabled: ${APP_SCHEDULER_ENABLED:true}
     catchup-interval-ms: 300000
     catchup-initial-delay-ms: 300000
+    radar-interval-ms: 900000
+    radar-initial-delay-ms: 120000
+  rag:
+    dir: ${APP_KNOWLEDGE_BASE_DIR:/app/knowledge-base}
+    top-k: ${RAG_TOP_K:4}
+    min-similarity: ${RAG_MIN_SIMILARITY:0.35}
+    chunk-size: ${RAG_CHUNK_SIZE:800}
+    chunk-overlap: ${RAG_CHUNK_OVERLAP:120}
+  gmail:
+    enabled: ${GMAIL_ENABLED:false}
+    client-id: ${GMAIL_CLIENT_ID:}
+    client-secret: ${GMAIL_CLIENT_SECRET:}
+    refresh-token: ${GMAIL_REFRESH_TOKEN:}
+    credentials-file: ${GMAIL_CREDENTIALS_FILE:/app/vault/gmail_credentials.json}
+    token-file: ${GMAIL_TOKEN_FILE:/app/vault/gmail_token.json}
+    oauth-token-url: ${GMAIL_OAUTH_TOKEN_URL:https://oauth2.googleapis.com/token}
+    api-base-url: ${GMAIL_API_BASE_URL:https://gmail.googleapis.com}
+    query: ${GMAIL_QUERY:is:unread newer_than:3d}
+    max-results: ${GMAIL_MAX_RESULTS:5}
+    poll-interval-ms: ${GMAIL_POLL_INTERVAL_MS:1800000}
+    poll-initial-delay-ms: ${GMAIL_POLL_INITIAL_DELAY_MS:180000}
+    timeout-seconds: ${GMAIL_TIMEOUT_SECONDS:20}
   telegram:
     enabled: ${TELEGRAM_ENABLED:true}
     bot-token: ${TELEGRAM_BOT_TOKEN:}
