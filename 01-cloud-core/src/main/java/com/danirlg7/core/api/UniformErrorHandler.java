@@ -4,6 +4,7 @@ import com.danirlg7.core.ai.AiProviderException;
 import com.danirlg7.core.finops.CircuitBreakerOpenException;
 import com.danirlg7.core.finops.NoEligibleProviderException;
 import com.danirlg7.core.finops.SensitiveDataLocalRequiredException;
+import com.danirlg7.core.node.WorkerOperationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -48,10 +51,16 @@ public class UniformErrorHandler {
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
-            HttpMediaTypeNotSupportedException.class
+            HttpMediaTypeNotSupportedException.class,
+            MissingServletRequestPartException.class
     })
     public ResponseEntity<UniformErrorResponse> handleBadRequest() {
         return jsonResponse(HttpStatus.BAD_REQUEST, "Bad Request");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<UniformErrorResponse> handlePayloadTooLarge() {
+        return jsonResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -77,6 +86,22 @@ public class UniformErrorHandler {
     public ResponseEntity<UniformErrorResponse> handleServiceUnavailable(RuntimeException ex) {
         log.warn("Provider unavailable: {}", ex.getMessage());
         return jsonResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable");
+    }
+
+    @ExceptionHandler(WorkerOperationException.class)
+    public ResponseEntity<UniformErrorResponse> handleWorkerOperation(WorkerOperationException ex) {
+        HttpStatus mapped = switch (ex.getHttpStatus()) {
+            case 400, 422 -> HttpStatus.BAD_REQUEST;
+            case 403 -> HttpStatus.FORBIDDEN;
+            case 404 -> HttpStatus.NOT_FOUND;
+            case 413 -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case 415 -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+            case 503 -> HttpStatus.SERVICE_UNAVAILABLE;
+            case 504 -> HttpStatus.GATEWAY_TIMEOUT;
+            default -> HttpStatus.BAD_GATEWAY;
+        };
+        log.warn("Local worker operation failure: status={}, message={}", mapped.value(), ex.getMessage());
+        return jsonResponse(mapped, sanitizeValidationMessage(ex.getMessage()));
     }
 
     @ExceptionHandler(AiProviderException.class)
@@ -137,8 +162,11 @@ public class UniformErrorHandler {
             if (rawMsg != null && !rawMsg.isBlank()) {
                 String sanitized = rawMsg.replace('\r', ' ').replace('\n', ' ')
                         .replaceAll("AIza[0-9A-Za-z_-]{10,}", "[REDACTED]")
-                        .replaceAll("(?i)(x-goog-api-key|authorization|bearer)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]")
-                        .replaceAll("(?i)([?&]key=)[^&\\s]+", "$1[REDACTED]")
+                        .replaceAll("gsk_[0-9A-Za-z_-]{10,}", "[REDACTED]")
+                        .replaceAll("sk-[0-9A-Za-z_-]{10,}", "[REDACTED]")
+                        .replaceAll("ya29\\.[0-9A-Za-z_.-]{10,}", "[REDACTED]")
+                        .replaceAll("(?i)(x-goog-api-key|x-api-key|authorization|bearer|refresh_token|client_secret)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]")
+                        .replaceAll("(?i)([?&](key|token|secret)=)[^&\\s]+", "$1[REDACTED]")
                         .replaceAll("(?i)(/bot)[^/\\s?]+", "$1[REDACTED]")
                         .replaceAll("\\b\\d{6,12}:[A-Za-z0-9_-]{20,}\\b", "[REDACTED]")
                         .trim();

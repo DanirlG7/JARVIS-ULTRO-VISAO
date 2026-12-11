@@ -51,25 +51,26 @@ O PC com GPU RX 6600 atua como nó operário nativo em períodos ociosos, e o us
 - [ ] **Sprint 6+ (em execução por etapas — prioridade reajustada pelo usuário em `10/12/2026`):**
   - [x] **Telegram (`ADR-015`, código mantido dormente/desativado por padrão):** implementado na `main`, porém **dispensado como canal principal** em `06/12/2026` em favor de **App PC em segundo plano**.
   - [x] **Etapa (1) — J.A.R.V.I.S. Livre + Flyway `V1`–`V3` (`sprint/6-jarvis-core` / `ADR-017`, integrada na `main` em `10/12/2026`):** Flyway (`V1` = `init.sql` congelado + `V2` com `persona_profiles`, `daily_routines` e `backup_history` + `V3` removendo `TRAEL` e tornando o J.A.R.V.I.S. agente livre/proativo focado em urgências), cérebro modular (`PersonaContextBuilder` + `ContextContributor` SPI + filtro `SAFE_METADATA`/`SENSITIVE_LOCAL_ONLY`), memória conversacional em `/api/ask`, `BriefingService` completo, APIs `/api/personas`, `/api/routines`, `/api/backups`, `/api/internal/backups` e editor no `02-web-hud` (`89/89` Java + `5/5` Vitest + `V1+V2+V3` validados ao vivo em Postgres `16.16` real + `ultron-core`/`UltronWorker`/`127.0.0.1:5173`).
-  - [ ] **Etapa (2) — APIs, Autonomia no PC e Evolução das 3 Personas:** conector **Groq (`OpenAiCompatibleClient` LLM + `whisper-large-v3-turbo` voz/STT)**, **Gmail API *read-only*** (Ollama local), **ações autônomas (*tool calling*)** + **autonomia segura no PC** (`03-local-worker`: abrir/organizar/consultar arquivos autorizados, `FILE_JANITOR`, `CODE_FACTORY`), **aprendizado por feedback (`Flyway V4` `user_preferences`)**, **radar automático de urgência sem hora marcada** e evolução de **U.L.T.R.O.N.** (`ai_token_ledger` + Arena com contexto real + `project_reports`) e **V.I.S.Ã.O.** (compressor de memória + RAG `pgvector` em `04-knowledge-base/`).
+  - [x] **Etapa (2) — APIs, Autonomia no PC e Evolução das 3 Personas (`sprint/6-autonomia-apis` / `ADR-018`, concluída em `10/12/2026`):** `OpenAiCompatibleClient` (`groq:*` + `whisper-large-v3-turbo` STT via `POST /api/audio/transcribe` com `sensitive=true` *fail-closed* `503`), **Gmail API *read-only*** (`GmailClient`/`GmailTriageService` triando estritamente no `LocalWorkerOllamaClient` / `gmail_triage_log`), autonomia segura no `03-local-worker` (`WORKER_ALLOWED_ROOTS`, `POST /files/{list,read}`, `POST /shortcuts/run`, `CODE_FACTORY`, `RAG_INDEX`, `POST /api/internal/tasks/{id}/requeue` em `GAMING`/`ECO`), `Flyway V4`, `ControlledToolExecutor` (até 3 ações/turno com isolamento de arquivos locais), `UserPreferenceService` (`user_preferences` + reforço por override/chat), `UrgencyRadarService` (`GET /api/radar` + `UrgencyRadarJob`), `FinOpsLedgerContextContributor` + Arena com contexto operacional (`ai_token_ledger` + `project_reports`) e **V.I.S.Ã.O.** (`MemoryCompressorService` + `KnowledgeRagService` `pgvector` HNSW). Validado nas suítes (`110/110` Java após revisão `577d09f`, `33/33` pytest, `7/7` Vitest + PWA build) e ao vivo no Plano B1 (`PostgreSQL 16.16` com `Flyway V4` aplicado, `ultron-core` em `127.0.0.1:8080`, `UltronWorker` em `127.0.0.1:8000` e HUD em `127.0.0.1:5173`).
   - [ ] **Etapa (3) — Cliente Desktop (App PC em 2º plano) + Celular futuro:** aplicativo desktop Windows em segundo plano (*tray*/notificações/voz/atalho). **APK Android / celular adiado** por decisão explícita do usuário em `10/12/2026` para depois da estabilização do PC e das personas.
 
 ## 6. Modelo de Dados e Esquema de Tabelas
-*(Consolidado em [scripts/init.sql](scripts/init.sql) na Sprint 1 — 10 tabelas e extensão `vector 0.8.7` — e versionado a partir da Sprint 6 via **Flyway**: `V1__baseline_init.sql` congelado com `baselineOnMigrate=true` + `V2__jarvis_profiles_routines_backups.sql` + `V3__jarvis_free_agent_no_trael.sql`).*
+*(Consolidado em [scripts/init.sql](scripts/init.sql) na Sprint 1 — 10 tabelas e extensão `vector 0.8.7` — e versionado a partir da Sprint 6 via **Flyway**: `V1__baseline_init.sql` congelado com `baselineOnMigrate=true` + `V2` + `V3` + `V4__autonomia_preferencias_rag.sql`).*
 
-- `ai_providers_pool`: **uma linha por modelo** (ADR-011), `provider_name VARCHAR(80)`, tiers (`LOCAL`, `FREE_POOL`, `PAID`), cotas reais (`daily_token_limit` nullable onde `NULL` significa **"não informado"**, nunca ilimitado nos `FREE_POOL`, `daily_request_limit`, `rpm_limit`, `tpm_limit`) e status (`ACTIVE`, `COOLDOWN`, `DISABLED`).
+- `ai_providers_pool`: **uma linha por modelo** (ADR-011), `provider_name VARCHAR(80)`, tiers (`LOCAL`, `FREE_POOL`, `PAID`), cotas reais (`daily_token_limit` nullable onde `NULL` significa **"não informado"**, nunca ilimitado nos `FREE_POOL`, `daily_request_limit`, `rpm_limit`, `tpm_limit`) e status (`ACTIVE`, `COOLDOWN`, `DISABLED`), incluindo `groq:whisper-large-v3-turbo` (`V4`).
 - `ai_token_ledger`: Contabilidade de tokens (`tokens_in` e `tokens_out` com `DEFAULT 0`), **`latency_ms INT`** e auditoria de falhas (**`attempt_count`**, **`http_status`**, **`rate_limited_429_count`** pela ADR-011).
 - `user_overrides`: Registro de divergências onde o usuário ignorou conselhos do Jarvis ou Ultron.
-- `local_task_queue`: Fila de tarefas para o worker Windows (CODE_FACTORY, FILE_JANITOR, RAG_INDEX).
+- `local_task_queue`: Fila de tarefas para o worker Windows (CODE_FACTORY, FILE_JANITOR, RAG_INDEX), enriquecida com `result_json JSONB` (`V4`).
 - `node_heartbeat`: Telemetria de nós ativos e estados (GAMING, WORK, IDLE, ECO).
-- `daily_events_inbox`: Mensagens, eventos e faturas capturadas para briefing matinal.
-- `project_reports`: Relatórios técnicos gerados pela fábrica de código (Mark I -> Mark II).
-- `knowledge_embeddings`: Vetores de dimensão 768 (`nomic-embed-text`) com índice HNSW.
+- `daily_events_inbox`: Mensagens, eventos e faturas capturadas para briefing matinal/triagem Gmail/ferramentas do chat.
+- `project_reports`: Relatórios técnicos gerados pela fábrica de código (`CODE_FACTORY` `DONE` / Mark I -> Mark II).
+- `knowledge_embeddings`: Vetores de dimensão 768 (`nomic-embed-text`) com índice HNSW, ampliada na `V4` com `chunk_index`, `content_hash`, `created_at` e índice único `(file_path, chunk_index)`.
 - `persona_profiles` (`V2` / `ADR-017`): Perfis editáveis da tríade (`jarvis`, `ultron`, `visao`) com prompt, temperatura, `max_output_tokens`, complexidade/`sensitive_by_default`, estilo/tom e ficha `user_context`.
 - `daily_routines` (`V2` / `ADR-017`): Agenda fixa recorrente (`DAILY`/`WEEKLY`/`MONTHLY`/`ONCE`) em `America/Cuiaba` integrada ao `BriefingService` e ao contexto do chat.
 - `backup_history` (`V2` / `ADR-017`): Registro de execuções de backup (`backup.sh` -> `/api/internal/backups`) para consulta no Briefing e HUD.
-- **Tabelas de Conversas (Sprint 1):**
-  Definição formal a ser inserida no `init.sql`:
+- `user_preferences` (`V4` / `ADR-018`): Preferências manuais, aprendidas, inferidas e derivadas de *overrides* (`pref_key`, `category`, `pref_value`, `source`, `confidence`, `reinforcement_count`, `sensitive`, `active`).
+- `gmail_triage_log` (`V4` / `ADR-018`): Deduplicação de e-mails triados no Ollama local sem armazenar corpo nem remetente na tabela de auditoria.
+- **Tabelas de Conversas (Sprint 1 + `V4`):** `chat_conversations` (`V1`, ampliada na `V4` com `compressed_summary`, `compressed_up_to_message_id`, `contains_sensitive`) e `chat_messages` (`V1`):
   ```sql
   CREATE TABLE chat_conversations (
     id BIGSERIAL PRIMARY KEY,
@@ -127,25 +128,29 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-015: Integração Telegram na Sprint 6 via *long polling* (`getUpdates`) + `sendMessage` HTTPS autenticado por `TELEGRAM_CHAT_ID` numérico em tempo constante, alertas proativos de briefing/*burn rate*, sanitização de tokens e variáveis opcionais em `docker-compose.cloud.yml` / `.env.example` — *Aprovado em 06/12/2026*.
 - ADR-016: Escopo da Sprint 5B (`02-web-hud` estritamente em `localhost` + proxy Vite removendo `Origin`, com futuro Tailscale Serve privado e Vercel/Oracle), ponte `LocalWorkerOllamaClient` *fail-closed* para `sensitive=true` (`ADR-011` ponto 5) e oficialização do Python `3.13.9` no `03-local-worker` — *Aprovado em 06/12/2026*.
 - ADR-017: Flyway (`V1` baseline congelado de `init.sql` + `baselineOnMigrate=true` + `V2`), tabelas `persona_profiles`/`daily_routines`/`backup_history`, cérebro modular blindado (`ContextContributor` SPI + memória real + `AiCallOptions`), Briefing enriquecido sem corte de 6 linhas e hook não bloqueante em `scripts/backup.sh` — *Aprovado em 06/12/2026*.
+- ADR-018: APIs Groq LLM/`whisper-large-v3-turbo` STT + Gmail *read-only* em triagem estrita no Ollama local (`ADR-011`), autonomia *fail-closed* no `03-local-worker` (`WORKER_ALLOWED_ROOTS`, `/files/{list,read}`, `/shortcuts/run`, `CODE_FACTORY`, `RAG_INDEX`, `/api/internal/tasks/{id}/requeue`), schema `V4`, *tool calling* controlado, `user_preferences`, Radar automático de urgência, FinOps real em U.L.T.R.O.N./Arena e compressor de memória + RAG `pgvector` em V.I.S.Ã.O. (APK/celular mantido adiado para Etapa 3).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 10/12/2026 - Antigravity (Merge `sprint/6-jarvis-core` na `main`) -> próximo: **Nova sessão limpa (`Regra 1`) para APIs (Groq/Gmail), Autonomia segura no PC, Ações proativas / Radar de urgência e Evolução de U.L.T.R.O.N. + V.I.S.Ã.O.**
-- **Sprint atual:** `Sprint 6 — Etapa (1) J.A.R.V.I.S. Livre` **CONCLUÍDA `[x]`** e integrada na `main` em `10/12/2026` (`V1+V2+V3` aplicados no `ultron-db`, HUD e worker validados)
-- **Concluido nesta sessao (sobre `bbf29b7`):**
-  - Removida `TRAEL` via `V3__jarvis_free_agent_no_trael.sql` (`PersonaProfileService`, `prompts/jarvis.md`, `JarvisProfilePage.tsx`, `BriefingsInboxPage.tsx`, `PersonaAndRoutineControllerIntegrationTest.java`, `ADR-017` Adendo `V3`, `CHANGELOG.md`).
-  - Validada migração `V1 -> V2 -> V3` em container Postgres `16.16` descartável e confirmada ao vivo no `ultron-core` do Plano B1 (`Successfully applied 1 migration ... now at version v3`, `/api/health` = `true`, `UltronWorker` = `ACTIVE`, HUD validado pelo usuário em `127.0.0.1:5173`).
-  - Realizado merge `--no-ff` de `sprint/6-jarvis-core` na `main`.
+- **Data / IA:** 11/12/2026 - Antigravity (conclusão da Sprint 6 — Etapa 2 na branch `sprint/6-autonomia-apis` e integração na `main`) -> próximo: **Etapa (3) App PC Desktop em 2º plano (`UltronWorker` silencioso/systray sem popup de console).**
+- **Sprint atual:** `Sprint 6 — Etapa (2) APIs, Autonomia Segura no PC e Tríade Proativa` **CONCLUÍDA E VALIDADA AO VIVO NO B1 `[x]`** (integrada na `main`).
+- **Concluido nesta sessao:**
+  - Auditoria e correção dos 9 achados sobre `6d41674` no commit `577d09f` (`01-cloud-core`: `110/110` Java em `.\mvnw.cmd -o clean package`; `03-local-worker`: `33/33` pytest em Python `3.13.9`; `02-web-hud`: `tsc -b && vite build` PWA + `7/7` Vitest).
+  - Validação ao vivo no Plano B1 concluída com o usuário (`tudo certo`): `ultron-db` (`PostgreSQL 16.16`, healthy), `ultron-core` (`Flyway` validou 5 migrations e aplicou `v4`, `Started Application in 5.386 seconds`, `GET /api/health` -> `{"ok":true}`, sem erros nos logs), `UltronWorker` (`GET /health` -> `{"ok":true,"state":"ACTIVE"}`) e HUD em `http://127.0.0.1:5173/`.
+  - Atualização final do `CONTEXTO_PROJETO.md` e merge `--no-ff` de `sprint/6-autonomia-apis` na `main`.
 - **Achados e pontos de atencao (Regra 6):**
-  - **Prioridade definida pelo usuário em `10/12/2026`:** **celular / APK Android adiado** para depois; foco imediato em dar ao sistema **APIs (Groq LLM + Whisper voz, Gmail *read-only*), autonomia segura no PC (`03-local-worker`), aprendizado por preferência (`V4`), ações autônomas e personalidade proativa sem depender do usuário pedir toda hora**.
-  - **H2 em testes:** `application-test.yml` mantém `spring.flyway.enabled: false`; validações reais do Flyway continuam contra Postgres 16 real.
-  - **Pendências futuras mantidas:** `OpenAiCompatibleClient` (Groq + STT), ações autônomas/radar proativo sem hora marcada, `U.L.T.R.O.N.` (`ai_token_ledger`, `CODE_FACTORY`, Arena com contexto), `V.I.S.Ã.O.` (compressor de histórico + RAG `pgvector`), Gmail *read-only*, **App PC em segundo plano** (depois do backend), `rclone crypt`, APK Android futuro, desbloqueio Oracle (`0.3`) e Blob Store Vercel (`0.7`).
+  - **Console visível no `UltronWorker`:** a tarefa agendada `UltronWorker` (`python.exe -m uvicorn`) abre janela de console; fechar no `X` encerra o worker (`LastTaskResult: 3221225786` / `0xC000013A`). Execução silenciosa em 2º plano fica endereçada para a **Etapa (3)**.
+  - **Telegram desativado no B1:** logs do boot indicam `TELEGRAM_BOT_TOKEN definido, mas TELEGRAM_CHAT_ID invalido ou ausente; integracao Telegram desativada`.
+  - **Risco estrutural conhecido:** `<tool_call>` executa ações não destrutivas da allowlist automaticamente após resposta do modelo (sem clique prévio de confirmação no chat), e chamadas `groq:` sem `GROQ_API_KEY` configurada permanecem sujeitas a erro `503`.
+  - **APK Android / Celular:** mantido **adiado** até estabilização da Etapa (3) no PC desktop.
 - **Proximo passo exato:**
-  1. Usuário executar `git push -u origin sprint/5-hud-frontend sprint/6-jarvis-core main` no PowerShell (caso o sandbox bloqueie TLS).
-  2. Abrir **nova conversa limpa** (**Regra 1**) a partir da `main` atualizada para executar a **Etapa (2)**: APIs (Groq + Gmail *read-only*), ações autônomas + radar proativo de urgência (`Flyway V4` preferências), autonomia segura no PC (`03-local-worker`) e evolução de **U.L.T.R.O.N. + V.I.S.Ã.O.**.
+  1. Executar `git push origin main sprint/6-autonomia-apis` no PowerShell (pela restrição TLS do sandbox) caso ainda não tenha sido enviado após o merge final.
+  2. Abrir nova sessão na `main` para iniciar a **Etapa (3) — App PC Desktop em 2º plano** (`UltronWorker` sem janela de console / systray).
 - **Comandos para validar:**
-  - `git status -sb; git log --oneline --graph -n 10`
+  - `git status -sb; git log --oneline --graph -n 6`
+  - `Invoke-RestMethod http://127.0.0.1:8080/api/health; Invoke-RestMethod http://127.0.0.1:8000/health`
   - `Push-Location 01-cloud-core; .\mvnw.cmd -o clean package; Pop-Location`
-  - `Set-Location 02-web-hud; npm run build; npm test`
+  - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
+  - `Push-Location 02-web-hud; npm run build; npm test; Pop-Location`
 - **Problemas e bloqueios:**
-  - Cadastro na Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` via sandbox da IA bloqueado por certificado TLS (`schannel`).
-- **Ultimo commit:** `bbf29b7` (branch `sprint/6-jarvis-core`, imediatamente anterior ao merge `--no-ff` na `main`)
+  - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` e leitura/edição do `.env` real permanecem com o usuário pela Regra 2 / sandbox TLS.
+- **Ultimo commit:** `577d09f` (último commit de código verificado nas suítes na `sprint/6-autonomia-apis`; sucedido pelo commit de HANDOFF e merge `--no-ff` na `main`)

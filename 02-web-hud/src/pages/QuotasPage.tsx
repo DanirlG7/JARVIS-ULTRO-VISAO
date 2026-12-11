@@ -1,10 +1,23 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Activity, AlertTriangle, Cpu, RefreshCw, Send } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Coins,
+  Cpu,
+  FolderOpen,
+  HardDrive,
+  Play,
+  RefreshCw,
+  Send,
+} from "lucide-react";
 import {
   hudApi,
+  type ProjectReportView,
   type QuotaSummary,
   type QuotasResponse,
   type TelegramStatusSnapshot,
+  type WorkerFileEntry,
+  type WorkerTaskView,
 } from "../api/client";
 import { StatusPill } from "../components/StatusPill";
 import { useAuth } from "../context/AuthContext";
@@ -48,18 +61,33 @@ export const QuotasPage: React.FC<QuotasPageProps> = ({ quotasData, onQuotasUpda
 
   const [loading, setLoading] = useState(false);
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatusSnapshot | null>(null);
+  const [workerTasks, setWorkerTasks] = useState<WorkerTaskView[]>([]);
+  const [projectReports, setProjectReports] = useState<ProjectReportView[]>([]);
+  const [taskType, setTaskType] = useState<"FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX">("FILE_JANITOR");
+  const [taskTargetPath, setTaskTargetPath] = useState("");
+  const [taskProjectName, setTaskProjectName] = useState("");
+  const [taskProjectPrompt, setTaskProjectPrompt] = useState("");
+  const [browsePath, setBrowsePath] = useState("");
+  const [browseEntries, setBrowseEntries] = useState<WorkerFileEntry[]>([]);
+  const [shortcutAction, setShortcutAction] = useState("OPEN_ALLOWED_DIR");
+  const [shortcutTarget, setShortcutTarget] = useState("");
+  const [workerNotice, setWorkerNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [quotas, tg] = await Promise.all([
+      const [quotas, tg, tasks, reports] = await Promise.all([
         hudApi.getQuotas(),
         hudApi.getTelegramStatus().catch(() => null),
+        hudApi.listWorkerTasks().catch(() => []),
+        hudApi.listProjectReports().catch(() => []),
       ]);
       onQuotasUpdated(quotas);
       setTelegramStatus(tg);
+      setWorkerTasks(tasks);
+      setProjectReports(reports);
     } catch (err) {
       handleApiError(err);
       setError(err instanceof Error ? err.message : "Erro ao carregar cotas.");
@@ -257,6 +285,259 @@ export const QuotasPage: React.FC<QuotasPageProps> = ({ quotasData, onQuotasUpda
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {quotasData?.ledger24h && (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-300">
+              <Coins className="h-4 w-4 text-emerald-400" />
+              <span>FinOps Real (`ai_token_ledger`: 24h / 7 dias)</span>
+            </h3>
+            <span className="font-mono text-[11px] text-slate-400">
+              24h: {quotasData.ledger24h.totalCalls} calls ·{" "}
+              {quotasData.ledger24h.totalTokensIn + quotasData.ledger24h.totalTokensOut} tok ·{" "}
+              {quotasData.ledger24h.total429}x 429
+            </span>
+          </div>
+          {quotasData.ledger24h.byProvider.length === 0 ? (
+            <p className="text-xs text-slate-500">Sem chamadas registradas nas ultimas 24h.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+              {quotasData.ledger24h.byProvider.map((item) => (
+                <div
+                  key={item.providerName}
+                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 font-mono text-[11px] text-slate-300"
+                >
+                  <p className="font-bold text-slate-100">{item.providerName}</p>
+                  <p className="text-slate-400">
+                    {item.calls} calls · {item.tokensIn}+{item.tokensOut} tok · {item.avgLatencyMs}ms
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-300">
+            <HardDrive className="h-4 w-4 text-cyan-400" />
+            <span>Fila Autonoma do PC &amp; Projetos</span>
+          </h3>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              setWorkerNotice(null);
+              try {
+                const payload: Record<string, unknown> = {};
+                if (taskType === "CODE_FACTORY") {
+                  if (taskTargetPath.trim()) payload.project_dir = taskTargetPath.trim();
+                  if (taskProjectName.trim()) payload.project_name = taskProjectName.trim();
+                  if (taskProjectPrompt.trim()) payload.prompt = taskProjectPrompt.trim();
+                } else {
+                  if (taskTargetPath.trim()) payload.target_dir = taskTargetPath.trim();
+                  if (taskProjectName.trim()) payload.project_name = taskProjectName.trim();
+                }
+                const created = await hudApi.enqueueWorkerTask(taskType, payload);
+                setWorkerNotice(`Tarefa #${created.id} (${created.taskType}) enfileirada.`);
+                setTaskTargetPath("");
+                setTaskProjectName("");
+                setTaskProjectPrompt("");
+                await refresh();
+              } catch (err) {
+                handleApiError(err);
+                setError(err instanceof Error ? err.message : "Erro ao enfileirar tarefa local.");
+              }
+            }}
+            className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
+          >
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="Tipo de tarefa local"
+                value={taskType}
+                onChange={(e) => setTaskType(e.target.value as "FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX")}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              >
+                <option value="FILE_JANITOR">FILE_JANITOR</option>
+                <option value="CODE_FACTORY">CODE_FACTORY</option>
+                <option value="RAG_INDEX">RAG_INDEX</option>
+              </select>
+              <input
+                type="text"
+                aria-label="Pasta autorizada"
+                placeholder="C:\pasta_em_WORKER_ALLOWED_ROOTS"
+                value={taskTargetPath}
+                onChange={(e) => setTaskTargetPath(e.target.value)}
+                className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              />
+            </div>
+            {taskType === "CODE_FACTORY" && (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  placeholder="Nome do projeto (para ULTRON_REPORT.md)"
+                  value={taskProjectName}
+                  onChange={(e) => setTaskProjectName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                />
+                <input
+                  type="text"
+                  placeholder="Escopo / prompt do projeto (opcional)"
+                  value={taskProjectPrompt}
+                  onChange={(e) => setTaskProjectPrompt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                />
+              </div>
+            )}
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-950 hover:bg-cyan-400"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Enfileirar Tarefa Local
+            </button>
+          </form>
+
+          {workerNotice && (
+            <p className="font-mono text-[11px] text-emerald-300">{workerNotice}</p>
+          )}
+
+          {workerTasks.length > 0 && (
+            <ul className="space-y-1.5 text-xs">
+              {workerTasks.slice(0, 6).map((t) => (
+                <li
+                  key={t.id}
+                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/75 px-2.5 py-1.5 font-mono text-[11px]"
+                >
+                  <span className="text-slate-200">
+                    #{t.id} {t.taskType}
+                  </span>
+                  <StatusPill
+                    label={t.status}
+                    tone={t.status === "DONE" ? "emerald" : t.status === "FAILED" ? "red" : "amber"}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {projectReports.length > 0 && (
+            <div className="space-y-1.5 border-t border-slate-800 pt-2">
+              <p className="font-mono text-[10px] uppercase text-slate-400">Relatorios de Software (`project_reports`)</p>
+              {projectReports.slice(0, 3).map((r) => (
+                <div key={r.id} className="rounded-lg border border-slate-800 bg-slate-950/75 p-2 text-xs">
+                  <p className="font-mono font-bold text-slate-100">{r.projectName}</p>
+                  <p className="text-[11px] text-slate-400">{r.architectureSummary}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-300">
+            <FolderOpen className="h-4 w-4 text-amber-400" />
+            <span>Pastas Autorizadas &amp; Atalhos Seguros</span>
+          </h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!browsePath.trim()) return;
+              setError(null);
+              try {
+                const listed = await hudApi.listWorkerFiles(browsePath.trim(), 30);
+                setBrowseEntries(listed.entries);
+              } catch (err) {
+                handleApiError(err);
+                setError(err instanceof Error ? err.message : "Acesso recusado ou worker indisponivel.");
+              }
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              aria-label="Caminho permitido no PC"
+              placeholder="C:\Users\danie\Documents\Recibos"
+              value={browsePath}
+              onChange={(e) => setBrowsePath(e.target.value)}
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+            />
+            <button
+              type="submit"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-slate-200 hover:border-amber-400"
+            >
+              Listar
+            </button>
+          </form>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!shortcutTarget.trim()) return;
+              setError(null);
+              setWorkerNotice(null);
+              try {
+                const res = await hudApi.runWorkerShortcut(shortcutAction, shortcutTarget.trim());
+                setWorkerNotice(`Atalho ${res.action}: ${res.detail}`);
+              } catch (err) {
+                handleApiError(err);
+                setError(err instanceof Error ? err.message : "Atalho recusado ou worker em GAMING/ECO.");
+              }
+            }}
+            className="flex flex-wrap gap-2"
+          >
+            <select
+              aria-label="Acao de atalho seguro"
+              value={shortcutAction}
+              onChange={(e) => setShortcutAction(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-200"
+            >
+              <option value="OPEN_ALLOWED_DIR">OPEN_ALLOWED_DIR</option>
+              <option value="OPEN_ALLOWED_FILE">OPEN_ALLOWED_FILE</option>
+              <option value="OPEN_ALLOWED_URL">OPEN_ALLOWED_URL</option>
+              <option value="LAUNCH_ALLOWED_APP">LAUNCH_ALLOWED_APP</option>
+            </select>
+            <input
+              type="text"
+              aria-label="Alvo do atalho seguro"
+              placeholder="C:\pasta ou https://..."
+              value={shortcutTarget}
+              onChange={(e) => setShortcutTarget(e.target.value)}
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-xs text-slate-100"
+            />
+            <button
+              type="submit"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-amber-300 hover:border-amber-400"
+            >
+              Executar Atalho
+            </button>
+          </form>
+
+          {browseEntries.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              Informe um caminho dentro de `WORKER_ALLOWED_ROOTS` (modo IDLE/WORK).
+            </p>
+          ) : (
+            <ul className="max-h-48 space-y-1 overflow-y-auto text-xs">
+              {browseEntries.map((entry) => (
+                <li
+                  key={entry.path}
+                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/75 px-2.5 py-1 font-mono text-[11px] text-slate-300"
+                >
+                  <span className="truncate">
+                    {entry.isDir ? "[DIR] " : ""}
+                    {entry.name}
+                  </span>
+                  <span className="text-slate-500">{entry.sizeBytes} B</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
     </div>

@@ -1,18 +1,27 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Brain,
   CheckCircle2,
+  Database,
   Lock,
+  Plus,
+  RefreshCw,
   RotateCcw,
   Save,
+  Search,
   SlidersHorizontal,
+  Trash2,
 } from "lucide-react";
 import {
   type AccentTheme,
   type ComplexityLevel,
   hudApi,
   type PersonaProfile,
+  type RagChunkMatch,
+  type RagStatusSnapshot,
   type SarcasmLevel,
+  type UserPreferenceItem,
   type VerbosityLevel,
 } from "../api/client";
 import { StatusPill } from "../components/StatusPill";
@@ -56,6 +65,61 @@ export const JarvisProfilePage: React.FC = () => {
   const [sarcasmLevel, setSarcasmLevel] = useState<SarcasmLevel>("SURGICAL");
   const [addressing, setAddressing] = useState("");
   const [userContext, setUserContext] = useState("");
+
+  const [preferences, setPreferences] = useState<UserPreferenceItem[]>([]);
+  const [newPrefKey, setNewPrefKey] = useState("");
+  const [newPrefCategory, setNewPrefCategory] = useState("OPERACIONAL");
+  const [newPrefValue, setNewPrefValue] = useState("");
+  const [newPrefSensitive, setNewPrefSensitive] = useState(false);
+  const [ragStatus, setRagStatus] = useState<RagStatusSnapshot | null>(null);
+  const [ragQuery, setRagQuery] = useState("");
+  const [ragMatches, setRagMatches] = useState<RagChunkMatch[]>([]);
+  const [ragBusy, setRagBusy] = useState(false);
+
+  const loadLearningAndRag = useCallback(async () => {
+    const [prefsResult, statusResult] = await Promise.allSettled([
+      hudApi.listPreferences(),
+      hudApi.getRagStatus(),
+    ]);
+    if (prefsResult.status === "fulfilled") {
+      setPreferences(prefsResult.value);
+    } else {
+      handleApiError(prefsResult.reason);
+      setPreferences([]);
+    }
+    if (statusResult.status === "fulfilled") {
+      setRagStatus(statusResult.value);
+    } else {
+      handleApiError(statusResult.reason);
+      setRagStatus(null);
+    }
+  }, [handleApiError]);
+
+  async function handleTogglePreference(pref: UserPreferenceItem) {
+    setError(null);
+    try {
+      await hudApi.togglePreference(pref.id, !pref.active);
+      await loadLearningAndRag();
+    } catch (err) {
+      handleApiError(err);
+      setError(err instanceof Error ? err.message : "Erro ao atualizar preferencia.");
+    }
+  }
+
+  async function handleDeletePreference(pref: UserPreferenceItem) {
+    setError(null);
+    try {
+      await hudApi.deletePreference(pref.id);
+      await loadLearningAndRag();
+    } catch (err) {
+      handleApiError(err);
+      setError(err instanceof Error ? err.message : "Erro ao excluir preferencia.");
+    }
+  }
+
+  useEffect(() => {
+    void loadLearningAndRag();
+  }, [loadLearningAndRag]);
 
   function hydrateForm(profile: PersonaProfile) {
     setDisplayName(profile.displayName);
@@ -437,6 +501,224 @@ export const JarvisProfilePage: React.FC = () => {
           </div>
         </form>
       )}
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-200">
+              <Brain className={`h-4 w-4 ${theme.accent}`} />
+              <span>Aprendizado Continuo (`user_preferences`)</span>
+            </h3>
+            <span className="font-mono text-[11px] text-slate-400">{preferences.length} regra(s)</span>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newPrefKey.trim() || !newPrefValue.trim()) return;
+              setError(null);
+              try {
+                await hudApi.savePreference({
+                  prefKey: newPrefKey.trim(),
+                  category: newPrefCategory.trim() || "OPERACIONAL",
+                  prefValue: newPrefValue.trim(),
+                  source: "MANUAL",
+                  sensitive: newPrefSensitive,
+                });
+                setNewPrefKey("");
+                setNewPrefValue("");
+                await loadLearningAndRag();
+              } catch (err) {
+                handleApiError(err);
+                setError(err instanceof Error ? err.message : "Erro ao salvar preferencia.");
+              }
+            }}
+            className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
+          >
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                aria-label="Chave da Preferencia"
+                placeholder="ex: horario_foco"
+                value={newPrefKey}
+                onChange={(e) => setNewPrefKey(e.target.value)}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              />
+              <input
+                type="text"
+                aria-label="Categoria da Preferencia"
+                placeholder="ESTILO | OPERACIONAL"
+                value={newPrefCategory}
+                onChange={(e) => setNewPrefCategory(e.target.value)}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              />
+            </div>
+            <input
+              type="text"
+              aria-label="Valor da Preferencia"
+              placeholder="Prefere alertas de prazo pela manha e respostas diretas"
+              value={newPrefValue}
+              onChange={(e) => setNewPrefValue(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={newPrefSensitive}
+                  onChange={(e) => setNewPrefSensitive(e.target.checked)}
+                />
+                <span>Sensivel (somente local)</span>
+              </label>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-3 py-1 font-mono text-[11px] font-semibold text-slate-950 hover:bg-cyan-400"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Salvar Preferencia
+              </button>
+            </div>
+          </form>
+
+          {preferences.length === 0 ? (
+            <p className="py-2 text-xs text-slate-500">Nenhuma preferencia aprendida ou cadastrada ainda.</p>
+          ) : (
+            <ul className="space-y-2">
+              {preferences.map((pref) => (
+                <li
+                  key={pref.id}
+                  className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-400">
+                      <span className="font-bold text-slate-200">{pref.prefKey}</span>
+                      <span>[{pref.category}]</span>
+                      <span>{pref.source}</span>
+                      <span>conf={pref.confidence.toFixed(2)}</span>
+                      <span>x{pref.reinforcementCount}</span>
+                      {pref.sensitive && <StatusPill label="SENSITIVE" tone="amber" />}
+                    </div>
+                    <p className={pref.active ? "text-slate-200" : "line-through text-slate-500"}>
+                      {pref.prefValue}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePreference(pref)}
+                      className="rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:border-slate-500"
+                    >
+                      {pref.active ? "Ativa" : "Inativa"}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Excluir preferencia ${pref.prefKey}`}
+                      onClick={() => void handleDeletePreference(pref)}
+                      className="rounded border border-red-500/30 p-1 text-red-300 hover:bg-red-950/50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-200">
+              <Database className={`h-4 w-4 ${theme.accent}`} />
+              <span>Base RAG `pgvector` (`04-knowledge-base`)</span>
+            </h3>
+            <button
+              type="button"
+              disabled={ragBusy}
+              onClick={async () => {
+                setRagBusy(true);
+                setError(null);
+                try {
+                  const res = await hudApi.reindexRag();
+                  setNotice(
+                    `RAG indexado (${res.mode}): ${res.indexedChunks} novos chunks, ${res.skippedUnchangedChunks} inalterados.`
+                  );
+                  await loadLearningAndRag();
+                } catch (err) {
+                  handleApiError(err);
+                  setError(err instanceof Error ? err.message : "Erro ao indexar RAG.");
+                } finally {
+                  setRagBusy(false);
+                }
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-200 hover:border-amber-400/50 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3 w-3 ${ragBusy ? "animate-spin" : ""}`} />
+              <span>Reindexar Base</span>
+            </button>
+          </div>
+
+          {ragStatus && (
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 font-mono text-[11px] text-slate-300">
+              Chunks: {ragStatus.totalChunks} · Arquivos: {ragStatus.distinctFiles} · Backend:{" "}
+              {ragStatus.postgresVectorEnabled ? "pgvector HNSW" : "H2/Fallback"}
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!ragQuery.trim()) return;
+              setRagBusy(true);
+              try {
+                const res = await hudApi.searchRag(ragQuery.trim(), 4);
+                setRagMatches(res.matches);
+              } catch (err) {
+                handleApiError(err);
+                setError(err instanceof Error ? err.message : "Erro ao buscar no RAG.");
+              } finally {
+                setRagBusy(false);
+              }
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              aria-label="Consulta na Base RAG"
+              placeholder="Buscar conhecimento em 04-knowledge-base..."
+              value={ragQuery}
+              onChange={(e) => setRagQuery(e.target.value)}
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+            />
+            <button
+              type="submit"
+              disabled={ragBusy || !ragQuery.trim()}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+            >
+              <Search className="h-3.5 w-3.5" />
+              Buscar
+            </button>
+          </form>
+
+          {ragMatches.length > 0 && (
+            <ul className="space-y-2">
+              {ragMatches.map((m) => (
+                <li
+                  key={`${m.id}-${m.chunkIndex}`}
+                  className="rounded-xl border border-slate-800 bg-slate-950/80 p-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px] text-amber-300">
+                    <span>
+                      [{m.pillar}] {m.filePath}#{m.chunkIndex}
+                    </span>
+                    <span>sim={m.similarity.toFixed(2)}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-300">{m.contentChunk}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 };

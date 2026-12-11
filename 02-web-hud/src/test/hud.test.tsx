@@ -452,4 +452,378 @@ describe("02-web-hud Sprint 5B", () => {
       expect(screen.queryByText("Ponto TRAEL 07:30")).not.toBeInTheDocument();
     });
   });
+
+  it("exibe Radar de Urgencia, transcreve audio Whisper, executa tools no chat e comprime memoria", async () => {
+    window.sessionStorage.setItem(
+      "ultron_hud_session_v1",
+      JSON.stringify({ token: "jwt-s6", expiresAtMs: Date.now() + 3600_000, username: "daniel" })
+    );
+
+    class FakeMediaRecorder {
+      mimeType = "audio/webm";
+      ondataavailable: ((ev: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.ondataavailable?.({ data: new Blob(["abc"], { type: "audio/webm" }) });
+      }
+      stop() {
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }],
+        }),
+      },
+    });
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-windows", state: "IDLE", online: true, lastSeen: "2026-12-10T22:00:00Z" }],
+          serverTimeCuiaba: "2026-12-10T22:00:00-04:00",
+          providers: [],
+          ledger24h: {
+            since: "2026-12-09T22:00:00Z",
+            until: "2026-12-10T22:00:00Z",
+            totalCalls: 4,
+            totalTokensIn: 1200,
+            totalTokensOut: 400,
+            total429: 0,
+            byProvider: [],
+          },
+        });
+      }
+      if (url.endsWith("/api/inbox")) return jsonResponse([]);
+      if (url.endsWith("/api/radar")) {
+        return jsonResponse({
+          generatedAt: "2026-12-10T22:00:00Z",
+          criticalCount: 1,
+          highCount: 1,
+          warningCount: 0,
+          pcOnline: true,
+          pcState: "IDLE",
+          alerts: [
+            {
+              id: "inbox-overdue-9",
+              category: "INBOX",
+              severity: "CRITICAL",
+              title: "Prazo vencido: FATURA",
+              summary: "Boleto atrasado",
+              targetRoute: "/inbox",
+              resourceId: 9,
+              dueAt: "2026-12-10T10:00:00Z",
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/audio/transcribe") && init?.method === "POST") {
+        return jsonResponse({
+          provider: "groq:whisper-large-v3-turbo",
+          model: "whisper-large-v3-turbo",
+          text: "Criar lembrete de revisar fatura amanha",
+          latencyMs: 140,
+          burnRateAlert: false,
+          warning: null,
+        });
+      }
+      if (url.endsWith("/api/ask") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        expect(body.useRag).toBe(true);
+        expect(body.sensitive).toBe(true);
+        return jsonResponse({
+          conversationId: 88,
+          persona: "JARVIS",
+          provider: "groq:qwen/qwen3.8-27b",
+          reply: "Fatura registrada na sua Inbox, Daniel.",
+          tokensIn: 80,
+          tokensOut: 25,
+          latencyMs: 180,
+          burnRateAlert: false,
+          warning: null,
+          actionsExecuted: [
+            {
+              tool: "create_inbox_item",
+              status: "OK",
+              detail: "Item adicionado a inbox (#10 [FATURA])",
+              data: { inboxId: 10 },
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/conversations/88/compress") && init?.method === "POST") {
+        return jsonResponse({
+          conversationId: 88,
+          totalMessages: 2,
+          compressedMessagesCount: 2,
+          compressedUpToMessageId: 2,
+          compressedSummary: "- Fatura registrada na inbox",
+          containsSensitive: false,
+          mode: "LOCAL_OLLAMA",
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText(/Radar de Urgencia/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 CRITICO/i)).toBeInTheDocument();
+    expect(screen.getByText(/Prazo vencido: FATURA/i)).toBeInTheDocument();
+
+    await user.click(await screen.findByLabelText(/Gravar audio Whisper STT/i));
+    await user.click(screen.getByLabelText(/Gravar audio Whisper STT/i));
+    expect(await screen.findByDisplayValue(/Criar lembrete de revisar fatura amanha/i)).toBeInTheDocument();
+
+    // Ativar RAG Knowledge Base liga automaticamente Dado sensivel (ADR-011) e desabilita microfone Whisper
+    await user.click(screen.getByLabelText(/Usar RAG na pergunta/i));
+    expect(screen.getByLabelText(/Dado sensivel \(somente local\)/i)).toBeChecked();
+    expect(screen.getByLabelText(/Gravar audio Whisper STT/i)).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /^Enviar$/i }));
+
+    expect(await screen.findByText(/Fatura registrada na sua Inbox, Daniel\./i)).toBeInTheDocument();
+    expect(screen.getByText(/create_inbox_item:/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Comprimir Memoria/i }));
+    expect(await screen.findByText(/Memoria comprimida \(2 msg -> LOCAL_OLLAMA\)/i)).toBeInTheDocument();
+
+    // Desligar Dado sensivel reabilita microfone Whisper e desativa RAG automaticamente
+    await user.click(screen.getByLabelText(/Dado sensivel \(somente local\)/i));
+    expect(screen.getByLabelText(/Usar RAG na pergunta/i)).not.toBeChecked();
+    expect(screen.getByLabelText(/Gravar audio Whisper STT/i)).not.toBeDisabled();
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it("gerencia preferencias aprendidas, RAG pgvector no Perfil e triagem Gmail na Inbox", async () => {
+    window.sessionStorage.setItem(
+      "ultron_hud_session_v1",
+      JSON.stringify({ token: "jwt-s6-2", expiresAtMs: Date.now() + 3600_000, username: "daniel" })
+    );
+
+    const prefs: Array<Record<string, unknown>> = [];
+    let enqueuedCodeFactory: Record<string, unknown> | null = null;
+    let gmailTriagePayload: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [],
+          serverTimeCuiaba: "2026-12-10T22:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/inbox")) return jsonResponse([]);
+      if (url.endsWith("/api/radar")) {
+        return jsonResponse({
+          generatedAt: "2026-12-10T22:00:00Z",
+          criticalCount: 0,
+          highCount: 0,
+          warningCount: 0,
+          pcOnline: true,
+          pcState: "IDLE",
+          alerts: [],
+        });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/personas")) {
+        return jsonResponse([
+          {
+            slug: "jarvis",
+            personaCode: "JARVIS",
+            displayName: "J.A.R.V.I.S.",
+            subtitle: "Agente livre",
+            accentTheme: "CYAN",
+            systemPrompt: "Prompt",
+            temperature: 0.3,
+            maxOutputTokens: 1024,
+            defaultComplexity: "NORMAL",
+            sensitiveByDefault: false,
+            tone: "Direto",
+            verbosity: "CONCISE",
+            sarcasmLevel: "SURGICAL",
+            addressing: "Daniel",
+            userContext: "Cuiaba",
+            updatedAt: "2026-12-10T22:00:00Z",
+          },
+        ]);
+      }
+      if (url.endsWith("/api/preferences") && (!init?.method || init.method === "GET")) {
+        return jsonResponse(prefs);
+      }
+      if (url.endsWith("/api/preferences") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        const item = {
+          id: 50,
+          prefKey: body.prefKey,
+          category: body.category || "OPERACIONAL",
+          prefValue: body.prefValue,
+          source: "MANUAL",
+          confidence: 0.9,
+          reinforcementCount: 1,
+          sensitive: false,
+          active: true,
+          lastUsedAt: "2026-12-10T22:00:00Z",
+          createdAt: "2026-12-10T22:00:00Z",
+          updatedAt: "2026-12-10T22:00:00Z",
+        };
+        prefs.push(item);
+        return jsonResponse(item, 201);
+      }
+      if (url.endsWith("/api/worker/tasks") && (!init?.method || init.method === "GET")) {
+        return jsonResponse(
+          enqueuedCodeFactory
+            ? [
+                {
+                  id: 301,
+                  taskType: "CODE_FACTORY",
+                  payload: enqueuedCodeFactory,
+                  result: null,
+                  status: "PENDING",
+                  createdAt: "2026-12-11T12:00:00Z",
+                  completedAt: null,
+                },
+              ]
+            : []
+        );
+      }
+      if (url.endsWith("/api/worker/tasks") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        enqueuedCodeFactory = body.payload;
+        return jsonResponse(
+          {
+            id: 301,
+            taskType: body.taskType,
+            payload: body.payload,
+            result: null,
+            status: "PENDING",
+            createdAt: "2026-12-11T12:00:00Z",
+            completedAt: null,
+          },
+          201
+        );
+      }
+      if (url.endsWith("/api/projects/reports")) return jsonResponse([]);
+      if (url.endsWith("/api/integrations/telegram/status")) {
+        return jsonResponse({
+          enabled: false,
+          configured: false,
+          pollingEnabled: false,
+          pollingActive: false,
+          lastPollSuccessAt: null,
+          lastError: null,
+        });
+      }
+      if (url.endsWith("/api/rag/status")) {
+        return jsonResponse({
+          baseDir: "/app/knowledge-base",
+          dirExists: true,
+          postgresVectorEnabled: true,
+          totalChunks: 3,
+          distinctFiles: 1,
+          pillars: ["01-ARQUITETURA"],
+        });
+      }
+      if (url.includes("/api/rag/search")) {
+        return jsonResponse({
+          query: "arquitetura",
+          vectorUsed: true,
+          matches: [
+            {
+              id: 1,
+              pillar: "01-ARQUITETURA",
+              filePath: "01-arquitetura/regra.md",
+              chunkIndex: 0,
+              contentChunk: "Cofre local protege tokens.",
+              similarity: 0.91,
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/briefings")) {
+        return jsonResponse({ briefings: [], latest: null, serverTimeCuiaba: "2026-12-10T22:00:00-04:00" });
+      }
+      if (url.endsWith("/api/routines")) return jsonResponse([]);
+      if (url.endsWith("/api/routines/today")) return jsonResponse({ dateCuiaba: "2026-12-10", routines: [] });
+      if (url.endsWith("/api/backups")) return jsonResponse([]);
+      if (url.endsWith("/api/integrations/gmail/status")) {
+        return jsonResponse({
+          enabled: true,
+          configured: true,
+          query: "is:unread",
+          lastSyncAt: null,
+          lastError: null,
+          lastTriagedCount: 0,
+          totalTriaged: 0,
+        });
+      }
+      if (url.endsWith("/api/integrations/gmail/triage") && init?.method === "POST") {
+        gmailTriagePayload = JSON.parse(String(init.body));
+        return jsonResponse({
+          fetchedCount: 1,
+          newlyTriagedCount: 1,
+          createdInboxCount: 1,
+          items: [
+            {
+              gmailMessageId: "m1",
+              category: "FATURA",
+              priority: "HIGH",
+              relevant: true,
+              inboxEventId: 91,
+              summary: "Fatura energia",
+            },
+          ],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /Perfil J\.A\.R\.V\.I\.S\./i }));
+    await user.type(await screen.findByLabelText(/Chave da Preferencia/i), "foco_manha");
+    await user.type(screen.getByLabelText(/Valor da Preferencia/i), "Priorizar revisao as 08h");
+    await user.click(screen.getByRole("button", { name: /Salvar Preferencia/i }));
+    expect(await screen.findByText(/Priorizar revisao as 08h/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Consulta na Base RAG/i), "arquitetura");
+    await user.click(screen.getByRole("button", { name: /^Buscar$/i }));
+    expect(await screen.findByText(/Cofre local protege tokens\./i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Briefings & Inbox/i }));
+    await user.click(await screen.findByRole("button", { name: /Triar Gmail \(Local\)/i }));
+    expect(await screen.findByText(/Gmail triado no Ollama local: 1 novo\(s\), 1 item\(ns\) na Inbox\./i)).toBeInTheDocument();
+    expect(gmailTriagePayload).toEqual({});
+
+    await hudApi.runGmailTriage(7, "from:banco");
+    expect(gmailTriagePayload).toEqual({ maxResults: 7, query: "from:banco" });
+
+    // Valida que CODE_FACTORY na Cotas & PC envia project_dir, project_name e prompt corretos
+    await user.click(screen.getByRole("button", { name: /Cotas & PC/i }));
+    await user.selectOptions(await screen.findByLabelText(/Tipo de tarefa local/i), "CODE_FACTORY");
+    await user.type(screen.getByLabelText(/Pasta autorizada/i), "C:\\Projetos\\HudApp");
+    await user.type(screen.getByPlaceholderText(/Nome do projeto/i), "HudApp");
+    await user.type(screen.getByPlaceholderText(/Escopo \/ prompt do projeto/i), "Gerar relatorio Mark II");
+    await user.click(screen.getByRole("button", { name: /Enfileirar Tarefa Local/i }));
+    expect(await screen.findByText(/Tarefa #301 \(CODE_FACTORY\) enfileirada\./i)).toBeInTheDocument();
+    expect(enqueuedCodeFactory).toEqual({
+      project_dir: "C:\\Projetos\\HudApp",
+      project_name: "HudApp",
+      prompt: "Gerar relatorio Mark II",
+    });
+  });
 });

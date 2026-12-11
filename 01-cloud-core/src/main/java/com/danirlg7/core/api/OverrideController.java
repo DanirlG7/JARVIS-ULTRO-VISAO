@@ -2,9 +2,11 @@ package com.danirlg7.core.api;
 
 import com.danirlg7.core.orchestrator.UserOverride;
 import com.danirlg7.core.orchestrator.UserOverrideRepository;
+import com.danirlg7.core.persona.UserPreferenceService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,10 +56,21 @@ public class OverrideController {
 
     private final UserOverrideRepository overrideRepo;
     private final Clock clock;
+    private final UserPreferenceService preferenceService;
 
     public OverrideController(UserOverrideRepository overrideRepo, Clock clock) {
+        this(overrideRepo, clock, null);
+    }
+
+    @Autowired
+    public OverrideController(
+            UserOverrideRepository overrideRepo,
+            Clock clock,
+            UserPreferenceService preferenceService
+    ) {
         this.overrideRepo = overrideRepo;
         this.clock = clock;
+        this.preferenceService = preferenceService;
     }
 
     @GetMapping("/api/overrides")
@@ -79,6 +92,9 @@ public class OverrideController {
                 Boolean.TRUE.equals(request.failedLater()),
                 clock.instant()
         ));
+        if (preferenceService != null) {
+            preferenceService.recordFromOverride(saved);
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(OverrideResponse.from(saved));
     }
 
@@ -88,7 +104,11 @@ public class OverrideController {
         UserOverride override = overrideRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Override nao encontrado"));
         override.setFailedLater(true);
-        return OverrideResponse.from(overrideRepo.save(override));
+        UserOverride saved = overrideRepo.save(override);
+        if (preferenceService != null) {
+            preferenceService.recordFromOverride(saved);
+        }
+        return OverrideResponse.from(saved);
     }
 
     private static String trimOrNull(String value) {

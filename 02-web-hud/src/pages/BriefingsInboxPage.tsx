@@ -7,6 +7,7 @@ import {
   HardDrive,
   Inbox,
   ListChecks,
+  Mail,
   Play,
   Plus,
   RefreshCw,
@@ -16,6 +17,7 @@ import {
   type BackupHistoryItem,
   type BriefingView,
   type DailyRoutine,
+  type GmailStatusSnapshot,
   hudApi,
   type InboxItem,
   type RoutinePriority,
@@ -64,17 +66,21 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
   const [routineTime, setRoutineTime] = useState("07:30");
   const [routinePriority, setRoutinePriority] = useState<RoutinePriority>("HIGH");
   const [creatingRoutine, setCreatingRoutine] = useState(false);
+  const [gmailStatus, setGmailStatus] = useState<GmailStatusSnapshot | null>(null);
+  const [gmailBusy, setGmailBusy] = useState(false);
+  const [gmailNotice, setGmailNotice] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [bData, iData, allRoutines, todayResp, backupList] = await Promise.all([
+      const [bData, iData, allRoutines, todayResp, backupList, gStatus] = await Promise.all([
         hudApi.getBriefings(),
         hudApi.listInbox(),
         hudApi.listRoutines(),
         hudApi.listTodayRoutines(),
         hudApi.listBackups(),
+        hudApi.getGmailStatus().catch(() => null),
       ]);
       setBriefings(bData.briefings);
       setLatest(bData.latest);
@@ -83,6 +89,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
       setRoutines(allRoutines);
       setTodayRoutines(todayResp.routines);
       setBackups(backupList);
+      setGmailStatus(gStatus);
       onPendingCountChange(iData.filter((i) => !i.acknowledged).length);
     } catch (err) {
       handleApiError(err);
@@ -436,9 +443,47 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
           </form>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <h3 className="mb-3 font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
-              Itens da Inbox ({inbox.length})
-            </h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
+                <Mail className="h-3.5 w-3.5 text-cyan-400" />
+                <span>Itens da Inbox ({inbox.length})</span>
+              </h3>
+              <button
+                type="button"
+                disabled={gmailBusy}
+                onClick={async () => {
+                  setGmailBusy(true);
+                  setGmailNotice(null);
+                  setError(null);
+                  try {
+                    const res = await hudApi.runGmailTriage();
+                    setGmailNotice(
+                      `Gmail triado no Ollama local: ${res.newlyTriagedCount} novo(s), ${res.createdInboxCount} item(ns) na Inbox.`
+                    );
+                    await loadAll();
+                  } catch (err) {
+                    handleApiError(err);
+                    setError(err instanceof Error ? err.message : "Erro ao triar Gmail local.");
+                  } finally {
+                    setGmailBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-200 hover:border-cyan-400/50 disabled:opacity-50"
+              >
+                <Mail className="h-3 w-3 text-cyan-400" />
+                <span>{gmailBusy ? "Triando..." : "Triar Gmail (Local)"}</span>
+              </button>
+            </div>
+
+            {gmailStatus && (
+              <p className="mb-2 font-mono text-[10px] text-slate-400">
+                Gmail read-only: {gmailStatus.configured ? "configurado" : "nao configurado"} · total triados:{" "}
+                {gmailStatus.totalTriaged}
+              </p>
+            )}
+            {gmailNotice && (
+              <p className="mb-2 font-mono text-[11px] text-emerald-300">{gmailNotice}</p>
+            )}
             {inbox.length === 0 ? (
               <p className="text-center text-xs text-slate-500">Inbox vazia.</p>
             ) : (

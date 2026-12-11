@@ -37,12 +37,24 @@ services:
       LOCAL_WORKER_URL: http://${TAILSCALE_PC_IP}:8000
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY}
+      GROQ_BASE_URL: ${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      GROQ_DEFAULT_MODEL: ${GROQ_DEFAULT_MODEL:-qwen/qwen3.8-27b}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       TELEGRAM_POLLING_ENABLED: ${TELEGRAM_POLLING_ENABLED:-true}
+      GMAIL_ENABLED: ${GMAIL_ENABLED:-false}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
+      GMAIL_CREDENTIALS_FILE: ${GMAIL_CREDENTIALS_FILE:-/app/vault/gmail_credentials.json}
+      GMAIL_TOKEN_FILE: ${GMAIL_TOKEN_FILE:-/app/vault/gmail_token.json}
+      GMAIL_QUERY: ${GMAIL_QUERY:-is:unread newer_than:3d}
+      APP_KNOWLEDGE_BASE_DIR: ${APP_KNOWLEDGE_BASE_DIR:-/app/knowledge-base}
       TZ: America/Cuiaba
     volumes:
       - ./prompts:/app/prompts:ro
+      - ./04-knowledge-base:/app/knowledge-base:ro
+      - ./05-integrations-vault:/app/vault:ro
     expose: ["8080"]                          # so a rede interna; quem publica e o Caddy
     networks: [ultron-net]
 

@@ -224,6 +224,60 @@ public class ResourceQuotaGovernor {
         return saved;
     }
 
+    @Transactional
+    public RoutingDecision authorizeDirectModelCall(String providerName) {
+        checkCircuitBreaker(1);
+        Instant now = clock.instant();
+        AiProviderPool pool = providerRepo.findByProviderName(providerName)
+                .orElseThrow(() -> new NoEligibleProviderException("Modelo nao cadastrado no pool FinOps: " + providerName));
+        resetIfDue(pool, now);
+
+        if (pool.getStatus() != ProviderStatus.ACTIVE) {
+            throw new NoEligibleProviderException("Provedor indisponivel (" + pool.getStatus() + "): " + providerName);
+        }
+        if (pool.getTier() == ProviderTier.PAID) {
+            throw new NoEligibleProviderException("Provedor PAID bloqueado por padrao: " + providerName);
+        }
+
+        Integer requestLimit = pool.getDailyRequestLimit();
+        Long tokenLimit = pool.getDailyTokenLimit();
+        if (pool.getTier() == ProviderTier.FREE_POOL && tokenLimit == null && requestLimit == null) {
+            throw new NoEligibleProviderException("Provedor FREE_POOL sem cota diaria configurada: " + providerName);
+        }
+        if (requestLimit != null && (requestLimit <= 0 || pool.getRequestsUsedToday() + 1 > requestLimit)) {
+            throw new NoEligibleProviderException("daily_request_limit esgotado para " + providerName);
+        }
+        if (tokenLimit != null && (tokenLimit <= 0 || pool.getTokensUsedToday() >= tokenLimit)) {
+            throw new NoEligibleProviderException("daily_token_limit esgotado para " + providerName);
+        }
+
+        Integer rpmLimit = pool.getRpmLimit();
+        if (rpmLimit != null) {
+            int callsLastMinute = countRecentProviderCalls(providerName, now);
+            if (rpmLimit <= 0 || callsLastMinute + 1 > rpmLimit) {
+                throw new NoEligibleProviderException("rpm_limit atingido para " + providerName);
+            }
+        }
+
+        double reqRatio = (requestLimit != null && requestLimit > 0)
+                ? (double) pool.getRequestsUsedToday() / requestLimit
+                : 0.0;
+        double tokRatio = (tokenLimit != null && tokenLimit > 0)
+                ? (double) pool.getTokensUsedToday() / tokenLimit
+                : 0.0;
+        double maxRatio = Math.max(reqRatio, tokRatio);
+        boolean burnAlert = pool.getTier() == ProviderTier.FREE_POOL && maxRatio >= BURN_RATE_ALERT_THRESHOLD;
+        Integer remainingReqs = requestLimit == null ? null : Math.max(0, requestLimit - pool.getRequestsUsedToday());
+        Long remainingToks = tokenLimit == null ? null : Math.max(0L, tokenLimit - pool.getTokensUsedToday());
+
+        return acceptDecision(
+                new ProviderQuotaAssessment(pool, true, "OK", maxRatio, burnAlert, remainingReqs, remainingToks),
+                null,
+                1,
+                now
+        );
+    }
+
     @Transactional(readOnly = true)
     public List<QuotaSummary> summarizeQuotas() {
         Instant now = clock.instant();
@@ -294,8 +348,8 @@ public class ResourceQuotaGovernor {
         if (provider.getStatus() != ProviderStatus.ACTIVE) {
             return ProviderQuotaAssessment.ineligible(provider, "status=" + provider.getStatus());
         }
-        if (isEmbeddingModel(provider.getProviderName())) {
-            return ProviderQuotaAssessment.ineligible(provider, "modelo de embedding nao participa do roteamento de chat");
+        if (isSpecializedNonChatModel(provider.getProviderName())) {
+            return ProviderQuotaAssessment.ineligible(provider, "modelo especializado (embedding/audio) nao participa do roteamento de chat");
         }
         if (provider.getTier() == ProviderTier.PAID) {
             return ProviderQuotaAssessment.ineligible(provider, "provedor PAID bloqueado por padrao (custo R$ 0,00)");
@@ -548,7 +602,15 @@ public class ResourceQuotaGovernor {
         return PREFERRED_FLASH_LITE_PREFIXES.contains(providerName) ? 0 : 1;
     }
 
-    private static boolean isEmbeddingModel(String providerName) {
-        return providerName != null && providerName.toLowerCase(Locale.ROOT).contains("embed");
+    private static boolean isSpecializedNonChatModel(String providerName) {
+        if (providerName == null) {
+            return false;
+        }
+        String lower = providerName.toLowerCase(Locale.ROOT);
+        return lower.contains("embed")
+                || lower.contains("whisper")
+                || lower.contains("orpheus")
+                || lower.contains("tts")
+                || lower.contains("stt");
     }
 }

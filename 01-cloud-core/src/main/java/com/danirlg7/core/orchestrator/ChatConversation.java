@@ -30,6 +30,15 @@ public class ChatConversation {
     @Column(name = "persona", length = 20, nullable = false)
     private Persona persona;
 
+    @Column(name = "compressed_summary", columnDefinition = "text")
+    private String compressedSummary;
+
+    @Column(name = "compressed_up_to_message_id")
+    private Long compressedUpToMessageId;
+
+    @Column(name = "contains_sensitive", nullable = false)
+    private boolean containsSensitive = false;
+
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -53,6 +62,30 @@ public class ChatConversation {
 
     public Persona getPersona() {
         return persona;
+    }
+
+    public String getCompressedSummary() {
+        return compressedSummary;
+    }
+
+    public void setCompressedSummary(String compressedSummary) {
+        this.compressedSummary = compressedSummary;
+    }
+
+    public Long getCompressedUpToMessageId() {
+        return compressedUpToMessageId;
+    }
+
+    public void setCompressedUpToMessageId(Long compressedUpToMessageId) {
+        this.compressedUpToMessageId = compressedUpToMessageId;
+    }
+
+    public boolean isContainsSensitive() {
+        return containsSensitive;
+    }
+
+    public void setContainsSensitive(boolean containsSensitive) {
+        this.containsSensitive = containsSensitive;
     }
 
     public Instant getCreatedAt() {

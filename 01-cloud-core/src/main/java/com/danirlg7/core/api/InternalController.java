@@ -4,13 +4,19 @@ import com.danirlg7.core.node.LocalTaskQueue;
 import com.danirlg7.core.node.LocalTaskQueueRepository;
 import com.danirlg7.core.node.NodeHeartbeat;
 import com.danirlg7.core.node.NodeHeartbeatRepository;
+import com.danirlg7.core.node.ProjectReport;
+import com.danirlg7.core.node.ProjectReportRepository;
 import com.danirlg7.core.node.TaskStatus;
+import com.danirlg7.core.rag.KnowledgeRagService;
 import com.danirlg7.core.scheduler.BackupHistory;
 import com.danirlg7.core.scheduler.BackupHistoryService;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -25,6 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -70,6 +78,31 @@ public class InternalController {
     ) {
     }
 
+    public record TaskRequeueResponse(
+            Long id,
+            String status,
+            Instant requeuedAt
+    ) {
+    }
+
+    public record RagUpsertChunkItem(
+            @NotBlank @Size(max = 60) String pillar,
+            @NotBlank @Size(max = 500) String filePath,
+            @Min(0) int chunkIndex,
+            @NotBlank @Size(max = 16000) String contentChunk,
+            @Size(max = 64) String contentHash,
+            List<Double> embedding
+    ) {
+    }
+
+    public record RagUpsertRequest(
+            @NotEmpty List<@Valid RagUpsertChunkItem> chunks
+    ) {
+    }
+
+    public record RagUpsertResponse(int upsertedCount) {
+    }
+
     public record RecordBackupRequest(
             LocalDate backupDate,
             @NotBlank @Size(max = 160) String fileName,
@@ -96,6 +129,9 @@ public class InternalController {
     private final NodeHeartbeatRepository heartbeatRepo;
     private final LocalTaskQueueRepository taskQueueRepo;
     private final BackupHistoryService backupHistoryService;
+    private final ProjectReportRepository projectReportRepo;
+    private final KnowledgeRagService ragService;
+    private final ObjectMapper objectMapper;
     private final Clock clock;
 
     public InternalController(
@@ -106,16 +142,31 @@ public class InternalController {
         this(heartbeatRepo, taskQueueRepo, null, clock);
     }
 
-    @Autowired
     public InternalController(
             NodeHeartbeatRepository heartbeatRepo,
             LocalTaskQueueRepository taskQueueRepo,
             BackupHistoryService backupHistoryService,
             Clock clock
     ) {
+        this(heartbeatRepo, taskQueueRepo, backupHistoryService, null, null, null, clock);
+    }
+
+    @Autowired
+    public InternalController(
+            NodeHeartbeatRepository heartbeatRepo,
+            LocalTaskQueueRepository taskQueueRepo,
+            BackupHistoryService backupHistoryService,
+            ProjectReportRepository projectReportRepo,
+            KnowledgeRagService ragService,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
         this.heartbeatRepo = heartbeatRepo;
         this.taskQueueRepo = taskQueueRepo;
         this.backupHistoryService = backupHistoryService;
+        this.projectReportRepo = projectReportRepo;
+        this.ragService = ragService;
+        this.objectMapper = objectMapper;
         this.clock = clock;
     }
 
@@ -163,7 +214,50 @@ public class InternalController {
         if (updated == 0) {
             throw new ResourceNotFoundException("Tarefa nao encontrada");
         }
+        LocalTaskQueue task = taskQueueRepo.findById(id).orElse(null);
+        if (task != null && request.result() != null) {
+            Map<String, Object> resultMap = toResultMap(request.result());
+            task.setResultJson(resultMap);
+            taskQueueRepo.save(task);
+            if ("CODE_FACTORY".equalsIgnoreCase(task.getTaskType())
+                    && targetStatus == TaskStatus.DONE
+                    && projectReportRepo != null) {
+                persistProjectReport(task, resultMap, completedAt);
+            }
+        }
         return new TaskDoneResponse(id, targetStatus.name(), completedAt);
+    }
+
+    @PostMapping("/api/internal/tasks/{id}/requeue")
+    @Transactional
+    public TaskRequeueResponse requeueTask(@PathVariable("id") Long id) {
+        int requeued = taskQueueRepo.requeueIfRunning(id);
+        if (requeued == 0) {
+            Optional<LocalTaskQueue> existing = taskQueueRepo.findById(id);
+            if (existing.isEmpty()) {
+                throw new ResourceNotFoundException("Tarefa nao encontrada");
+            }
+            throw new IllegalArgumentException("Somente tarefas em RUNNING podem retornar para PENDING");
+        }
+        return new TaskRequeueResponse(id, TaskStatus.PENDING.name(), clock.instant());
+    }
+
+    @PostMapping("/api/internal/rag/upsert")
+    public RagUpsertResponse upsertRagChunks(@Valid @RequestBody RagUpsertRequest request) {
+        if (ragService == null) {
+            throw new IllegalStateException("Servico RAG indisponivel");
+        }
+        List<KnowledgeRagService.UpsertChunkInput> items = request.chunks().stream()
+                .map(c -> new KnowledgeRagService.UpsertChunkInput(
+                        c.pillar(),
+                        c.filePath(),
+                        c.chunkIndex(),
+                        c.contentChunk(),
+                        c.contentHash(),
+                        c.embedding()
+                ))
+                .toList();
+        return new RagUpsertResponse(ragService.upsertBatch(items));
     }
 
     @PostMapping("/api/internal/backups")
@@ -204,5 +298,71 @@ public class InternalController {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Status final deve ser DONE ou FAILED");
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> toResultMap(Object rawResult) {
+        if (rawResult instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((k, v) -> copy.put(String.valueOf(k), v));
+            return copy;
+        }
+        if (objectMapper != null) {
+            try {
+                return objectMapper.convertValue(rawResult, new TypeReference<Map<String, Object>>() {
+                });
+            } catch (IllegalArgumentException ignored) {
+                // Encapsula valores escalares ou listas em JSON map
+            }
+        }
+        return Map.of("value", String.valueOf(rawResult));
+    }
+
+    private void persistProjectReport(LocalTaskQueue task, Map<String, Object> resultMap, Instant createdAt) {
+        Map<String, Object> payload = task.getPayloadJson() == null ? Map.of() : task.getPayloadJson();
+        String projectName = firstNonBlank(
+                stringVal(resultMap.get("project_name")),
+                stringVal(payload.get("project_name")),
+                "projeto-" + task.getId()
+        );
+        if (projectName.length() > 120) {
+            projectName = projectName.substring(0, 120);
+        }
+        String originalPrompt = firstNonBlank(
+                stringVal(resultMap.get("original_prompt")),
+                stringVal(payload.get("prompt")),
+                stringVal(payload.get("project_prompt")),
+                "CODE_FACTORY task #" + task.getId()
+        );
+        String architectureSummary = firstNonBlank(
+                stringVal(resultMap.get("architecture_summary")),
+                stringVal(resultMap.get("report_excerpt")),
+                stringVal(resultMap.get("status")),
+                "Relatorio gerado pelo 03-local-worker"
+        );
+        String futureImprovements = firstNonBlank(
+                stringVal(resultMap.get("future_improvements")),
+                "Revisar backlog tecnico no ULTRON_REPORT.md"
+        );
+        projectReportRepo.save(new ProjectReport(
+                projectName,
+                originalPrompt,
+                architectureSummary,
+                futureImprovements,
+                createdAt
+        ));
+    }
+
+    private static String stringVal(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        for (String c : candidates) {
+            if (c != null && !c.isBlank()) {
+                return c;
+            }
+        }
+        return "";
     }
 }

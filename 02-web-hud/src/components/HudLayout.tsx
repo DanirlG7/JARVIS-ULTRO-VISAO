@@ -10,10 +10,11 @@ import {
   Swords,
   WifiOff,
 } from "lucide-react";
-import type { NodeStatus } from "../api/client";
+import type { NodeStatus, RadarSnapshot } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { type PersonaMode, usePersona } from "../context/PersonaThemeContext";
 import { StatusPill } from "./StatusPill";
+import { UrgencyRadarBanner } from "./UrgencyRadarBanner";
 
 export type HudTab = "chat" | "debate" | "quotas" | "briefings" | "jarvis";
 
@@ -24,6 +25,7 @@ interface HudLayoutProps {
   nodes: NodeStatus[];
   serverTimeCuiaba: string | null;
   pendingCount: number;
+  radar?: RadarSnapshot | null;
   children: React.ReactNode;
 }
 
@@ -50,6 +52,7 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
   nodes,
   serverTimeCuiaba,
   pendingCount,
+  radar = null,
   children,
 }) => {
   const { session, coreStatus, logout, refreshHealth } = useAuth();
@@ -165,6 +168,8 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
           })}
         </nav>
       </header>
+
+      <UrgencyRadarBanner radar={radar} onNavigateTab={onSelectTab} />
 
       {coreStatus === "offline" && (
         <div
