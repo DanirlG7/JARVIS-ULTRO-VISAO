@@ -280,6 +280,12 @@ class SecurityHardeningIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://ultron-hud.example.com"));
 
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/preferences/1/active")
+                        .header("Origin", "https://ultron-hud.example.com")
+                        .header("Access-Control-Request-Method", "PATCH"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://ultron-hud.example.com"));
+
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/auth/login")
                         .header("Origin", "https://evil.attacker.example")
                         .header("Access-Control-Request-Method", "POST"))

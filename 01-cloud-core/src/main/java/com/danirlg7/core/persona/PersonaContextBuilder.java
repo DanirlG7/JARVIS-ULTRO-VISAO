@@ -125,7 +125,7 @@ public class PersonaContextBuilder {
                     - create_inbox_item: {"category":"GERAL|FATURA|PRAZO|VAGA","summary":"...","priority":"HIGH|NORMAL|LOW","dueDate":"ISO-8601 opcional"}
                     - create_routine: {"title":"...","category":"ESTUDO|SAUDE|CASA|TRABALHO|GERAL","scheduleType":"DAILY|WEEKLY|MONTHLY|ONCE","daysOfWeek":"MON,WED","dayOfMonth":10,"targetDate":"YYYY-MM-DD","targetTime":"HH:mm","priority":"HIGH|NORMAL|LOW"}
                     - save_preference: {"prefKey":"snake_key","category":"ESTILO|OPERACIONAL|DECISAO|GERAL","prefValue":"...","sensitive":false}
-                    - enqueue_worker_task: {"taskType":"FILE_JANITOR|CODE_FACTORY|RAG_INDEX","payload":{...}}
+                    - enqueue_worker_task: {"taskType":"FILE_JANITOR|CODE_FACTORY|RAG_INDEX","payload":{"target_dir":"C:\\pasta (JANITOR/RAG)","project_dir":"C:\\pasta (CODE_FACTORY)","project_name":"NomeProjeto","prompt":"escopo"}}
                     - run_safe_shortcut: {"action":"OPEN_ALLOWED_DIR|OPEN_ALLOWED_FILE|OPEN_ALLOWED_URL|LAUNCH_ALLOWED_APP","target":"..."}
                     - list_allowed_files: {"path":"C:\\pasta_autorizada","maxEntries":30}
                     - read_allowed_file: {"path":"C:\\pasta_autorizada\\arquivo.txt"} (apenas quando modo local/sensivel estiver ativo ou para inspecao estrita)
@@ -248,6 +248,14 @@ public class PersonaContextBuilder {
                 .replace("<dados_operacionais_somente_leitura>", "")
                 .replace("</dados_operacionais_somente_leitura>", "")
                 .replace("<historico_conversa_somente_leitura>", "")
-                .replace("</historico_conversa_somente_leitura>", "");
+                .replace("</historico_conversa_somente_leitura>", "")
+                .replace("<memoria_comprimida_visao>", "")
+                .replace("</memoria_comprimida_visao>", "")
+                .replace("<ferramentas_controladas_permitidas>", "")
+                .replace("</ferramentas_controladas_permitidas>", "")
+                .replace("<email_somente_leitura>", "")
+                .replace("</email_somente_leitura>", "")
+                .replace("<tool_call>", "")
+                .replace("</tool_call>", "");
     }
 }

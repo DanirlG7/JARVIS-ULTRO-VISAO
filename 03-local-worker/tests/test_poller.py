@@ -236,3 +236,75 @@ def test_execute_task_blocks_unset_or_outside_allowed_roots_and_system_paths(mon
     )
     assert status_root == "FAILED"
     assert res_root["error"] == "INVALID_OR_FORBIDDEN_PROJECT_DIR"
+
+    # CODE_FACTORY aceita target_dir vindo do HUD e gera prompt fallback seguro
+    hud_proj = authorized / "meu_app"
+    status_cf, res_cf = poller.execute_task(
+        {
+            "id": 103,
+            "task_type": "CODE_FACTORY",
+            "payload": {
+                "target_dir": str(hud_proj),
+                "project_name": "HudApp",
+            },
+        },
+        lambda: "IDLE",
+    )
+    assert status_cf == "DONE"
+    assert res_cf["project_name"] == "HudApp"
+    assert (hud_proj / "ULTRON_REPORT.md").exists()
+
+    # RAG_INDEX em subpasta de 04-knowledge-base preserva caminho relativo a 04-knowledge-base
+    kb_root = tmp_path / "04-knowledge-base"
+    sub = kb_root / "01-arquitetura"
+    sub.mkdir(parents=True)
+    (sub / "doc.md").write_text("Documento de arquitetura para validar caminho relativo.", encoding="utf-8")
+    monkeypatch.setenv("WORKER_ALLOWED_ROOTS", str(kb_root))
+    captured_chunks: list[dict] = []
+
+    def _fake_post_rag(url, json=None, headers=None, timeout=None):
+        if url.endswith("/api/embed"):
+            return SimpleNamespace(status_code=200, json=lambda: {"embeddings": [[0.02] * 768]})
+        captured_chunks.extend(json["chunks"])
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr("app.rag_indexer.requests.post", _fake_post_rag)
+    status_rag, _ = poller.execute_task(
+        {
+            "id": 104,
+            "task_type": "RAG_INDEX",
+            "payload": {"target_dir": str(sub)},
+        },
+        lambda: "IDLE",
+    )
+    assert status_rag == "DONE"
+    assert captured_chunks[0]["pillar"] == "01-arquitetura"
+    assert captured_chunks[0]["filePath"] == "01-arquitetura/doc.md"
+
+    # Se /requeue retornar 500, poll_once finaliza como FAILED para nao prender tarefa em RUNNING
+    fallback_posts: list[tuple[str, dict]] = []
+    monkeypatch.setattr(
+        poller.requests,
+        "get",
+        lambda *args, **kwargs: SimpleNamespace(
+            status_code=200,
+            json=lambda: {
+                "id": 105,
+                "task_type": "FILE_JANITOR",
+                "payload": {"target_dir": str(authorized)},
+            },
+        ),
+    )
+
+    def _fake_requeue_500(url, json=None, headers=None, timeout=None):
+        fallback_posts.append((url, json))
+        if url.endswith("/requeue"):
+            return SimpleNamespace(status_code=500)
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr(poller.requests, "post", _fake_requeue_500)
+    states3 = iter(["IDLE", "GAMING"])
+    assert poller.poll_once("http://127.0.0.1:8080", "secret-key", lambda: next(states3, "GAMING")) is True
+    assert fallback_posts[0][0].endswith("/105/requeue")
+    assert fallback_posts[1][0].endswith("/105/done")
+    assert fallback_posts[1][1]["status"] == "FAILED"

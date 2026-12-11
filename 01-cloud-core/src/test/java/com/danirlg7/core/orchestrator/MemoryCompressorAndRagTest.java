@@ -2,6 +2,7 @@ package com.danirlg7.core.orchestrator;
 
 import com.danirlg7.core.ai.AiEmbeddingResult;
 import com.danirlg7.core.ai.AiGenerationResult;
+import com.danirlg7.core.ai.AiProviderException;
 import com.danirlg7.core.ai.GeminiClient;
 import com.danirlg7.core.ai.LocalWorkerOllamaClient;
 import com.danirlg7.core.finops.AiProviderPool;
@@ -16,7 +17,9 @@ import com.danirlg7.core.persona.KnowledgeRagContextContributor;
 import com.danirlg7.core.persona.PersonaContextBuilder;
 import com.danirlg7.core.persona.PersonaProfile;
 import com.danirlg7.core.persona.PersonaProfileService;
+import com.danirlg7.core.rag.KnowledgeRagService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +36,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
@@ -90,6 +96,12 @@ class MemoryCompressorAndRagTest {
 
     @Autowired
     private KnowledgeRagContextContributor ragContributor;
+
+    @Autowired
+    private KnowledgeRagService ragService;
+
+    @Autowired
+    private com.danirlg7.core.rag.RagProperties ragProperties;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -217,6 +229,44 @@ class MemoryCompressorAndRagTest {
         var contributed = ragContributor.contribute(localReq);
         assertThat(contributed).isPresent();
         assertThat(contributed.get().content()).contains("Regra critica do Sprint 6");
+    }
+
+    @Test
+    void shouldPruneOrphanChunksWhenFileShrinksAndAvoidDoubleCountingFailedChunks(@TempDir Path tempKb) throws Exception {
+        String previousDir = ragProperties.getDir();
+        try {
+            ragProperties.setDir(tempKb.toString());
+            Path arch = tempKb.resolve("01-arquitetura");
+            Files.createDirectories(arch);
+            Path doc = arch.resolve("guia.md");
+            String longText = "Paragrafo inicial arquitetural bem longo. ".repeat(30)
+                    + "\n\n"
+                    + "Segundo bloco detalhado para gerar multiplos chunks. ".repeat(30);
+            Files.writeString(doc, longText, StandardCharsets.UTF_8);
+
+            List<Double> vector768 = Collections.nCopies(768, 0.04);
+            when(ollamaClient.embed(anyString()))
+                    .thenReturn(new AiEmbeddingResult("ollama-nomic-embed-text", "nomic-embed-text:latest", vector768, 768, 8, 200));
+
+            var firstRun = ragService.reindexKnowledgeBase(false);
+            assertThat(firstRun.indexedChunks()).isGreaterThanOrEqualTo(2);
+            assertThat(firstRun.failedChunks()).isZero();
+
+            // Reduz o arquivo para 1 unico chunk e confirma que chunks obsoletos foram removidos
+            Files.writeString(doc, "Resumo curto apos refatoracao.", StandardCharsets.UTF_8);
+            var secondRun = ragService.reindexKnowledgeBase(false);
+            assertThat(secondRun.indexedChunks()).isEqualTo(1);
+            assertThat(ragService.status().totalChunks()).isEqualTo(1L);
+
+            // Falha de embedding deve contar apenas 1 vez por chunk (nao em dobro)
+            Files.writeString(doc, "Novo texto para falhar embedding uma unica vez.", StandardCharsets.UTF_8);
+            when(ollamaClient.embed(anyString()))
+                    .thenThrow(new AiProviderException("Ollama offline", "ollama-nomic-embed-text", 503, 1, 0, 5));
+            var failedRun = ragService.reindexKnowledgeBase(false);
+            assertThat(failedRun.failedChunks()).isEqualTo(1);
+        } finally {
+            ragProperties.setDir(previousDir);
+        }
     }
 
     private String loginJwt() throws Exception {

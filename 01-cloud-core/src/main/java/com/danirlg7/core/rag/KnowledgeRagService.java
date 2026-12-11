@@ -162,6 +162,11 @@ public class KnowledgeRagService {
                 continue;
             }
             List<String> chunks = chunkText(rawText, ragProperties.getChunkSize(), ragProperties.getChunkOverlap());
+            if (chunks.isEmpty()) {
+                deleteChunksFromIndex(normalizedRel, 0);
+                continue;
+            }
+            int fileFailed = 0;
             for (int idx = 0; idx < chunks.size(); idx++) {
                 String chunk = chunks.get(idx);
                 String hash = sha256Hex(chunk);
@@ -174,7 +179,7 @@ public class KnowledgeRagService {
                 if (ollamaClient != null) {
                     try {
                         AiEmbeddingResult embed = ollamaClient.embed(chunk);
-                        if (embed.embedding() != null && embed.embedding().size() == EXPECTED_VECTOR_DIM) {
+                        if (embed != null && embed.embedding() != null && embed.embedding().size() == EXPECTED_VECTOR_DIM) {
                             vector = embed.embedding();
                         }
                     } catch (AiProviderException ex) {
@@ -183,20 +188,34 @@ public class KnowledgeRagService {
                                     "Worker Ollama indisponivel para gerar embeddings nomic-embed-text: " + ex.getMessage()
                             );
                         }
-                        failed++;
                     }
                 } else if (failIfWorkerOffline) {
                     throw new SensitiveDataLocalRequiredException("Cliente Ollama local nao configurado");
                 }
                 if (vector == null) {
                     failed++;
+                    fileFailed++;
                     continue;
                 }
                 upsertChunk(new UpsertChunkInput(pillar, normalizedRel, idx, chunk, hash, vector));
                 indexed++;
             }
+            if (fileFailed == 0) {
+                deleteChunksFromIndex(normalizedRel, chunks.size());
+            }
         }
         return new RagIndexResult(files.size(), indexed, skipped, failed, postgresBackend ? "PGVECTOR" : "H2_FALLBACK");
+    }
+
+    private void deleteChunksFromIndex(String filePath, int minChunkIndexExclusive) {
+        if (filePath == null || filePath.isBlank()) {
+            return;
+        }
+        jdbcTemplate.update(
+                "DELETE FROM knowledge_embeddings WHERE file_path = ? AND chunk_index >= ?",
+                filePath,
+                Math.max(0, minChunkIndexExclusive)
+        );
     }
 
     public int upsertBatch(List<UpsertChunkInput> items) {

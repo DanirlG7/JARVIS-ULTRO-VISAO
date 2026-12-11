@@ -77,13 +77,45 @@ export const JarvisProfilePage: React.FC = () => {
   const [ragBusy, setRagBusy] = useState(false);
 
   const loadLearningAndRag = useCallback(async () => {
-    const [prefs, status] = await Promise.all([
-      hudApi.listPreferences().catch(() => []),
-      hudApi.getRagStatus().catch(() => null),
+    const [prefsResult, statusResult] = await Promise.allSettled([
+      hudApi.listPreferences(),
+      hudApi.getRagStatus(),
     ]);
-    setPreferences(prefs);
-    setRagStatus(status);
-  }, []);
+    if (prefsResult.status === "fulfilled") {
+      setPreferences(prefsResult.value);
+    } else {
+      handleApiError(prefsResult.reason);
+      setPreferences([]);
+    }
+    if (statusResult.status === "fulfilled") {
+      setRagStatus(statusResult.value);
+    } else {
+      handleApiError(statusResult.reason);
+      setRagStatus(null);
+    }
+  }, [handleApiError]);
+
+  async function handleTogglePreference(pref: UserPreferenceItem) {
+    setError(null);
+    try {
+      await hudApi.togglePreference(pref.id, !pref.active);
+      await loadLearningAndRag();
+    } catch (err) {
+      handleApiError(err);
+      setError(err instanceof Error ? err.message : "Erro ao atualizar preferencia.");
+    }
+  }
+
+  async function handleDeletePreference(pref: UserPreferenceItem) {
+    setError(null);
+    try {
+      await hudApi.deletePreference(pref.id);
+      await loadLearningAndRag();
+    } catch (err) {
+      handleApiError(err);
+      setError(err instanceof Error ? err.message : "Erro ao excluir preferencia.");
+    }
+  }
 
   useEffect(() => {
     void loadLearningAndRag();
@@ -573,7 +605,7 @@ export const JarvisProfilePage: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => void hudApi.togglePreference(pref.id, !pref.active).then(loadLearningAndRag)}
+                      onClick={() => void handleTogglePreference(pref)}
                       className="rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:border-slate-500"
                     >
                       {pref.active ? "Ativa" : "Inativa"}
@@ -581,7 +613,7 @@ export const JarvisProfilePage: React.FC = () => {
                     <button
                       type="button"
                       aria-label={`Excluir preferencia ${pref.prefKey}`}
-                      onClick={() => void hudApi.deletePreference(pref.id).then(loadLearningAndRag)}
+                      onClick={() => void handleDeletePreference(pref)}
                       className="rounded border border-red-500/30 p-1 text-red-300 hover:bg-red-950/50"
                     >
                       <Trash2 className="h-3 w-3" />

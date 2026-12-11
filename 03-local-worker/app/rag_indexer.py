@@ -41,6 +41,23 @@ def _infer_pillar(file_path: Path, base_dir: Path) -> str:
     return "geral"
 
 
+def _resolve_knowledge_base_root(resolved_dir: Path, allowed_roots: list[Path]) -> Path:
+    for root in allowed_roots:
+        try:
+            resolved_root = root.resolve(strict=False)
+            if resolved_dir == resolved_root or resolved_dir.is_relative_to(resolved_root):
+                if resolved_root.name.lower() == "04-knowledge-base":
+                    return resolved_root
+                for candidate in (resolved_dir, *resolved_dir.parents):
+                    if candidate.name.lower() == "04-knowledge-base" and (
+                        candidate == resolved_root or candidate.is_relative_to(resolved_root)
+                    ):
+                        return candidate
+        except OSError:
+            continue
+    return resolved_dir
+
+
 def index_knowledge_directory(
     target_dir: Path,
     *,
@@ -54,6 +71,7 @@ def index_knowledge_directory(
     should_abort: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     resolved_dir = validate_allowed_path(target_dir, allowed_roots, must_exist=True, expect_dir=True)
+    path_base_root = _resolve_knowledge_base_root(resolved_dir, allowed_roots)
 
     files_indexed = 0
     chunks_indexed = 0
@@ -79,8 +97,8 @@ def index_knowledge_directory(
             skipped += 1
             continue
 
-        pillar = _infer_pillar(candidate, resolved_dir)
-        rel_path = candidate.relative_to(resolved_dir).as_posix()
+        pillar = _infer_pillar(candidate, path_base_root)
+        rel_path = candidate.relative_to(path_base_root).as_posix()
 
         for idx, piece in enumerate(pieces):
             _check_abort(should_abort)

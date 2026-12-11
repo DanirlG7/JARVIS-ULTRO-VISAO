@@ -98,6 +98,12 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
     setError(null);
     setActiveConversationId(conv.id);
     setPersona(conv.persona);
+    if (conv.containsSensitive) {
+      setSensitive(true);
+      setMemoryNotice("Conversa sensivel detectada: modo local (Ollama) ativado automaticamente (ADR-011).");
+    } else {
+      setMemoryNotice(null);
+    }
     setLoadingMessages(true);
     try {
       const history: MessageSummary[] = await hudApi.listMessages(conv.id);
@@ -252,6 +258,9 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
           const stt = await hudApi.transcribeAudio(blob, { language: "pt", sensitive: false });
           if (stt.text) {
             setInput((prev) => (prev ? `${prev.trimEnd()} ${stt.text}` : stt.text));
+          }
+          if (stt.burnRateAlert && stt.warning) {
+            setMemoryNotice(stt.warning);
           }
           onRefreshTelemetry();
         } catch (err) {
@@ -487,7 +496,14 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                 <input
                   type="checkbox"
                   checked={useRag}
-                  onChange={(e) => setUseRag(e.target.checked)}
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    setUseRag(enabled);
+                    if (enabled && !sensitive) {
+                      setSensitive(true);
+                      setMemoryNotice("RAG Knowledge Base ativado: modo Dado sensivel (Ollama local) ligado pela ADR-011.");
+                    }
+                  }}
                   aria-label="Usar RAG na pergunta"
                   className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500"
                 />
@@ -499,7 +515,14 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                 <input
                   type="checkbox"
                   checked={sensitive}
-                  onChange={(e) => setSensitive(e.target.checked)}
+                  onChange={(e) => {
+                    const nextSensitive = e.target.checked;
+                    setSensitive(nextSensitive);
+                    if (!nextSensitive && useRag) {
+                      setUseRag(false);
+                      setMemoryNotice("RAG Knowledge Base desativado ao sair do modo Dado sensivel (ADR-011).");
+                    }
+                  }}
                   className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
                 />
                 <Lock className={`h-3.5 w-3.5 ${sensitive ? "text-emerald-400" : "text-slate-400"}`} />

@@ -527,12 +527,10 @@ describe("02-web-hud Sprint 5B", () => {
       if (url.endsWith("/api/conversations")) return jsonResponse([]);
       if (url.endsWith("/api/audio/transcribe") && init?.method === "POST") {
         return jsonResponse({
-          providerName: "groq:whisper-large-v3-turbo",
-          modelId: "whisper-large-v3-turbo",
+          provider: "groq:whisper-large-v3-turbo",
+          model: "whisper-large-v3-turbo",
           text: "Criar lembrete de revisar fatura amanha",
-          language: "pt",
           latencyMs: 140,
-          attemptCount: 1,
           burnRateAlert: false,
           warning: null,
         });
@@ -540,6 +538,7 @@ describe("02-web-hud Sprint 5B", () => {
       if (url.endsWith("/api/ask") && init?.method === "POST") {
         const body = JSON.parse(String(init.body));
         expect(body.useRag).toBe(true);
+        expect(body.sensitive).toBe(true);
         return jsonResponse({
           conversationId: 88,
           persona: "JARVIS",
@@ -581,11 +580,15 @@ describe("02-web-hud Sprint 5B", () => {
     expect(screen.getByText(/1 CRITICO/i)).toBeInTheDocument();
     expect(screen.getByText(/Prazo vencido: FATURA/i)).toBeInTheDocument();
 
-    await user.click(screen.getByLabelText(/Gravar audio Whisper STT/i));
+    await user.click(await screen.findByLabelText(/Gravar audio Whisper STT/i));
     await user.click(screen.getByLabelText(/Gravar audio Whisper STT/i));
     expect(await screen.findByDisplayValue(/Criar lembrete de revisar fatura amanha/i)).toBeInTheDocument();
 
+    // Ativar RAG Knowledge Base liga automaticamente Dado sensivel (ADR-011) e desabilita microfone Whisper
     await user.click(screen.getByLabelText(/Usar RAG na pergunta/i));
+    expect(screen.getByLabelText(/Dado sensivel \(somente local\)/i)).toBeChecked();
+    expect(screen.getByLabelText(/Gravar audio Whisper STT/i)).toBeDisabled();
+
     await user.click(screen.getByRole("button", { name: /^Enviar$/i }));
 
     expect(await screen.findByText(/Fatura registrada na sua Inbox, Daniel\./i)).toBeInTheDocument();
@@ -594,9 +597,10 @@ describe("02-web-hud Sprint 5B", () => {
     await user.click(screen.getByRole("button", { name: /Comprimir Memoria/i }));
     expect(await screen.findByText(/Memoria comprimida \(2 msg -> LOCAL_OLLAMA\)/i)).toBeInTheDocument();
 
-    // Dado sensivel deve desabilitar microfone Whisper STT no compositor (ADR-011)
+    // Desligar Dado sensivel reabilita microfone Whisper e desativa RAG automaticamente
     await user.click(screen.getByLabelText(/Dado sensivel \(somente local\)/i));
-    expect(screen.getByLabelText(/Gravar audio Whisper STT/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Usar RAG na pergunta/i)).not.toBeChecked();
+    expect(screen.getByLabelText(/Gravar audio Whisper STT/i)).not.toBeDisabled();
     expect(fetchMock).toHaveBeenCalled();
   });
 
@@ -607,6 +611,8 @@ describe("02-web-hud Sprint 5B", () => {
     );
 
     const prefs: Array<Record<string, unknown>> = [];
+    let enqueuedCodeFactory: Record<string, unknown> | null = null;
+    let gmailTriagePayload: Record<string, unknown> | null = null;
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -677,6 +683,50 @@ describe("02-web-hud Sprint 5B", () => {
         prefs.push(item);
         return jsonResponse(item, 201);
       }
+      if (url.endsWith("/api/worker/tasks") && (!init?.method || init.method === "GET")) {
+        return jsonResponse(
+          enqueuedCodeFactory
+            ? [
+                {
+                  id: 301,
+                  taskType: "CODE_FACTORY",
+                  payload: enqueuedCodeFactory,
+                  result: null,
+                  status: "PENDING",
+                  createdAt: "2026-12-11T12:00:00Z",
+                  completedAt: null,
+                },
+              ]
+            : []
+        );
+      }
+      if (url.endsWith("/api/worker/tasks") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        enqueuedCodeFactory = body.payload;
+        return jsonResponse(
+          {
+            id: 301,
+            taskType: body.taskType,
+            payload: body.payload,
+            result: null,
+            status: "PENDING",
+            createdAt: "2026-12-11T12:00:00Z",
+            completedAt: null,
+          },
+          201
+        );
+      }
+      if (url.endsWith("/api/projects/reports")) return jsonResponse([]);
+      if (url.endsWith("/api/integrations/telegram/status")) {
+        return jsonResponse({
+          enabled: false,
+          configured: false,
+          pollingEnabled: false,
+          pollingActive: false,
+          lastPollSuccessAt: null,
+          lastError: null,
+        });
+      }
       if (url.endsWith("/api/rag/status")) {
         return jsonResponse({
           baseDir: "/app/knowledge-base",
@@ -721,6 +771,7 @@ describe("02-web-hud Sprint 5B", () => {
         });
       }
       if (url.endsWith("/api/integrations/gmail/triage") && init?.method === "POST") {
+        gmailTriagePayload = JSON.parse(String(init.body));
         return jsonResponse({
           fetchedCount: 1,
           newlyTriagedCount: 1,
@@ -756,5 +807,23 @@ describe("02-web-hud Sprint 5B", () => {
     await user.click(screen.getByRole("button", { name: /Briefings & Inbox/i }));
     await user.click(await screen.findByRole("button", { name: /Triar Gmail \(Local\)/i }));
     expect(await screen.findByText(/Gmail triado no Ollama local: 1 novo\(s\), 1 item\(ns\) na Inbox\./i)).toBeInTheDocument();
+    expect(gmailTriagePayload).toEqual({});
+
+    await hudApi.runGmailTriage(7, "from:banco");
+    expect(gmailTriagePayload).toEqual({ maxResults: 7, query: "from:banco" });
+
+    // Valida que CODE_FACTORY na Cotas & PC envia project_dir, project_name e prompt corretos
+    await user.click(screen.getByRole("button", { name: /Cotas & PC/i }));
+    await user.selectOptions(await screen.findByLabelText(/Tipo de tarefa local/i), "CODE_FACTORY");
+    await user.type(screen.getByLabelText(/Pasta autorizada/i), "C:\\Projetos\\HudApp");
+    await user.type(screen.getByPlaceholderText(/Nome do projeto/i), "HudApp");
+    await user.type(screen.getByPlaceholderText(/Escopo \/ prompt do projeto/i), "Gerar relatorio Mark II");
+    await user.click(screen.getByRole("button", { name: /Enfileirar Tarefa Local/i }));
+    expect(await screen.findByText(/Tarefa #301 \(CODE_FACTORY\) enfileirada\./i)).toBeInTheDocument();
+    expect(enqueuedCodeFactory).toEqual({
+      project_dir: "C:\\Projetos\\HudApp",
+      project_name: "HudApp",
+      prompt: "Gerar relatorio Mark II",
+    });
   });
 });

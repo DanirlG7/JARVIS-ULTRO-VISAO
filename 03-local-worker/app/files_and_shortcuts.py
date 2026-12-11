@@ -217,12 +217,15 @@ def read_allowed_file(
     try:
         file_size = int(resolved_file.stat().st_size)
         if ext == ".pdf":
-            raw_bytes = resolved_file.read_bytes()[: min(file_size, 2 * 1024 * 1024)]
+            with resolved_file.open("rb") as fh:
+                raw_bytes = fh.read(2 * 1024 * 1024)
             extracted = _extract_pdf_text_stdlib(raw_bytes).strip()
-            truncated = len(extracted.encode("utf-8")) > limit
-            content = extracted[:limit]
+            encoded = extracted.encode("utf-8")
+            truncated = len(encoded) > limit
+            content = encoded[:limit].decode("utf-8", errors="ignore")
         else:
-            raw_bytes = resolved_file.read_bytes()
+            with resolved_file.open("rb") as fh:
+                raw_bytes = fh.read(limit + 1)
             truncated = len(raw_bytes) > limit
             content = raw_bytes[:limit].decode("utf-8", errors="replace")
     except OSError as exc:
@@ -304,6 +307,8 @@ def run_safe_shortcut(
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (FileNotFoundError, NotADirectoryError) as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         exec_fn("DIR", str(resolved))
         return ShortcutRunResponse(ok=True, action=action, target=str(resolved), detail="Pasta aberta", state=state)
 
@@ -314,6 +319,8 @@ def run_safe_shortcut(
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         if resolved.suffix.lower() not in SAFE_OPEN_EXTENSIONS:
             raise HTTPException(status_code=400, detail="Extensao bloqueada para abertura via atalho")
         exec_fn("FILE", str(resolved))

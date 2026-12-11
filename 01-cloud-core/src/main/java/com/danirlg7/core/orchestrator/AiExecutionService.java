@@ -383,11 +383,12 @@ public class AiExecutionService {
                 0,
                 now
         ));
+        String persistedReply = buildPersistedAssistantMessage(reply, actionsExecuted);
         messageRepo.save(new ChatMessage(
                 conversation.getId(),
                 "assistant",
                 persona.name(),
-                reply,
+                persistedReply,
                 0,
                 trace.tokensOut(),
                 now
@@ -732,6 +733,24 @@ public class AiExecutionService {
             throw new IllegalArgumentException("Complexidade invalida: use LOW, NORMAL, MEDIUM ou CRITICAL");
         }
         return normalized;
+    }
+
+    private static String buildPersistedAssistantMessage(
+            String reply,
+            List<ControlledToolExecutor.ExecutedAction> actionsExecuted
+    ) {
+        if (actionsExecuted == null || actionsExecuted.isEmpty()) {
+            return reply;
+        }
+        StringBuilder sb = new StringBuilder(reply == null ? "" : reply);
+        sb.append("\n\n[Acoes registradas:");
+        for (ControlledToolExecutor.ExecutedAction action : actionsExecuted) {
+            sb.append(' ').append(action.tool())
+                    .append('(').append(action.status()).append("): ")
+                    .append(action.detail()).append(';');
+        }
+        sb.append(']');
+        return sb.toString().trim();
     }
 
     private static String truncateTitle(String message) {

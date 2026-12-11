@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.12.1] - 2026-12-11
+### Corrigido (Revisão e hardening da `sprint/6-autonomia-apis`)
+- **Contratos HUD <-> Backend/Worker:** corrigidos `AudioTranscriptionResult` (`provider`/`model`) e `runGmailTriage` (`maxResults`/`query`) em `02-web-hud/src/api/client.ts`; `QuotasPage.tsx` agora envia `project_dir`, `project_name` e `prompt` para `CODE_FACTORY` (e `poller.py` passa a aceitar também `target_dir` com fallback de `prompt`).
+- **Segurança, CORS e Privacidade:** adicionada permissão CORS para `PATCH` em `SecurityConfig.java`; `ControlledToolExecutor.handleSavePreference` passa a herdar `sensitiveAllowed`; `PersonaContextBuilder` amplia `stripControlTags` e especifica o payload de `enqueue_worker_task`; `AiExecutionService` persiste resumo das ações executadas em `chat_messages`; `MemoryCompressorService` e `ControlledToolExecutor` passam a registrar chamadas Ollama locais no `ai_token_ledger`.
+- **Estabilidade do RAG & Worker Python:** `KnowledgeRagService` corrige contagem dupla de falhas e limpa chunks órfãos quando arquivos encolhem ou esvaziam; `rag_indexer.py` resolve `filePath` relativo à raiz `04-knowledge-base`; `files_and_shortcuts.py` lê arquivos por faixa de bytes (evitando carregar arquivos grandes em RAM) e trata `ValueError -> 400` em `run_safe_shortcut`; `poller.py` marca `FAILED` caso `/requeue` retorne erro HTTP `>= 400`; `HomeChatPage.tsx` e `JarvisProfilePage.tsx` sincronizam RAG com modo sensível e tratam falhas de preferências.
+- **Verificação:** `01-cloud-core` (`.\mvnw.cmd -o clean package`) com **`110/110` testes Java passando**; `03-local-worker` com **`33/33` testes pytest passando**; `02-web-hud` (`tsc -b && vite build` PWA + Vitest) com **`7/7` testes passando**.
+
 ## [0.12.0] - 2026-12-10
 ### Adicionado / Validado (Sprint 6 — Etapa 2 `sprint/6-autonomia-apis`, `ADR-018`)
 - **`ADR-018` ([docs/DECISOES.md](docs/DECISOES.md)) & Contrato Worker ([docs/CONTRATO_WORKER_OLLAMA.md](docs/CONTRATO_WORKER_OLLAMA.md) Seção 8):** formalizadas as integrações Groq (`LLM` + `whisper-large-v3-turbo`), Gmail *read-only* no Ollama local (`ADR-011`), allowlist *fail-closed* `WORKER_ALLOWED_ROOTS`, `requeue` de fila e schema Flyway `V4`, mantendo APK/celular adiado para Etapa 3.

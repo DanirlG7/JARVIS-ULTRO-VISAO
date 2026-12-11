@@ -66,6 +66,7 @@ export const QuotasPage: React.FC<QuotasPageProps> = ({ quotasData, onQuotasUpda
   const [taskType, setTaskType] = useState<"FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX">("FILE_JANITOR");
   const [taskTargetPath, setTaskTargetPath] = useState("");
   const [taskProjectName, setTaskProjectName] = useState("");
+  const [taskProjectPrompt, setTaskProjectPrompt] = useState("");
   const [browsePath, setBrowsePath] = useState("");
   const [browseEntries, setBrowseEntries] = useState<WorkerFileEntry[]>([]);
   const [shortcutAction, setShortcutAction] = useState("OPEN_ALLOWED_DIR");
@@ -334,10 +335,19 @@ export const QuotasPage: React.FC<QuotasPageProps> = ({ quotasData, onQuotasUpda
               setWorkerNotice(null);
               try {
                 const payload: Record<string, unknown> = {};
-                if (taskTargetPath.trim()) payload.target_dir = taskTargetPath.trim();
-                if (taskProjectName.trim()) payload.project_name = taskProjectName.trim();
+                if (taskType === "CODE_FACTORY") {
+                  if (taskTargetPath.trim()) payload.project_dir = taskTargetPath.trim();
+                  if (taskProjectName.trim()) payload.project_name = taskProjectName.trim();
+                  if (taskProjectPrompt.trim()) payload.prompt = taskProjectPrompt.trim();
+                } else {
+                  if (taskTargetPath.trim()) payload.target_dir = taskTargetPath.trim();
+                  if (taskProjectName.trim()) payload.project_name = taskProjectName.trim();
+                }
                 const created = await hudApi.enqueueWorkerTask(taskType, payload);
                 setWorkerNotice(`Tarefa #${created.id} (${created.taskType}) enfileirada.`);
+                setTaskTargetPath("");
+                setTaskProjectName("");
+                setTaskProjectPrompt("");
                 await refresh();
               } catch (err) {
                 handleApiError(err);
@@ -367,13 +377,22 @@ export const QuotasPage: React.FC<QuotasPageProps> = ({ quotasData, onQuotasUpda
               />
             </div>
             {taskType === "CODE_FACTORY" && (
-              <input
-                type="text"
-                placeholder="Nome do projeto (para ULTRON_REPORT.md)"
-                value={taskProjectName}
-                onChange={(e) => setTaskProjectName(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-              />
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  placeholder="Nome do projeto (para ULTRON_REPORT.md)"
+                  value={taskProjectName}
+                  onChange={(e) => setTaskProjectName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                />
+                <input
+                  type="text"
+                  placeholder="Escopo / prompt do projeto (opcional)"
+                  value={taskProjectPrompt}
+                  onChange={(e) => setTaskProjectPrompt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                />
+              </div>
             )}
             <button
               type="submit"

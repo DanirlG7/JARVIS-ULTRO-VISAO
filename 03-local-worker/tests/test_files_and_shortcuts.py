@@ -164,3 +164,31 @@ def test_shortcuts_enforce_strict_allowlists_without_shell(monkeypatch, tmp_path
             ).status_code
             == 400
         )
+        assert (
+            client.post(
+                "/shortcuts/run",
+                json={"action": "OPEN_ALLOWED_DIR", "target": "   "},
+                headers=_headers(),
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                "/shortcuts/run",
+                json={"action": "OPEN_ALLOWED_FILE", "target": str(allowed / "bad\x00.txt")},
+                headers=_headers(),
+            ).status_code
+            == 400
+        )
+
+        # Leitura com max_bytes respeita limite de memoria e truncamento
+        big_txt = allowed / "grande.log"
+        big_txt.write_text("Linha repetida para testar limite\n" * 40, encoding="utf-8")
+        trunc_resp = client.post(
+            "/files/read",
+            json={"path": str(big_txt), "max_bytes": 256},
+            headers=_headers(),
+        )
+        assert trunc_resp.status_code == 200
+        assert trunc_resp.json()["truncated"] is True
+        assert len(trunc_resp.json()["content"].encode("utf-8")) <= 256

@@ -173,10 +173,32 @@ public class MemoryCompressorService {
                         sourceExcerpt,
                         new AiCallOptions(0.2, 420)
                 );
-                if (localResult.content() != null && !localResult.content().isBlank()) {
-                    return new AiSynthesis(localResult.content().trim(), "LOCAL_OLLAMA");
+                if (localResult != null) {
+                    governor.recordExecution(
+                            LocalWorkerOllamaClient.LOCAL_CHAT_PROVIDER,
+                            Persona.VISAO,
+                            localResult.tokensIn(),
+                            localResult.tokensOut(),
+                            localResult.latencyMs(),
+                            localResult.attemptCount(),
+                            localResult.httpStatus(),
+                            localResult.rateLimited429Count()
+                    );
+                    if (localResult.content() != null && !localResult.content().isBlank()) {
+                        return new AiSynthesis(localResult.content().trim(), "LOCAL_OLLAMA");
+                    }
                 }
             } catch (AiProviderException ex) {
+                governor.recordExecution(
+                        LocalWorkerOllamaClient.LOCAL_CHAT_PROVIDER,
+                        Persona.VISAO,
+                        0,
+                        0,
+                        ex.getLatencyMs(),
+                        ex.getAttemptCount(),
+                        ex.getHttpStatus(),
+                        ex.getRateLimited429Count()
+                );
                 log.debug("Ollama local indisponivel para compressao: {}", ex.getMessage());
             }
         }

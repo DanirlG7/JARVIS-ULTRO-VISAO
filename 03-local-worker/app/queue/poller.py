@@ -118,7 +118,7 @@ def execute_task(
             }
 
         if task_type == "CODE_FACTORY":
-            raw_project_dir = payload.get("project_dir")
+            raw_project_dir = payload.get("project_dir") or payload.get("target_dir")
             project_name = str(payload.get("project_name") or "").strip()
             prompt = str(payload.get("prompt") or "").strip()
             delivered = str(payload.get("delivered") or "").strip()
@@ -126,6 +126,8 @@ def execute_task(
             use_ollama = bool(payload.get("use_ollama", False))
             if not raw_project_dir or not project_name:
                 return "FAILED", {"error": "MISSING_CODE_FACTORY_FIELDS"}
+            if not prompt:
+                prompt = f"Auditoria tecnica e relatorio Mark I -> Mark II do projeto {project_name}."
 
             try:
                 project_dir = validate_allowed_path(str(raw_project_dir), roots)
@@ -206,10 +208,10 @@ def poll_once(
             headers=headers,
             timeout=10,
         )
-        if rq_resp.status_code == 404:
+        if rq_resp.status_code >= 400:
             requests.post(
                 f"{base}/api/internal/tasks/{task['id']}/done",
-                json={"status": "FAILED", "result": result},
+                json={"status": "FAILED", "result": {**result, "requeue_http_status": rq_resp.status_code}},
                 headers=headers,
                 timeout=10,
             )

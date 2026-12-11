@@ -153,7 +153,7 @@ public class ControlledToolExecutor {
             return switch (tool) {
                 case "create_inbox_item" -> handleCreateInboxItem(args);
                 case "create_routine" -> handleCreateRoutine(args);
-                case "save_preference" -> handleSavePreference(args);
+                case "save_preference" -> handleSavePreference(args, sensitiveAllowed);
                 case "enqueue_worker_task" -> handleEnqueueWorkerTask(args);
                 case "run_safe_shortcut" -> handleRunSafeShortcut(args);
                 case "list_allowed_files" -> handleListAllowedFiles(args);
@@ -223,11 +223,11 @@ public class ControlledToolExecutor {
         );
     }
 
-    private ExecutedAction handleSavePreference(JsonNode args) {
+    private ExecutedAction handleSavePreference(JsonNode args, boolean sensitiveAllowed) {
         String prefKey = args.path("prefKey").asText("").trim();
         String prefValue = args.path("prefValue").asText("").trim();
         String category = args.path("category").asText("GERAL").trim();
-        boolean sensitive = args.path("sensitive").asBoolean(false);
+        boolean sensitive = sensitiveAllowed || args.path("sensitive").asBoolean(false);
         var saved = preferenceService.upsert(new UserPreferenceService.SavePreferenceCommand(
                 prefKey,
                 category,
@@ -333,10 +333,32 @@ public class ControlledToolExecutor {
                                 + PersonaContextBuilder.sanitizeInline(read.content(), 3200),
                         new AiCallOptions(0.2, 260)
                 );
-                if (res.content() != null && !res.content().isBlank()) {
-                    summaryPreview = res.content().trim();
+                if (res != null) {
+                    governor.recordExecution(
+                            LocalWorkerOllamaClient.LOCAL_CHAT_PROVIDER,
+                            Persona.JARVIS,
+                            res.tokensIn(),
+                            res.tokensOut(),
+                            res.latencyMs(),
+                            res.attemptCount(),
+                            res.httpStatus(),
+                            res.rateLimited429Count()
+                    );
+                    if (res.content() != null && !res.content().isBlank()) {
+                        summaryPreview = res.content().trim();
+                    }
                 }
             } catch (AiProviderException ex) {
+                governor.recordExecution(
+                        LocalWorkerOllamaClient.LOCAL_CHAT_PROVIDER,
+                        Persona.JARVIS,
+                        0,
+                        0,
+                        ex.getLatencyMs(),
+                        ex.getAttemptCount(),
+                        ex.getHttpStatus(),
+                        ex.getRateLimited429Count()
+                );
                 log.debug("Resumo local de arquivo no Ollama falhou; mantendo preview local truncado: {}", ex.getMessage());
             }
         }

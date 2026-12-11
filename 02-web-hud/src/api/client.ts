@@ -178,12 +178,10 @@ export interface RadarSnapshot {
 }
 
 export interface AudioTranscriptionResult {
-  providerName: string;
-  modelId: string;
+  provider: string;
+  model: string;
   text: string;
-  language: string;
   latencyMs: number;
-  attemptCount: number;
   burnRateAlert: boolean;
   warning: string | null;
 }
@@ -890,10 +888,10 @@ export const hudApi = {
     return request<GmailStatusSnapshot>("/api/integrations/gmail/status", { signal });
   },
 
-  runGmailTriage(maxMessages?: number, query?: string): Promise<GmailTriageRunResult> {
+  runGmailTriage(maxResults?: number, query?: string): Promise<GmailTriageRunResult> {
     return request<GmailTriageRunResult>("/api/integrations/gmail/triage", {
       method: "POST",
-      body: { maxMessages, query },
+      body: { maxResults, query },
     });
   },
 

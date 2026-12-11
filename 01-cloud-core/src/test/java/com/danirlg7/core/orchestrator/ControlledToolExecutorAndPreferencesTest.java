@@ -1,6 +1,8 @@
 package com.danirlg7.core.orchestrator;
 
+import com.danirlg7.core.ai.AiGenerationResult;
 import com.danirlg7.core.ai.LocalWorkerOllamaClient;
+import com.danirlg7.core.finops.AiTokenLedgerRepository;
 import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
 import com.danirlg7.core.node.LocalTaskQueueRepository;
@@ -93,6 +95,9 @@ class ControlledToolExecutorAndPreferencesTest {
     @Autowired
     private PersonaProfileService profileService;
 
+    @Autowired
+    private AiTokenLedgerRepository ledgerRepo;
+
     @MockitoBean
     private LocalWorkerActionClient workerActionClient;
 
@@ -154,6 +159,22 @@ class ControlledToolExecutorAndPreferencesTest {
             assertThat(a.status()).isEqualTo("OK");
             assertThat(String.valueOf(a.data().get("localSummary"))).contains("Recibo energia");
         });
+    }
+
+    @Test
+    void shouldForceSensitiveFlagOnPreferenceSavedInsideSensitiveTurn() {
+        String block = "<tool_call>{\"tool\":\"save_preference\",\"args\":{\"prefKey\":\"segredo_fiscal\",\"prefValue\":\"Recibo IRPF na pasta local\",\"category\":\"FINANCAS\",\"sensitive\":false}}</tool_call>";
+
+        ControlledToolExecutor.ToolExecutionOutcome outcome = toolExecutor.executeToolsInReply(block, true);
+        assertThat(outcome.actionsExecuted()).singleElement()
+                .satisfies(a -> assertThat(a.status()).isEqualTo("OK"));
+
+        UserPreference saved = prefRepo.findByPrefKey("segredo_fiscal").orElseThrow();
+        assertThat(saved.isSensitive()).isTrue();
+
+        PersonaProfile profile = profileService.getByPersona(Persona.JARVIS);
+        var publicBlock = prefContributor.contribute(new ContextBuildRequest(profile, 1L, "oi", false, true));
+        assertThat(publicBlock.map(b -> b.content()).orElse("")).doesNotContain("segredo_fiscal");
     }
 
     @Test
