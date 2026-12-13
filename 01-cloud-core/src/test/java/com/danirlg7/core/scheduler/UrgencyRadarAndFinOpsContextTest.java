@@ -10,6 +10,7 @@ import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ProviderStatus;
 import com.danirlg7.core.finops.ProviderTier;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
+import com.danirlg7.core.integrations.telegram.TelegramNotificationService;
 import com.danirlg7.core.node.LocalTaskQueue;
 import com.danirlg7.core.node.LocalTaskQueueRepository;
 import com.danirlg7.core.node.NodeHeartbeat;
@@ -47,6 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -270,6 +273,20 @@ class UrgencyRadarAndFinOpsContextTest {
             assertThat(sys).contains("jarvis-sentinel");
             assertThat(sys).doesNotContain("<ferramentas_controladas_permitidas>");
         });
+    }
+
+    @Test
+    void shouldSkipBackgroundRadarSnapshotWhenTelegramIsNotConfigured() {
+        UrgencyRadarService mockRadar = mock(UrgencyRadarService.class);
+        TelegramNotificationService mockTelegram = mock(TelegramNotificationService.class);
+        when(mockTelegram.statusSnapshot()).thenReturn(new TelegramNotificationService.TelegramStatusSnapshot(
+                false, false, false, false, null, null, null
+        ));
+
+        UrgencyRadarJob job = new UrgencyRadarJob(mockRadar, mockTelegram);
+        job.runProactiveRadar();
+
+        verify(mockRadar, never()).buildSnapshot();
     }
 
     private String loginJwt() throws Exception {

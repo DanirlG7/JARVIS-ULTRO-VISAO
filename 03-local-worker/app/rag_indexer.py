@@ -142,6 +142,16 @@ def index_knowledge_directory(
     if batch:
         _flush_batch(core_url, api_key, batch)
 
+    if chunks_indexed > 0:
+        try:
+            requests.post(
+                f"{ollama_url.rstrip('/')}/api/embed",
+                json={"model": embed_model, "input": "unload", "keep_alive": 0},
+                timeout=3,
+            )
+        except requests.RequestException:
+            pass
+
     return {
         "target_dir": str(resolved_dir),
         "files_indexed": files_indexed,

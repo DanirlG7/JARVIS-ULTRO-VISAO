@@ -1,10 +1,13 @@
 # 03-local-worker/app/ollama_proxy.py
+import os
 import time
 from typing import Any
 
 import requests
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from app.governor import resource_governor as gov
 
 ALLOWED_GENERATE_MODELS = frozenset({"qwen2.5-coder:7b"})
 ALLOWED_EMBED_MODELS = frozenset({"nomic-embed-text:latest"})
@@ -83,6 +86,13 @@ def _sanitize_options(raw_options: dict[str, Any] | None) -> dict[str, int | flo
     return sanitized
 
 
+def resolve_keep_alive() -> str:
+    """Define TTL da VRAM/RAM do Ollama: curto sob pressao de RAM (20s) ou 60s padrao (ADR-020)."""
+    if gov.is_low_ram():
+        return os.getenv("OLLAMA_LOW_RAM_KEEP_ALIVE", "20s").strip() or "20s"
+    return os.getenv("OLLAMA_KEEP_ALIVE", "60s").strip() or "60s"
+
+
 def call_ollama_generate(
     req: OllamaGenerateRequest,
     current_state: str,
@@ -113,6 +123,7 @@ def call_ollama_generate(
         "model": model,
         "prompt": req.prompt,
         "stream": False,
+        "keep_alive": resolve_keep_alive(),
     }
     if req.system is not None and req.system.strip():
         payload["system"] = req.system

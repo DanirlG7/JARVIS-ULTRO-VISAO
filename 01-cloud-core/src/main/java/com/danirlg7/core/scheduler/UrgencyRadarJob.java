@@ -34,9 +34,12 @@ public class UrgencyRadarJob {
             initialDelayString = "${app.scheduler.radar-initial-delay-ms:90000}"
     )
     public void runProactiveRadar() {
+        if (telegramNotifier == null || !telegramNotifier.statusSnapshot().configured()) {
+            return;
+        }
         try {
             UrgencyRadarService.RadarSnapshot snapshot = radarService.buildSnapshot();
-            if (telegramNotifier == null || snapshot.alerts().isEmpty()) {
+            if (snapshot.alerts().isEmpty()) {
                 return;
             }
             LocalDate today = Instant.now().atZone(BriefingService.CUIABA_ZONE).toLocalDate();

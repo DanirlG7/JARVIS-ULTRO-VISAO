@@ -28,6 +28,7 @@ from app.ollama_proxy import (  # noqa: E402
     OllamaGenerateResponse,
     call_ollama_embed,
     call_ollama_generate,
+    resolve_keep_alive,
 )
 from app.queue.poller import heartbeat_loop, poller_loop  # noqa: E402
 
@@ -137,9 +138,11 @@ def health() -> dict[str, object]:
 
 
 @app.get("/state")
-def state(x_api_key: str | None = Header(default=None)) -> dict[str, str]:
+def state(x_api_key: str | None = Header(default=None)) -> dict[str, object]:
     require_key(x_api_key)
-    return {"state": gov.STATE["current"]}
+    metrics = gov.get_runtime_metrics()
+    metrics["ollama_keep_alive"] = resolve_keep_alive()
+    return metrics
 
 
 @app.post("/ollama/generate", response_model=OllamaGenerateResponse)

@@ -127,6 +127,7 @@ def test_ollama_generate_returns_200_in_allowed_states(monkeypatch, allowed_stat
     assert isinstance(body["latency_ms"], int)
     assert captured["url"] == "http://127.0.0.1:11434/api/generate"
     assert captured["json"]["stream"] is False
+    assert captured["json"]["keep_alive"] in ("60s", "20s")
     assert captured["json"]["system"] == "Seja conciso."
     assert captured["json"]["options"] == {"temperature": 0.2, "num_predict": 128}
     assert captured["timeout"] == 60.0
@@ -253,3 +254,38 @@ def test_lifespan_fails_fast_on_placeholder_or_missing_api_key(monkeypatch):
     with pytest.raises(RuntimeError, match="WORKER_API_KEY"):
         with TestClient(app):
             pass
+
+
+def test_state_telemetry_and_dynamic_keep_alive_under_low_ram(monkeypatch):
+    monkeypatch.setenv("OLLAMA_KEEP_ALIVE", "60s")
+    monkeypatch.setenv("OLLAMA_LOW_RAM_KEEP_ALIVE", "20s")
+    monkeypatch.setenv("WORKER_LOW_RAM_MB", "1800")
+    gov.STATE["current"] = "ACTIVE"
+
+    monkeypatch.setattr(gov.psutil, "virtual_memory", lambda: SimpleNamespace(available=1000 * 1024 * 1024))
+    captured: dict = {}
+
+    def _fake_post(url, json=None, timeout=None):
+        captured["json"] = json
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {"response": "ok", "prompt_eval_count": 3, "eval_count": 2},
+        )
+
+    monkeypatch.setattr("app.ollama_proxy.requests.post", _fake_post)
+
+    with TestClient(app) as client:
+        st = client.get("/state", headers=_headers())
+        assert st.status_code == 200
+        body = st.json()
+        assert body["state"] == "ACTIVE"
+        assert body["low_ram_guard"] is True
+        assert body["ollama_keep_alive"] == "20s"
+
+        gen = client.post(
+            "/ollama/generate",
+            json={"model": "qwen2.5-coder:7b", "prompt": "oi"},
+            headers=_headers(),
+        )
+        assert gen.status_code == 200
+        assert captured["json"]["keep_alive"] == "20s"

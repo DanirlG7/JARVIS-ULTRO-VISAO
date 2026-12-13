@@ -308,3 +308,33 @@ def test_execute_task_blocks_unset_or_outside_allowed_roots_and_system_paths(mon
     assert fallback_posts[0][0].endswith("/105/requeue")
     assert fallback_posts[1][0].endswith("/105/done")
     assert fallback_posts[1][1]["status"] == "FAILED"
+
+    # Guarda de baixa RAM pausa poller pesado em IDLE e RAG_INDEX descarrega embedding ao concluir
+    def _must_not_poll(*args, **kwargs):
+        raise AssertionError("Nao deve puxar tarefa da fila quando low_ram_guard bloquear")
+
+    monkeypatch.setattr(poller.requests, "get", _must_not_poll)
+    assert (
+        poller.poll_once(
+            "http://127.0.0.1:8080",
+            "secret-key",
+            lambda: "IDLE",
+            allow_heavy_task=lambda: False,
+        )
+        is False
+    )
+
+    embed_payloads: list[dict] = []
+
+    def _fake_embed_and_unload(url, json=None, headers=None, timeout=None):
+        if url.endswith("/api/embed"):
+            embed_payloads.append(json)
+            return SimpleNamespace(status_code=200, json=lambda: {"embeddings": [[0.03] * 768]})
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr("app.rag_indexer.requests.post", _fake_embed_and_unload)
+    poller.execute_task(
+        {"id": 106, "task_type": "RAG_INDEX", "payload": {"target_dir": str(sub)}},
+        lambda: "IDLE",
+    )
+    assert embed_payloads[-1] == {"model": "nomic-embed-text:latest", "input": "unload", "keep_alive": 0}

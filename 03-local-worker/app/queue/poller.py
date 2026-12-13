@@ -8,6 +8,7 @@ from typing import Any
 
 import requests
 
+from app.governor import resource_governor as gov
 from app.janitor.file_janitor import quarantine_duplicates
 from app.rag_indexer import index_knowledge_directory
 from app.security_paths import (
@@ -182,9 +183,12 @@ def poll_once(
     state_getter: Callable[[], str],
     *,
     allowed_roots: list[Path] | None = None,
+    allow_heavy_task: Callable[[], bool] | None = None,
 ) -> bool:
     """Executa um ciclo de polling apenas quando o estado for IDLE (ADR-003)."""
     if state_getter() != "IDLE":
+        return False
+    if allow_heavy_task is not None and not allow_heavy_task():
         return False
 
     base = core_url.rstrip("/")
@@ -232,10 +236,15 @@ def poller_loop(
     stop_event: threading.Event | None = None,
     interval_seconds: float = 20.0,
 ) -> None:
-    """Busca tarefas pesadas apenas quando o PC esta ocioso (IDLE)."""
+    """Busca tarefas pesadas apenas quando o PC esta ocioso (IDLE) e com RAM disponivel."""
     while not (stop_event and stop_event.is_set()):
         try:
-            poll_once(core_url, api_key, state_getter)
+            poll_once(
+                core_url,
+                api_key,
+                state_getter,
+                allow_heavy_task=lambda: not gov.is_low_ram(),
+            )
         except requests.RequestException:
             pass
         if stop_event is not None:

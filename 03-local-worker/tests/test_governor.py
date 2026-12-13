@@ -17,6 +17,7 @@ def test_detect_state_gaming_takes_precedence(monkeypatch):
 
 
 def test_detect_state_idle_and_eco(monkeypatch):
+    monkeypatch.setattr(gov, "is_fullscreen_game_active", lambda: False)
     monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["explorer.exe"]))
     monkeypatch.setattr(gov, "idle_seconds", lambda: 901.0)
 
@@ -28,8 +29,12 @@ def test_detect_state_idle_and_eco(monkeypatch):
 
 
 def test_detect_state_work_and_active(monkeypatch):
+    monkeypatch.setattr(gov, "is_fullscreen_game_active", lambda: False)
     monkeypatch.setattr(gov, "idle_seconds", lambda: 5.0)
     monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["Code.exe"]))
+    assert gov.detect_state() == "WORK"
+
+    monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["antigravity.exe"]))
     assert gov.detect_state() == "WORK"
 
     monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["explorer.exe"]))
@@ -95,3 +100,30 @@ def test_unload_all_models_ignores_ps_connection_error(monkeypatch):
 
     monkeypatch.setattr(gov.requests, "get", _raise)
     gov.unload_all_models()
+
+
+def test_detect_state_fullscreen_and_post_game_cooldown_and_low_ram(monkeypatch):
+    monkeypatch.setenv("GAME_COOLDOWN_SECONDS", "45")
+    monkeypatch.setenv("WORKER_LOW_RAM_MB", "1800")
+    gov._GAME_LAST_SEEN_MONOTONIC = None
+
+    monkeypatch.setattr(gov, "idle_seconds", lambda: 2.0)
+    monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["explorer.exe"]))
+    monkeypatch.setattr(gov.psutil, "virtual_memory", lambda: SimpleNamespace(available=3200 * 1024 * 1024))
+
+    monkeypatch.setattr(gov, "is_fullscreen_game_active", lambda: True)
+    assert gov.evaluate_state_with_cooldown(100.0) == "GAMING"
+    assert gov.RUNTIME_METRICS["low_ram_guard"] is False
+
+    # Mesmo apos fechar jogo/fullscreen, mantem GAMING durante os 45s de cooldown
+    monkeypatch.setattr(gov, "is_fullscreen_game_active", lambda: False)
+    assert gov.evaluate_state_with_cooldown(130.0) == "GAMING"
+    assert gov.RUNTIME_METRICS["cooldown_remaining_s"] == 15.0
+
+    # Apos expirar cooldown, alterna para ACTIVE normal
+    assert gov.evaluate_state_with_cooldown(146.0) == "ACTIVE"
+    assert gov.RUNTIME_METRICS["cooldown_remaining_s"] == 0.0
+
+    # Baixa RAM ativa protecao low_ram_guard
+    monkeypatch.setattr(gov.psutil, "virtual_memory", lambda: SimpleNamespace(available=1200 * 1024 * 1024))
+    assert gov.is_low_ram() is True
