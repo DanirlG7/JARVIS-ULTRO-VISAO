@@ -324,10 +324,15 @@ class AutonomousWatcher:
 
         gpu_part = "GPU indisponivel"
         if snap.gpu.available:
+            util = f"{snap.gpu.utilization_pct}%" if snap.gpu.utilization_pct is not None else "N/D"
+            edge = f"{snap.gpu.temp_edge_c} C" if snap.gpu.temp_edge_c is not None else "N/D"
+            hot = f"{snap.gpu.temp_hotspot_c} C" if snap.gpu.temp_hotspot_c is not None else "N/D"
+            fan = f"{snap.gpu.fan_rpm} RPM" if snap.gpu.fan_rpm is not None else "N/D"
+            pwr = f"{snap.gpu.power_watts} W" if snap.gpu.power_watts is not None else "N/D"
             gpu_part = (
-                f"{snap.gpu.name} em {snap.gpu.utilization_pct}% de uso, "
-                f"{snap.gpu.temp_edge_c} C (hotspot {snap.gpu.temp_hotspot_c} C), "
-                f"fan {snap.gpu.fan_rpm} RPM, consumo {snap.gpu.power_watts} W"
+                f"{snap.gpu.name} em {util} de uso, "
+                f"{edge} (hotspot {hot}), "
+                f"fan {fan}, consumo {pwr}"
             )
             if stats.gpu_temp_max_c is not None:
                 gpu_part += f" (maxima do periodo: {stats.gpu_temp_max_c} C)"

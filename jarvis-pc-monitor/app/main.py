@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSock
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.collectors.aggregator import TelemetryAggregator
 from app.collectors.win32_system import filter_and_group_processes
@@ -49,10 +49,10 @@ class AutonomyUpdateRequest(BaseModel):
 
     enabled: bool | None = None
     auto_power_plan: bool | None = None
-    gpu_temp_warn_c: int | None = None
-    gpu_hotspot_warn_c: int | None = None
-    cpu_idle_warn_pct: float | None = None
-    ram_warn_pct: float | None = None
+    gpu_temp_warn_c: int | None = Field(default=None, ge=45, le=105)
+    gpu_hotspot_warn_c: int | None = Field(default=None, ge=55, le=115)
+    cpu_idle_warn_pct: float | None = Field(default=None, ge=20.0, le=99.0)
+    ram_warn_pct: float | None = Field(default=None, ge=50.0, le=99.0)
 
 
 def _parse_allowed_origins() -> list[str]:

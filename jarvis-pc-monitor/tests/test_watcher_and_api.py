@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
+from app.collectors.amd_adl import resolve_vram_usage
 from app.collectors.lhm_bridge import parse_lhm_tree
 from app.collectors.win32_system import (
     _decode_console,
@@ -376,4 +377,46 @@ def test_storage_prune_old_removes_expired_samples():
     assert removed == 1
     stats = store.get_period_stats(hours=24 * 30)
     assert stats.sample_count == 1
+    store.close()
+
+
+def test_resolve_vram_usage_prefers_dedicated_and_caps_fallback():
+    # Dedicated VRAM usage matches physical capacity (~26.1% on 8GB RX 6600)
+    assert resolve_vram_usage(dedicated_mb=2136, fallback_mb=14241, total_mb=8176) == (2136, 26.1)
+    # Legacy fallback above physical total is bounded instead of reporting 172%+
+    assert resolve_vram_usage(dedicated_mb=None, fallback_mb=14241, total_mb=8176) == (8176, 100.0)
+    assert resolve_vram_usage(dedicated_mb=None, fallback_mb=None, total_mb=8176) == (None, None)
+
+
+def test_briefing_handles_none_gpu_sensors_and_ui_serves_offline_tailwind():
+    snap = _make_snapshot()
+    snap.gpu.utilization_pct = None
+    snap.gpu.temp_edge_c = None
+    snap.gpu.temp_hotspot_c = None
+    snap.gpu.fan_rpm = None
+    snap.gpu.power_watts = None
+
+    store = TelemetryStore(":memory:")
+    agg = _FakeAggregator(snap)
+    app = create_app(aggregator=agg, store=store, start_background=False, api_key="monitor-secret-key")
+    watcher = AutonomousWatcher(aggregator=agg, store=store)
+    briefing = watcher.build_briefing(slot="sob_demanda", current=snap)
+    assert "None" not in briefing.speech_summary
+    assert "N/D" in briefing.speech_summary
+
+    with TestClient(app) as client:
+        html = client.get("/").text
+        assert "tailwindcss.min.js" not in html
+        assert "/static/tailwind.css" in html
+        css_resp = client.get("/static/tailwind.css")
+        assert css_resp.status_code == 200
+        assert len(css_resp.text) > 1000
+
+        bad_cfg = client.post(
+            "/api/config/autonomy",
+            json={"gpu_temp_warn_c": 10},
+            headers={"X-API-Key": "monitor-secret-key"},
+        )
+        assert bad_cfg.status_code == 422
+
     store.close()

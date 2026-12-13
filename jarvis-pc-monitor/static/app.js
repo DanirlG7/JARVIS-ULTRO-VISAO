@@ -459,8 +459,9 @@ function renderMemoryInspector(s, force = false) {
   const totalRamMb = Math.max(1024, (s.ramTotal || 15.9) * 1024);
   const vramTotal = s.vramTotal || 8176;
 
+  const vramPctLabel = Math.min(100, Math.max(0, (s.vramUsed / vramTotal) * 100)).toFixed(1);
   document.getElementById("mem-total-ram").textContent = `${s.ramUsed.toFixed(1)} / ${(s.ramTotal || 15.9).toFixed(1)} GB (${s.ramPct}%)`;
-  document.getElementById("mem-total-vram").textContent = `${s.vramUsed} / ${vramTotal} MB`;
+  document.getElementById("mem-total-vram").textContent = `${s.vramUsed} / ${vramTotal} MB (${vramPctLabel}%)`;
 
   const allGrouped = (() => {
     const prevGroup = memGroup;
@@ -783,10 +784,11 @@ function applyState(s, pushSeries = true) {
   document.getElementById("disk-fill").style.width = `${Math.min(100, Math.max(0, diskPct))}%`;
 
   const vramTotal = s.vramTotal || 8176;
+  const vramPct = Math.min(100, Math.max(0, (s.vramUsed / vramTotal) * 100));
   upsertMeterGrid("amd-front", [
     { label: "Uso GPU", value: `${s.gpuUtil}%`, pct: s.gpuUtil, color: "var(--chart-1)" },
     { label: "Temp Edge", value: `${s.gpuTemp}°C`, pct: (s.gpuTemp / 95) * 100, color: "var(--chart-2)" },
-    { label: "VRAM", value: `${s.vramUsed} MB`, pct: (s.vramUsed / vramTotal) * 100, color: "var(--chart-3)" },
+    { label: "VRAM", value: `${s.vramUsed} MB`, pct: vramPct, color: "var(--chart-3)" },
     { label: "Fan / W", value: `${s.gpuFan} · ${s.gpuWatts}W`, pct: s.gpuFanPct, color: "var(--chart-4)" }
   ]);
 

@@ -134,26 +134,25 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-020: Tuning de RAM Plano B1 (`WSL2` `1536 MB` + `autoMemoryReclaim=gradual` + `pageReporting=true`, `postgres` `256m`, `cloud-core` `640m`/`-Xmx448m`, Tomcat/Hikari enxutos, `UrgencyRadarJob` sob demanda), governador adaptativo `2s` + fullscreen + cooldown `45s` + guarda `LOW_RAM` + `keep_alive` dinâmico (`60s`/`20s`) sem *launchers* no `GAME_EXES`, `scripts/modo-jogo.ps1` (`-Build`/`-WithHudPreview`) e limpeza de `qwen3:8b`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 13/12/2026 - Antigravity (correções de segurança/processos/higiene no `jarvis-pc-monitor` + "Manter conectado" no `02-web-hud` sobre `f26ddee` na `sprint/6-jarvis-brain-v5`) -> próximo: **Opcionalmente definir `JWT_EXPIRATION_MINUTES=43200` no `.env`, rodar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview`, depois integrar os coletores do `jarvis-pc-monitor` no `03-local-worker` + `01-cloud-core` + aba no HUD.**
-- **Sprint atual:** `Sprint 6 — Etapa (2B) Cérebro V5, Novo Visual HUD, Sessão Persistente & Hardening Supervisor AMD` (`[x]` todas as suítes validadas após última edição).
+- **Data / IA:** 13/12/2026 - Antigravity (correções finais do `jarvis-pc-monitor` sobre `fa95df0` na `sprint/6-jarvis-brain-v5`) -> próximo: **Rodar `git push origin sprint/6-jarvis-brain-v5`, testar `.\jarvis-pc-monitor\iniciar_monitor.bat` ao vivo e abrir chat novo quando quiser integrar no `03-local-worker` / `01-cloud-core` / `02-web-hud` ou testar o Organizador no projeto isolado.**
+- **Sprint atual:** `Sprint 6 — Etapa (2B) Correções Finais Supervisor AMD (jarvis-pc-monitor)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Adicionado **"Manter conectado neste PC"** no `02-web-hud` (`client.ts`, `AuthContext.tsx`, `LoginPage.tsx`, `setup.ts` e `hud.test.tsx`): persiste apenas o **JWT** no `localStorage` quando marcado (nunca a senha), pula a tela de login automaticamente ao reabrir e encaminha `JWT_EXPIRATION_MINUTES` no `docker-compose.pc.yml` e `.env.example`.
-  - Endurecido `jarvis-pc-monitor/`: removidos `allow_origins=["*"]` e `Access-Control-Allow-Private-Network: true`; exigido `X-API-Key` ou token efêmero de sessão UI (`X-Monitor-Token` em `<meta>`) + checagem estrita de `Origin` em REST `/api/*` e `WS /ws/telemetry` (`1008`); protegidos `ollama.exe`, `docker.exe`, `vmmemwsl`, `postgres.exe`, `java.exe` e `node.exe` em `process_actions.py`; adicionada retenção `prune_old(7d/500 alertas)` em `storage.py`/`watcher.py`; atualizados `static/app.js` e `test_watcher_and_api.py`.
-  - Higiene de repo/build: movido `02-web-hud/public/monitor-hardware.html` para `jarvis-pc-monitor/static/monitor-hardware-standalone.html` (fora do `dist/` principal) e ignorados `*.db`/`*.sqlite*`/`jarvis-pc-monitor/data/` no `.gitignore`. `02-web-hud/public/organizador.html` mantido intocado e fora do Git conforme pedido do usuário.
-  - Validações: `03-local-worker` (`35/35` `pytest`), `jarvis-pc-monitor` (`8/8` `pytest`), `02-web-hud` (`9/9` `vitest run` + `tsc -b && vite build`), `01-cloud-core` (`mvnw test` OK) e `docker compose ... --env-file .env.example config -q` OK.
+  - Corrigido cálculo de VRAM dedicada da RX 6600 em `jarvis-pc-monitor/app/collectors/amd_adl.py`: prioriza `ADL2_Adapter_DedicatedVRAMUsage_Get` via `resolve_vram_usage()` (leitura ao vivo passou de `14127 MB / 172.8%` para `1974 MB / 24.1%` de `8176 MB`) com limite físico seguro no fallback.
+  - Compilado `jarvis-pc-monitor/static/tailwind.css` localmente (offline) e removida dependência da CDN externa `tailwindcss.min.js` em `jarvis-pc-monitor/static/index.html`; percentual de VRAM ajustado em `jarvis-pc-monitor/static/app.js`.
+  - Corrigida formatação `N/D` no briefing quando sensores GPU forem `None` (`watcher.py`), adicionados limites em `AutonomyUpdateRequest` (`main.py`), criado `requirements.txt`, corrigido `iniciar_monitor.bat` (`.venv` + delay `2s` antes do navegador) e atualizados `README.md` e `CATALOGO_ANIMACOES_E_ARQUITETURA.md`.
+  - Adicionados 2 testes de regressão em `jarvis-pc-monitor/tests/test_watcher_and_api.py` (`10 passed` em `0.74s` + `node --check static/app.js` OK).
+  - Regras respeitadas: `02-web-hud/public/organizador.html` mantido intocado e fora do Git; nada do Organizador foi criado no repositório.
 - **Achados e pontos de atencao (Regra 6):**
   - **`02-web-hud/public/organizador.html` continua untracked e intacto:** contém nomes reais de documentos pessoais e o Vite copia de `public/` para `dist/` no build local — decidir quando sanitizar ou remover antes de qualquer deploy.
-  - **Próxima evolução arquitetural recomendada (`ADR` futura):** embutir coletores (`amd_adl.py`, `lhm_bridge.py`, Win32 VRAM) dentro do `03-local-worker` (`8000`) + `/api/worker/telemetry` no `01-cloud-core` + aba Supervisor PC no `02-web-hud`, evitando rodar dois serviços Python (`8000` + `8765`) em paralelo.
-  - **`.wslconfig=1536MB` entra na próxima reinicialização do WSL2:** rodar `-Mode Jogo` e depois `-Mode Trabalho`.
+  - **Temperatura do Ryzen 5 5600 / fans do gabinete:** continua requerendo **LibreHardwareMonitor** com *Remote Web Server* em `127.0.0.1:8085` (sem ele `cpu.temp_c` permanece `None`).
+  - **`.wslconfig=1536MB` entra na próxima reinicialização do WSL2:** rodar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview` quando subir o stack completo.
 - **Proximo passo exato:**
-  1. Testar ao vivo com `.\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview` e decidir se já unificamos o Supervisor AMD no `03-local-worker`/`01-cloud-core`/`02-web-hud` antes de mergear na `main`.
+  1. Subir para o GitHub (`git push origin sprint/6-jarvis-brain-v5`) se desejar e validar visualmente `http://127.0.0.1:8765` via `.\jarvis-pc-monitor\iniciar_monitor.bat`.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
-  - `.\scripts\modo-jogo.ps1 -Mode Status; docker stats --no-stream ultron-core ultron-db`
-  - `Push-Location 01-cloud-core; .\mvnw.cmd -o clean package; Pop-Location`
-  - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
-  - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
+  - `.\scripts\modo-jogo.ps1 -Mode Status`
   - `Push-Location jarvis-pc-monitor; ..\03-local-worker\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
+  - `node --check jarvis-pc-monitor\static\app.js`
 - **Problemas e bloqueios:**
-  - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` e comandos carregando `.env` real ficam com o usuário pela Regra 2 / sandbox TLS.
-- **Ultimo commit:** `f26ddee` (commit anterior na `sprint/6-jarvis-brain-v5`)
+  - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` fica com o usuário pela Regra 2 / sandbox TLS.
+- **Ultimo commit:** `fa95df0` (`fix(sprint6): endurece jarvis-pc-monitor, adiciona sessao persistente no HUD e corrige higiene`)

@@ -72,6 +72,30 @@ class _ADLMemoryInfo2(ctypes.Structure):
 _ALLOC_CALLBACK_TYPE = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_int)
 
 
+def resolve_vram_usage(
+    dedicated_mb: int | None,
+    fallback_mb: int | None,
+    total_mb: int | None,
+) -> tuple[int | None, float | None]:
+    """Select accurate dedicated VRAM MB and compute a bounded percentage."""
+    used_mb: int | None = None
+    used_dedicated = False
+    if dedicated_mb is not None and dedicated_mb >= 0:
+        used_mb = int(dedicated_mb)
+        used_dedicated = True
+    elif fallback_mb is not None and fallback_mb >= 0:
+        used_mb = int(fallback_mb)
+
+    if used_mb is not None and total_mb and total_mb > 0:
+        if not used_dedicated and used_mb > total_mb:
+            # Legacy ADL2_Adapter_VRAMUsage_Get may sum committed + shared memory above physical VRAM.
+            used_mb = int(total_mb)
+        vram_pct = round(max(0.0, min(100.0, (used_mb / total_mb) * 100.0)), 1)
+        return used_mb, vram_pct
+
+    return used_mb, None
+
+
 class AmdAdlCollector:
     """Thread-safe reader for AMD Radeon GPU telemetry via atiadlxx.dll (ADL2)."""
 
@@ -181,15 +205,25 @@ class AmdAdlCollector:
                 item = pm.sensors[index]
                 return int(item.value) if item.supported else None
 
-            vram_used_mb: int | None = None
+            dedicated_mb: int | None = None
+            fallback_mb: int | None = None
             vram_raw = ctypes.c_int()
-            if self._adl.ADL2_Adapter_VRAMUsage_Get(self._ctx, self._adapter_index, ctypes.byref(vram_raw)) == 0:
-                if vram_raw.value >= 0:
-                    vram_used_mb = int(vram_raw.value)
 
-            vram_pct: float | None = None
-            if vram_used_mb is not None and self._vram_total_mb:
-                vram_pct = round((vram_used_mb / self._vram_total_mb) * 100.0, 1)
+            ded_fn = getattr(self._adl, "ADL2_Adapter_DedicatedVRAMUsage_Get", None)
+            if ded_fn is not None:
+                try:
+                    if ded_fn(self._ctx, self._adapter_index, ctypes.byref(vram_raw)) == 0 and vram_raw.value >= 0:
+                        dedicated_mb = int(vram_raw.value)
+                except Exception:
+                    dedicated_mb = None
+
+            if dedicated_mb is None:
+                vram_fn = getattr(self._adl, "ADL2_Adapter_VRAMUsage_Get", None)
+                if vram_fn is not None and vram_fn(self._ctx, self._adapter_index, ctypes.byref(vram_raw)) == 0:
+                    if vram_raw.value >= 0:
+                        fallback_mb = int(vram_raw.value)
+
+            vram_used_mb, vram_pct = resolve_vram_usage(dedicated_mb, fallback_mb, self._vram_total_mb)
 
             return GpuMetrics(
                 available=True,
