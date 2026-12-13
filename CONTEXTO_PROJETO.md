@@ -134,22 +134,23 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-020: Tuning de RAM Plano B1 (`WSL2` `1536 MB` + `autoMemoryReclaim=gradual` + `pageReporting=true`, `postgres` `256m`, `cloud-core` `640m`/`-Xmx448m`, Tomcat/Hikari enxutos, `UrgencyRadarJob` sob demanda), governador adaptativo `2s` + fullscreen + cooldown `45s` + guarda `LOW_RAM` + `keep_alive` dinâmico (`60s`/`20s`) sem *launchers* no `GAME_EXES`, `scripts/modo-jogo.ps1` (`-Build`/`-WithHudPreview`) e limpeza de `qwen3:8b`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 13/12/2026 - Antigravity (correção `NativeCommandError`/porta `5173` no `modo-jogo.ps1` sobre `22b1699` na `sprint/6-jarvis-brain-v5`) -> próximo: **Executar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -WithHudPreview` para aplicar `.wslconfig=1536MB`, validar HUD e fazer merge na `main`.**
-- **Sprint atual:** `Sprint 6 — Etapa (2B) Cérebro V5, Travas e Motor Adaptativo B1` **VALIDADA AO VIVO NO `ultron-core`/`UltronWorker` `[x]`** (imagem `ultron-core` compilada e rodando em `323.3 MiB`, `ultron-db` em `43.11 MiB`, `UltronWorker` em `WORK`, HUD `dist/` compilado; faltando só recarregar `.wslconfig` `1536MB` via `-Mode Jogo` -> `-Mode Trabalho` e merge na `main`).
+- **Data / IA:** 13/12/2026 - Antigravity (redesenho visual do `02-web-hud` no padrão do organizador sobre `82ca117` na `sprint/6-jarvis-brain-v5`) -> próximo: **Executar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -WithHudPreview` para abrir o novo HUD em `http://127.0.0.1:5173/`, aplicar `.wslconfig=1536MB` e fazer merge na `main` (sem commitar `02-web-hud/public/organizador.html` com PII).**
+- **Sprint atual:** `Sprint 6 — Etapa (2B) Cérebro V5, Travas, Motor Adaptativo B1 & Novo Visual HUD` (`[x]` suítes validadas; falta validação visual final do usuário no `5173` e merge na `main`).
 - **Concluido nesta sessao:**
-  - Validado `--build` ao vivo do `ultron-core` (`Flyway` validou 6 migrations em `PostgreSQL 16.16`, `Started Application in 6.03 seconds`, `ultron-core` `323.3 MiB / 640 MiB`, `ultron-db` `43.11 MiB / 256 MiB`, `UltronWorker` `WORK`).
-  - Corrigido `scripts/modo-jogo.ps1` para PowerShell 5.1: encapsulada chamada nativa (`Invoke-QuietNative`) evitando `NativeCommandError` ao parar containers/WSL2, encerramento direto `docker stop ultron-core ultron-db` (sem ler `.env`), limpeza de `vite` na porta `5173` em `-Mode Jogo` e reaproveitamento/restart limpo da `5173` em `-WithHudPreview`.
+  - Redesenhado todo o frontend `02-web-hud/` usando o design system de `organizador.html` (sem modificar nem commitar `02-web-hud/public/organizador.html`): tokens `--background: #09090b`, `--content: #0e0e12`, `--card: #121217`, `--border: #27272f`, tipografia `Orbitron`/`Oxanium`/`Plus Jakarta Sans`/`JetBrains Mono`, componente `HoloCube.tsx`, cabeçalho flutuante + barra de navegação slim em `HudLayout.tsx`, login limpo em `LoginPage.tsx`, radar/pills refinados, gauge radial SVG + `.storage-beam` em `QuotasPage.tsx` e cards padronizados em `HomeChatPage.tsx`, `ArenaDebatePage.tsx`, `BriefingsInboxPage.tsx` e `JarvisProfilePage.tsx`.
+  - Validado `02-web-hud`: **`8/8` testes Vitest passando** e build PWA (`tsc -b && vite build`) sem erros (`dist/` gerado).
 - **Achados e pontos de atencao (Regra 6):**
-  - **`.wslconfig=1536MB` entra na próxima reinicialização do WSL2:** como o `-Mode Jogo` anterior abortou antes do `wsl --shutdown`, `vmmemWSL` seguiu no boot antigo de `2027 MB`; rodar `-Mode Jogo` e depois `-Mode Trabalho` aplica os `1536 MB`.
+  - **`02-web-hud/public/organizador.html` continua untracked e intacto:** contém nomes reais de documentos pessoais (`Atestado_Medico...`, `informe_de_rendimentos.pdf`, etc.) e o Vite copia arquivos de `public/` para `dist/` no build local — não commitar no Git nesse formato.
+  - **`.wslconfig=1536MB` entra na próxima reinicialização do WSL2:** rodar `-Mode Jogo` e depois `-Mode Trabalho` para aplicar `1536 MB`.
   - **Console visível no `UltronWorker` e Voz TTS:** seguem para a **Etapa (3) — App PC Desktop em 2º plano** (`systray` + Windows Toast + Voz).
 - **Proximo passo exato:**
-  1. Rodar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -WithHudPreview`, conferir no HUD e depois fazer `git merge --no-ff sprint/6-jarvis-brain-v5` na `main` + `git push origin main` antes de abrir a **Etapa (3)**.
+  1. Rodar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -WithHudPreview`, validar visualmente o novo HUD em `http://127.0.0.1:5173/` e fazer `git merge --no-ff sprint/6-jarvis-brain-v5` na `main` + `git push origin main` antes de abrir a **Etapa (3)**.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
   - `.\scripts\modo-jogo.ps1 -Mode Status; docker stats --no-stream ultron-core ultron-db`
   - `Push-Location 01-cloud-core; .\mvnw.cmd -o clean package; Pop-Location`
-  - `Push-Location 02-web-hud; npm run build; npm test; Pop-Location`
+  - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
   - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
 - **Problemas e bloqueios:**
   - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` e comandos carregando `.env` real ficam com o usuário pela Regra 2 / sandbox TLS.
-- **Ultimo commit:** `615c054` (commit anterior na `sprint/6-jarvis-brain-v5`)
+- **Ultimo commit:** `82ca117` (commit anterior na `sprint/6-jarvis-brain-v5`)

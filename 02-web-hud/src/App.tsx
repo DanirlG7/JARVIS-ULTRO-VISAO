@@ -78,7 +78,7 @@ const RootRouter: React.FC = () => {
 
   if (initializing) {
     return (
-      <div className="hud-grid-bg flex min-h-screen items-center justify-center font-mono text-xs text-slate-400">
+      <div className="flex min-h-screen items-center justify-center font-mono text-xs text-[var(--muted-foreground)]">
         Inicializando telemetria do HUD...
       </div>
     );

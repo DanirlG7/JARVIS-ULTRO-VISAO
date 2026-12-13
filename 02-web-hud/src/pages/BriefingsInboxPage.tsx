@@ -1,12 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
-  CalendarClock,
   CheckCircle2,
   Clock,
   HardDrive,
-  Inbox,
-  ListChecks,
   Mail,
   Play,
   Plus,
@@ -234,26 +231,25 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
     }
   }
 
+  const pendingInboxCount = inbox.filter((i) => !i.acknowledged).length;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
         <div>
-          <h2 className="flex items-center gap-2 font-mono text-base font-bold text-slate-100">
-            <CalendarClock className={`h-5 w-5 ${theme.accent}`} />
-            <span>Briefings (06:30 / 22:30 Cuiaba) & Inbox</span>
-          </h2>
-          <p className="font-mono text-xs text-slate-400">
+          <h2 className="hud-card-title">Briefings (06:30 / 22:30 Cuiaba) &amp; Inbox</h2>
+          <p className="mt-1 font-mono text-[11px] text-[var(--muted-foreground)]">
             Horario servidor Cuiaba: {serverTime || "--"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-300">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 font-mono text-xs text-[var(--muted-foreground)]">
             <input
               type="checkbox"
               checked={forceRun}
               onChange={(e) => setForceRun(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-950"
+              className="h-3.5 w-3.5 accent-[var(--primary)]"
             />
             <span>force</span>
           </label>
@@ -261,7 +257,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
             type="button"
             onClick={() => void handleRun("MORNING")}
             disabled={runningType !== null}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3 py-1.5 font-mono text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+            className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--primary)]/50 bg-[var(--primary)]/15 px-3 py-1.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/25 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {runningType === "MORNING" ? "Gerando..." : "Briefing 06:30"}
@@ -270,7 +266,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
             type="button"
             onClick={() => void handleRun("CLOSING")}
             disabled={runningType !== null}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 font-mono text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+            className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--error)]/50 bg-[var(--error)]/15 px-3 py-1.5 text-xs font-semibold text-[var(--error)] hover:bg-[var(--error)]/25 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {runningType === "CLOSING" ? "Gerando..." : "Fechamento 22:30"}
@@ -279,25 +275,69 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
             type="button"
             onClick={() => void loadAll()}
             disabled={loading}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-300 hover:border-slate-500"
+            aria-label="Recarregar Briefings e Inbox"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 font-mono text-xs text-[var(--muted-foreground)] hover:border-[var(--primary)] hover:text-[var(--foreground)]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
+      {/* KPI Strip compacta */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Briefings Salvos
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold tabular-nums text-[var(--primary)]">
+            {briefings.length}
+          </div>
+        </div>
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Inbox Pendente
+          </div>
+          <div
+            className={`font-display mt-1 text-2xl font-extrabold tabular-nums ${
+              pendingInboxCount > 0 ? "text-[var(--warning)]" : "text-[var(--success)]"
+            }`}
+          >
+            {pendingInboxCount}
+          </div>
+        </div>
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Rotinas Hoje
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold tabular-nums">
+            {todayRoutines.length}
+          </div>
+        </div>
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Backups (`rclone`)
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold tabular-nums text-[var(--success)]">
+            {backups.length}
+          </div>
+        </div>
+      </div>
+
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-200">
-          <AlertTriangle className="h-4 w-4 text-red-400" />
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-[var(--error)]/45 bg-[var(--card)] p-3 text-xs text-[var(--error)]"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="space-y-4 lg:col-span-7">
           {latest ? (
-            <article className="rounded-2xl border border-slate-700 bg-slate-900/85 p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <article className="tilt-surface rounded-2xl border border-[var(--border)] border-t-2 border-t-[var(--primary)] bg-[var(--card)] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusPill
                     label={latest.type === "CLOSING" ? "FECHAMENTO 22:30" : "BRIEFING 06:30"}
@@ -306,15 +346,17 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   {latest.catchUp && <StatusPill label="CATCH-UP / ATRASADO" tone="amber" />}
                   {latest.acknowledged && <StatusPill label="Confirmado" tone="emerald" />}
                 </div>
-                <span className="font-mono text-xs text-slate-400">{latest.briefingDate}</span>
+                <span className="font-mono text-xs text-[var(--muted-foreground)]">
+                  {latest.briefingDate}
+                </span>
               </div>
 
-              <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100">
+              <div className="whitespace-pre-wrap rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5 text-sm leading-relaxed text-[var(--foreground)]">
                 {latest.summary}
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--muted-foreground)]">
                   <Clock className="h-3.5 w-3.5" />
                   {new Date(latest.generatedAt).toLocaleString("pt-BR")}
                 </span>
@@ -323,7 +365,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleAckBriefing(latest.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 font-mono text-xs text-emerald-200 hover:bg-emerald-900/50"
+                    className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--success)]/45 bg-[var(--success)]/12 px-3 py-1.5 text-xs font-semibold text-[var(--success)] hover:bg-[var(--success)]/20"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Confirmar leitura
@@ -332,23 +374,21 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
               </div>
             </article>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-800 p-8 text-center text-xs text-slate-500">
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-8 text-center text-xs text-[var(--muted-foreground)]">
               Nenhum briefing gerado ainda. Clique em &quot;Briefing 06:30&quot; ou &quot;Fechamento 22:30&quot;.
             </div>
           )}
 
           {briefings.length > 1 && (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-              <h3 className="mb-3 font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
-                Historico recente ({briefings.length})
-              </h3>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+              <h3 className="hud-card-title">Historico Recente ({briefings.length})</h3>
               <div className="space-y-2">
                 {briefings.slice(1).map((b) => (
                   <div
                     key={b.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
+                    className="flow-card flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3"
                   >
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusPill
                           label={`${b.type} · ${b.briefingDate}`}
@@ -357,13 +397,13 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                         {b.catchUp && <StatusPill label="CATCH-UP" tone="amber" />}
                         {b.acknowledged && <StatusPill label="ACK" tone="emerald" />}
                       </div>
-                      <p className="line-clamp-2 text-xs text-slate-300">{b.summary}</p>
+                      <p className="line-clamp-2 text-xs text-[var(--foreground)]/90">{b.summary}</p>
                     </div>
                     {!b.acknowledged && (
                       <button
                         type="button"
                         onClick={() => void handleAckBriefing(b.id)}
-                        className="rounded-lg border border-emerald-500/40 px-2.5 py-1 font-mono text-[11px] text-emerald-300 hover:bg-emerald-950/50"
+                        className="font-hud rounded-lg border border-[var(--success)]/45 bg-[var(--success)]/12 px-2.5 py-1 text-[11px] font-semibold text-[var(--success)] hover:bg-[var(--success)]/20"
                       >
                         ACK
                       </button>
@@ -376,15 +416,18 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
         </section>
 
         <section className="space-y-4 lg:col-span-5">
-          <form onSubmit={handleCreateInbox} className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
-            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-300">
-              <Inbox className="h-4 w-4 text-amber-400" />
-              <span>Novo Evento na Inbox</span>
-            </h3>
+          <form
+            onSubmit={handleCreateInbox}
+            className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"
+          >
+            <h3 className="hud-card-title">Novo Evento na Inbox</h3>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="inbox-category" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+                <label
+                  htmlFor="inbox-category"
+                  className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+                >
                   Categoria
                 </label>
                 <input
@@ -395,19 +438,22 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   placeholder="GERAL"
-                  className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                  className={`w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
                 />
               </div>
 
               <div>
-                <label htmlFor="inbox-priority" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+                <label
+                  htmlFor="inbox-priority"
+                  className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+                >
                   Prioridade
                 </label>
                 <select
                   id="inbox-priority"
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as "LOW" | "NORMAL" | "HIGH")}
-                  className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                  className={`w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
                 >
                   <option value="LOW">LOW</option>
                   <option value="NORMAL">NORMAL</option>
@@ -417,7 +463,10 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
             </div>
 
             <div>
-              <label htmlFor="inbox-summary" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="inbox-summary"
+                className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Descricao (restrita ao banco local)
               </label>
               <textarea
@@ -428,26 +477,23 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 placeholder="Ex.: Fatura de energia vence amanha"
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-2 text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)]/60 focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <button
               type="submit"
               disabled={creatingInbox || !summary.trim()}
-              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-mono text-xs font-semibold transition disabled:opacity-50 ${theme.buttonBg}`}
+              className={`font-hud inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${theme.buttonBg}`}
             >
               <Plus className="h-3.5 w-3.5" />
               {creatingInbox ? "Salvando..." : "Adicionar na Inbox"}
             </button>
           </form>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
-                <Mail className="h-3.5 w-3.5 text-cyan-400" />
-                <span>Itens da Inbox ({inbox.length})</span>
-              </h3>
+          <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+              <h3 className="hud-card-title">Itens da Inbox ({inbox.length})</h3>
               <button
                 type="button"
                 disabled={gmailBusy}
@@ -468,33 +514,35 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                     setGmailBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-200 hover:border-cyan-400/50 disabled:opacity-50"
+                className="font-hud inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--content)] px-2.5 py-1 text-[11px] font-semibold text-[var(--foreground)] hover:border-[var(--primary)] disabled:opacity-50"
               >
-                <Mail className="h-3 w-3 text-cyan-400" />
+                <Mail className="h-3 w-3 text-[var(--primary)]" />
                 <span>{gmailBusy ? "Triando..." : "Triar Gmail (Local)"}</span>
               </button>
             </div>
 
             {gmailStatus && (
-              <p className="mb-2 font-mono text-[10px] text-slate-400">
+              <p className="font-mono text-[10px] text-[var(--muted-foreground)]">
                 Gmail read-only: {gmailStatus.configured ? "configurado" : "nao configurado"} · total triados:{" "}
                 {gmailStatus.totalTriaged}
               </p>
             )}
             {gmailNotice && (
-              <p className="mb-2 font-mono text-[11px] text-emerald-300">{gmailNotice}</p>
+              <p className="font-mono text-[11px] text-[var(--success)]">{gmailNotice}</p>
             )}
             {inbox.length === 0 ? (
-              <p className="text-center text-xs text-slate-500">Inbox vazia.</p>
+              <p className="rounded-xl border border-dashed border-[var(--card-border)] bg-[var(--content)] py-5 text-center text-xs text-[var(--muted-foreground)]">
+                Inbox vazia.
+              </p>
             ) : (
               <ul className="space-y-2">
                 {inbox.map((item) => (
                   <li
                     key={item.id}
-                    className={`rounded-xl border p-3 ${
+                    className={`flow-card rounded-xl border p-3 ${
                       item.acknowledged
-                        ? "border-slate-800/60 bg-slate-950/40 opacity-65"
-                        : "border-slate-700 bg-slate-950/80"
+                        ? "border-[var(--card-border)] bg-[var(--content)]/50 opacity-65"
+                        : "border-[var(--card-border)] bg-[var(--content)]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -506,14 +554,14 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                             tone={item.priority === "HIGH" ? "red" : item.priority === "LOW" ? "neutral" : "amber"}
                           />
                         </div>
-                        <p className="text-xs text-slate-200">{item.summary}</p>
+                        <p className="text-xs text-[var(--foreground)]">{item.summary}</p>
                       </div>
 
                       {!item.acknowledged ? (
                         <button
                           type="button"
                           onClick={() => void handleAckInbox(item.id)}
-                          className="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 font-mono text-[11px] text-emerald-300 hover:bg-emerald-900/50"
+                          className="font-hud shrink-0 rounded-lg border border-[var(--success)]/45 bg-[var(--success)]/12 px-2.5 py-1 text-[11px] font-semibold text-[var(--success)] hover:bg-[var(--success)]/20"
                         >
                           ACK
                         </button>
@@ -529,18 +577,23 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 space-y-4 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-200">
-              <ListChecks className={`h-4 w-4 ${theme.accent}`} />
-              <span>Rotina Fixa (Cuiaba) · Hoje: {todayRoutines.length} | Total: {routines.length}</span>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+            <h3 className="hud-card-title">
+              Rotina Fixa (Cuiaba) · Hoje: {todayRoutines.length} | Total: {routines.length}
             </h3>
           </div>
 
-          <form onSubmit={handleCreateRoutine} className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 md:grid-cols-12">
+          <form
+            onSubmit={handleCreateRoutine}
+            className="grid grid-cols-1 gap-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3 md:grid-cols-12"
+          >
             <div className="md:col-span-5">
-              <label htmlFor="routine-title" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+              <label
+                htmlFor="routine-title"
+                className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Compromisso da Rotina
               </label>
               <input
@@ -551,12 +604,15 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                 value={routineTitle}
                 onChange={(e) => setRoutineTitle(e.target.value)}
                 placeholder="Ex.: Revisar vagas, recibos e prazos"
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)]/60 focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="routine-category" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+              <label
+                htmlFor="routine-category"
+                className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Categoria
               </label>
               <input
@@ -566,19 +622,22 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                 maxLength={32}
                 value={routineCategory}
                 onChange={(e) => setRoutineCategory(e.target.value)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="routine-schedule" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+              <label
+                htmlFor="routine-schedule"
+                className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Frequencia
               </label>
               <select
                 id="routine-schedule"
                 value={routineSchedule}
                 onChange={(e) => setRoutineSchedule(e.target.value as RoutineScheduleType)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               >
                 <option value="DAILY">Diaria</option>
                 <option value="WEEKLY">Semanal</option>
@@ -588,7 +647,10 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
             </div>
 
             <div className="md:col-span-1">
-              <label htmlFor="routine-time" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+              <label
+                htmlFor="routine-time"
+                className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Hora
               </label>
               <input
@@ -598,19 +660,22 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                 value={routineTime}
                 onChange={(e) => setRoutineTime(e.target.value)}
                 placeholder="07:30"
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="routine-priority" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+              <label
+                htmlFor="routine-priority"
+                className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Prioridade
               </label>
               <select
                 id="routine-priority"
                 value={routinePriority}
                 onChange={(e) => setRoutinePriority(e.target.value as RoutinePriority)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               >
                 <option value="HIGH">HIGH</option>
                 <option value="NORMAL">NORMAL</option>
@@ -620,7 +685,10 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
 
             {routineSchedule === "WEEKLY" && (
               <div className="md:col-span-6">
-                <label htmlFor="routine-days" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+                <label
+                  htmlFor="routine-days"
+                  className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+                >
                   Dias (MON,TUE,WED,THU,FRI,SAT,SUN)
                 </label>
                 <input
@@ -628,14 +696,17 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   type="text"
                   value={routineDays}
                   onChange={(e) => setRoutineDays(e.target.value)}
-                  className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                  className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
                 />
               </div>
             )}
 
             {routineSchedule === "MONTHLY" && (
               <div className="md:col-span-3">
-                <label htmlFor="routine-dom" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+                <label
+                  htmlFor="routine-dom"
+                  className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+                >
                   Dia do Mes (1-31)
                 </label>
                 <input
@@ -645,14 +716,17 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   max={31}
                   value={routineDayOfMonth}
                   onChange={(e) => setRoutineDayOfMonth(Number(e.target.value))}
-                  className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                  className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
                 />
               </div>
             )}
 
             {routineSchedule === "ONCE" && (
               <div className="md:col-span-4">
-                <label htmlFor="routine-date" className="mb-1 block font-mono text-[10px] uppercase text-slate-400">
+                <label
+                  htmlFor="routine-date"
+                  className="mb-1 block font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+                >
                   Data (YYYY-MM-DD)
                 </label>
                 <input
@@ -661,7 +735,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                   required
                   value={routineDate}
                   onChange={(e) => setRoutineDate(e.target.value)}
-                  className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                  className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
                 />
               </div>
             )}
@@ -670,7 +744,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
               <button
                 type="submit"
                 disabled={creatingRoutine || !routineTitle.trim()}
-                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-semibold transition disabled:opacity-50 ${theme.buttonBg}`}
+                className={`font-hud inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${theme.buttonBg}`}
               >
                 <Plus className="h-3.5 w-3.5" />
                 {creatingRoutine ? "Salvando..." : "Adicionar na Rotina"}
@@ -679,14 +753,18 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
           </form>
 
           {routines.length === 0 ? (
-            <p className="text-center text-xs text-slate-500">Nenhuma rotina cadastrada.</p>
+            <p className="rounded-xl border border-dashed border-[var(--card-border)] bg-[var(--content)] py-5 text-center text-xs text-[var(--muted-foreground)]">
+              Nenhuma rotina cadastrada.
+            </p>
           ) : (
             <ul className="space-y-2">
               {routines.map((r) => (
                 <li
                   key={r.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
-                    r.active ? "border-slate-700 bg-slate-950/80" : "border-slate-800/60 bg-slate-950/40 opacity-60"
+                  className={`flow-card flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                    r.active
+                      ? "border-[var(--card-border)] bg-[var(--content)]"
+                      : "border-[var(--card-border)]/60 bg-[var(--content)]/50 opacity-60"
                   }`}
                 >
                   <div className="space-y-1">
@@ -696,14 +774,14 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                       <StatusPill label={r.scheduleType} tone="amber" />
                       <StatusPill label={r.priority} tone={r.priority === "HIGH" ? "red" : "neutral"} />
                     </div>
-                    <p className="text-xs font-medium text-slate-200">{r.title}</p>
+                    <p className="text-xs font-medium text-[var(--foreground)]">{r.title}</p>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleToggleRoutine(r)}
-                      className="rounded-lg border border-slate-700 px-2.5 py-1 font-mono text-[11px] text-slate-300 hover:border-slate-500"
+                      className="font-hud rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--muted-foreground)] hover:border-[var(--primary)] hover:text-[var(--foreground)]"
                     >
                       {r.active ? "Pausar" : "Ativar"}
                     </button>
@@ -711,7 +789,7 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
                       type="button"
                       onClick={() => void handleDeleteRoutine(r.id)}
                       aria-label={`Remover rotina ${r.title}`}
-                      className="rounded-lg border border-red-500/30 p-1.5 text-red-400 hover:bg-red-950/40"
+                      className="rounded-lg border border-[var(--error)]/35 p-1.5 text-[var(--error)] hover:bg-[var(--error)]/15"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -722,25 +800,34 @@ export const BriefingsInboxPage: React.FC<BriefingsInboxPageProps> = ({
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 space-y-3 lg:col-span-4">
-          <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-200">
-            <HardDrive className="h-4 w-4 text-emerald-400" />
-            <span>Backups Recentes ({backups.length})</span>
-          </h3>
+        <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 lg:col-span-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+            <h3 className="hud-card-title">Backups Recentes ({backups.length})</h3>
+            <HardDrive className="h-4 w-4 text-[var(--success)]" />
+          </div>
           {backups.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-800 p-4 text-center text-xs text-slate-500">
+            <p className="rounded-xl border border-dashed border-[var(--card-border)] bg-[var(--content)] p-5 text-center text-xs text-[var(--muted-foreground)]">
               Nenhum backup registrado ainda em backup_history.
             </p>
           ) : (
             <ul className="space-y-2">
               {backups.map((b) => (
-                <li key={b.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-1">
+                <li
+                  key={b.id}
+                  className="flow-card space-y-1 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-slate-200">{b.fileName}</span>
-                    <StatusPill label={b.status} tone={b.status === "SUCCESS" ? "emerald" : b.status === "LOCAL_ONLY" ? "amber" : "red"} />
+                    <span className="truncate font-mono text-xs font-semibold text-[var(--foreground)]">
+                      {b.fileName}
+                    </span>
+                    <StatusPill
+                      label={b.status}
+                      tone={b.status === "SUCCESS" ? "emerald" : b.status === "LOCAL_ONLY" ? "amber" : "red"}
+                    />
                   </div>
-                  <p className="font-mono text-[11px] text-slate-400">
-                    {b.backupDate} · {b.sizeBytes} bytes · rclone={b.remoteSynced ? "OK" : "NAO"} · restore={b.verifiedRestore ? "OK" : "--"}
+                  <p className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                    {b.backupDate} · {b.sizeBytes} bytes · rclone={b.remoteSynced ? "OK" : "NAO"} · restore=
+                    {b.verifiedRestore ? "OK" : "--"}
                   </p>
                 </li>
               ))}

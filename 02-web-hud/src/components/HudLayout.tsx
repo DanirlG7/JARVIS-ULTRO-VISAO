@@ -13,6 +13,7 @@ import {
 import type { NodeStatus, RadarSnapshot } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { type PersonaMode, usePersona } from "../context/PersonaThemeContext";
+import { HoloCube } from "./HoloCube";
 import { StatusPill } from "./StatusPill";
 import { UrgencyRadarBanner } from "./UrgencyRadarBanner";
 
@@ -30,11 +31,11 @@ interface HudLayoutProps {
 }
 
 const TABS: Array<{ id: HudTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
-  { id: "chat", label: "Chat Personas", shortLabel: "Chat", icon: <MessageSquare className="h-4 w-4" /> },
-  { id: "debate", label: "Arena Debate", shortLabel: "Arena", icon: <Swords className="h-4 w-4" /> },
-  { id: "quotas", label: "Cotas & PC", shortLabel: "Cotas", icon: <Activity className="h-4 w-4" /> },
-  { id: "briefings", label: "Briefings & Inbox", shortLabel: "Briefings", icon: <Inbox className="h-4 w-4" /> },
-  { id: "jarvis", label: "Perfil J.A.R.V.I.S.", shortLabel: "Perfil", icon: <SlidersHorizontal className="h-4 w-4" /> },
+  { id: "chat", label: "Chat Personas", shortLabel: "Chat", icon: <MessageSquare className="h-3.5 w-3.5" /> },
+  { id: "debate", label: "Arena Debate", shortLabel: "Arena", icon: <Swords className="h-3.5 w-3.5" /> },
+  { id: "quotas", label: "Cotas & PC", shortLabel: "Cotas", icon: <Activity className="h-3.5 w-3.5" /> },
+  { id: "briefings", label: "Briefings & Inbox", shortLabel: "Briefings", icon: <Inbox className="h-3.5 w-3.5" /> },
+  { id: "jarvis", label: "Perfil J.A.R.V.I.S.", shortLabel: "Perfil", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
 ];
 
 const PERSONAS: PersonaMode[] = ["JARVIS", "ULTRON", "VISAO"];
@@ -78,71 +79,56 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
       : "red";
 
   return (
-    <div className="hud-grid-bg flex min-h-screen flex-col pb-16 md:pb-0">
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className={`font-mono text-sm font-bold tracking-wider ${theme.accent}`}>
-                {theme.label}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                <span className="font-mono">{formatCuiabaTime(serverTimeCuiaba)}</span>
-                <span>·</span>
-                <span className="font-mono">op:{session?.username}</span>
-              </div>
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-2.5 px-4 py-3.5 pb-20 sm:px-6 md:pb-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 shadow-sm">
+        <div className="flex min-w-0 items-center gap-3">
+          <HoloCube />
+          <div className="min-w-0">
+            <div className="hud-eyebrow">
+              <span className="font-display font-bold tracking-[0.12em] text-[var(--primary)]">
+                CENTRAL OPERACIONAL
+              </span>{" "}
+              // {persona}
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/90 p-0.5">
-              {PERSONAS.map((mode) => {
-                const active = persona === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setPersona(mode)}
-                    className={`rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition ${
-                      active ? theme.buttonBg : "text-slate-400 hover:text-slate-100"
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                );
-              })}
-            </div>
-
-            <StatusPill
-              label={
-                coreStatus === "online"
-                  ? "Nucleo online"
-                  : coreStatus === "offline"
-                  ? "Nucleo offline"
-                  : "Checando"
-              }
-              tone={coreStatus === "online" ? "emerald" : coreStatus === "offline" ? "red" : "amber"}
-            />
-
-            <StatusPill
-              label={pcLabel}
-              tone={pcTone}
-              icon={<Cpu className="h-3 w-3" />}
-            />
-
-            <button
-              type="button"
-              onClick={logout}
-              title="Sair do HUD"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 font-mono text-xs text-slate-300 transition hover:border-slate-700 hover:text-white"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sair</span>
-            </button>
+            <h1 className="hud-heading truncate text-base font-bold sm:text-lg">{theme.label}</h1>
+            <p className="truncate font-mono text-[11px] text-[var(--muted-foreground)]">
+              {theme.subtitle} · {formatCuiabaTime(serverTimeCuiaba)} · op:{session?.username}
+            </p>
           </div>
         </div>
 
-        <nav className="mx-auto hidden max-w-7xl items-center gap-1 px-4 pb-2 md:flex" aria-label="Navegacao principal">
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <StatusPill
+            label={
+              coreStatus === "online"
+                ? "Nucleo online"
+                : coreStatus === "offline"
+                ? "Nucleo offline"
+                : "Checando"
+            }
+            tone={coreStatus === "online" ? "emerald" : coreStatus === "offline" ? "red" : "amber"}
+            pulse={coreStatus === "online"}
+          />
+
+          <StatusPill label={pcLabel} tone={pcTone} icon={<Cpu className="h-3 w-3" />} />
+
+          <button
+            type="button"
+            onClick={logout}
+            title="Sair do HUD"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] px-2.5 py-1 font-mono text-[11px] text-[var(--muted-foreground)] transition hover:border-[var(--primary)] hover:text-[var(--foreground)]"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Sair</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)]/90 px-2.5 py-1.5">
+        <nav
+          className="hidden flex-wrap items-center gap-1 md:flex"
+          aria-label="Navegacao principal"
+        >
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -150,16 +136,16 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => onSelectTab(tab.id)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11.5px] transition ${
                   active
-                    ? theme.badgeBg
-                    : "border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                    ? "border-[var(--primary)] bg-[var(--primary)]/15 font-semibold text-[var(--primary)]"
+                    : "border-transparent font-medium text-[var(--muted-foreground)] hover:bg-[var(--content)] hover:text-[var(--foreground)]"
                 }`}
               >
                 {tab.icon}
                 <span>{tab.label}</span>
                 {tab.id === "briefings" && pendingCount > 0 && (
-                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                  <span className="rounded bg-[var(--warning)]/15 px-1.5 font-mono text-[10px] text-[var(--warning)]">
                     {pendingCount}
                   </span>
                 )}
@@ -167,18 +153,43 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
             );
           })}
         </nav>
-      </header>
+
+        <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end">
+          <span className="font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] md:hidden">
+            Persona Ativa
+          </span>
+          <div className="flex items-center gap-1 md:border-l md:border-[var(--border)] md:pl-2">
+            {PERSONAS.map((mode) => {
+              const active = persona === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setPersona(mode)}
+                  className={`font-hud rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    active
+                      ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+                      : "border-transparent bg-[var(--content)]/70 text-[var(--muted-foreground)] hover:border-[var(--border)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  {mode}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
 
       <UrgencyRadarBanner radar={radar} onNavigateTab={onSelectTab} />
 
       {coreStatus === "offline" && (
         <div
           role="status"
-          className="border-b border-red-500/30 bg-red-950/50 px-4 py-2 text-xs text-red-200"
+          className="rounded-2xl border border-[var(--error)]/45 border-l-4 border-l-[var(--error)] bg-[var(--card)] px-4 py-2.5 text-xs"
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <WifiOff className="h-4 w-4 text-red-400" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[var(--foreground)]">
+              <WifiOff className="h-4 w-4 text-[var(--error)]" />
               <span>
                 <strong>Nucleo offline:</strong> nao foi possivel alcancar o `01-cloud-core` (`127.0.0.1:8080`).
               </span>
@@ -186,7 +197,7 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
             <button
               type="button"
               onClick={() => void refreshHealth()}
-              className="inline-flex items-center gap-1 rounded-md border border-red-400/40 bg-red-900/40 px-2.5 py-1 font-mono text-[11px] hover:bg-red-800/50"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--error)]/45 bg-[var(--error)]/12 px-2.5 py-1 font-mono text-[11px] text-[var(--error)] hover:bg-[var(--error)]/20"
             >
               <RefreshCw className="h-3 w-3" />
               Tentar reconectar
@@ -195,10 +206,12 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">{children}</main>
+      <main key={activeTab} className="tab-panel-anim min-w-0 flex-1 space-y-4">
+        {children}
+      </main>
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-slate-800 bg-slate-950/95 backdrop-blur md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur md:hidden"
         aria-label="Navegacao mobile"
       >
         {TABS.map((tab) => {
@@ -209,13 +222,13 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
               type="button"
               onClick={() => onSelectTab(tab.id)}
               className={`relative flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${
-                active ? theme.accent : "text-slate-400"
+                active ? "text-[var(--primary)]" : "text-[var(--muted-foreground)]"
               }`}
             >
               {tab.icon}
               <span>{tab.shortLabel}</span>
               {tab.id === "briefings" && pendingCount > 0 && (
-                <span className="absolute right-3 top-1.5 rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-slate-950">
+                <span className="absolute right-3 top-1.5 rounded-full bg-[var(--warning)] px-1.5 text-[10px] font-bold text-zinc-950">
                   {pendingCount}
                 </span>
               )}

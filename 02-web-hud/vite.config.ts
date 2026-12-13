@@ -30,8 +30,8 @@ export default defineConfig(({ mode }) => {
           name: "J.A.R.V.I.S. / U.L.T.R.O.N. / V.I.S.A.O. HUD",
           short_name: "JARVIS HUD",
           description: "Painel tatico multi-IA com triade de personas e governanca FinOps",
-          theme_color: "#020617",
-          background_color: "#020617",
+          theme_color: "#09090b",
+          background_color: "#09090b",
           display: "standalone",
           start_url: "/",
           icons: [

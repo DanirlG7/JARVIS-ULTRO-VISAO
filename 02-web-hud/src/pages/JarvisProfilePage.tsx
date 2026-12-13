@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  AlertTriangle,
-  Brain,
   CheckCircle2,
-  Database,
   Lock,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
   Search,
-  SlidersHorizontal,
+  ShieldAlert,
   Trash2,
 } from "lucide-react";
 import {
@@ -224,28 +221,27 @@ export const JarvisProfilePage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
         <div>
-          <h2 className="flex items-center gap-2 font-mono text-base font-bold text-slate-100">
-            <SlidersHorizontal className={`h-5 w-5 ${theme.accent}`} />
-            <span>Perfil Operacional &amp; Cerebro ({selectedSlug.toUpperCase()})</span>
+          <h2 className="hud-card-title">
+            Perfil Operacional &amp; Cerebro ({selectedSlug.toUpperCase()})
           </h2>
-          <p className="text-xs text-slate-400">
-            Personalize prompt, temperatura, tom e ficha livre de contexto (foco amplo e fuso America/Cuiaba). Perfis de U.L.T.R.O.N. e V.I.S.A.O. ja estao semeados para a proxima sessao.
+          <p className="mt-1 font-mono text-[11px] text-[var(--muted-foreground)]">
+            Personalize prompt, temperatura, tom e ficha livre de contexto (fuso America/Cuiaba).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-1">
           {profiles.map((p) => (
             <button
               key={p.slug}
               type="button"
               onClick={() => selectProfile(p.slug)}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition ${
+              className={`font-hud rounded-lg border px-3 py-1 text-xs font-semibold transition ${
                 selectedSlug === p.slug
-                  ? theme.badgeBg
-                  : "border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200"
+                  ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+                  : "border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               }`}
             >
               {p.personaCode}
@@ -255,26 +251,40 @@ export const JarvisProfilePage: React.FC = () => {
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-200">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-[var(--error)]/45 bg-[var(--card)] p-3 text-xs text-[var(--error)]"
+        >
+          <ShieldAlert className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-[var(--success)]/45 bg-[var(--card)] p-3 text-xs text-[var(--success)]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {loading && profiles.length === 0 ? (
-        <p className="py-8 text-center font-mono text-xs text-slate-500">Carregando perfis...</p>
+        <p className="py-10 text-center font-mono text-xs text-[var(--muted-foreground)]">
+          Carregando perfis...
+        </p>
       ) : (
-        <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <form
+          onSubmit={handleSave}
+          className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"
+        >
+          <div className="grid grid-cols-1 gap-4 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5 md:grid-cols-2">
             <div>
-              <label htmlFor="profile-display-name" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-display-name"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Nome de Exibicao
               </label>
               <input
@@ -284,12 +294,15 @@ export const JarvisProfilePage: React.FC = () => {
                 maxLength={80}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div>
-              <label htmlFor="profile-subtitle" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-subtitle"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Subtitulo / Papel
               </label>
               <input
@@ -299,29 +312,35 @@ export const JarvisProfilePage: React.FC = () => {
                 maxLength={160}
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label
+                htmlFor="profile-system-prompt"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
+                System Prompt (Editavel)
+              </label>
+              <textarea
+                id="profile-system-prompt"
+                rows={7}
+                required
+                maxLength={12000}
+                value={systemPrompt}
+                onChange={(e) => setSystemPrompt(e.target.value)}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 font-mono text-xs leading-relaxed text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
           </div>
 
-          <div>
-            <label htmlFor="profile-system-prompt" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
-              System Prompt (Editavel)
-            </label>
-            <textarea
-              id="profile-system-prompt"
-              rows={7}
-              required
-              maxLength={12000}
-              value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-              className={`w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-xs leading-relaxed text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5 md:grid-cols-4">
             <div>
-              <label htmlFor="profile-temperature" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-temperature"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Temperatura ({temperature.toFixed(2)})
               </label>
               <input
@@ -333,12 +352,15 @@ export const JarvisProfilePage: React.FC = () => {
                 required
                 value={temperature}
                 onChange={(e) => setTemperature(Number(e.target.value))}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div>
-              <label htmlFor="profile-max-tokens" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-max-tokens"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Max Output Tokens
               </label>
               <input
@@ -349,19 +371,22 @@ export const JarvisProfilePage: React.FC = () => {
                 required
                 value={maxOutputTokens}
                 onChange={(e) => setMaxOutputTokens(Number(e.target.value))}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div>
-              <label htmlFor="profile-complexity" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-complexity"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Complexidade Padrao
               </label>
               <select
                 id="profile-complexity"
                 value={defaultComplexity}
                 onChange={(e) => setDefaultComplexity(e.target.value as ComplexityLevel)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               >
                 {COMPLEXITIES.map((c) => (
                   <option key={c} value={c}>
@@ -372,22 +397,23 @@ export const JarvisProfilePage: React.FC = () => {
             </div>
 
             <div className="flex items-end">
-              <label className="inline-flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+              <label className="inline-flex w-full cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] hover:border-[var(--success)]/50">
                 <input
                   type="checkbox"
                   checked={sensitiveByDefault}
                   onChange={(e) => setSensitiveByDefault(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-600 bg-slate-900"
+                  className="h-4 w-4 accent-[var(--success)]"
                 />
-                <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                <Lock className="h-3.5 w-3.5 text-[var(--success)]" />
                 <span>Sensivel por padrao (Ollama)</span>
               </label>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <div className="md:col-span-2">
-              <label htmlFor="profile-tone" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-tone"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Tom / Estilo
               </label>
               <input
@@ -397,19 +423,22 @@ export const JarvisProfilePage: React.FC = () => {
                 maxLength={120}
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
             <div>
-              <label htmlFor="profile-verbosity" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-verbosity"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Verbosidade
               </label>
               <select
                 id="profile-verbosity"
                 value={verbosity}
                 onChange={(e) => setVerbosity(e.target.value as VerbosityLevel)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               >
                 {VERBOSITIES.map((v) => (
                   <option key={v.value} value={v.value}>
@@ -420,14 +449,17 @@ export const JarvisProfilePage: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="profile-sarcasm" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-sarcasm"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Sarcasmo
               </label>
               <select
                 id="profile-sarcasm"
                 value={sarcasmLevel}
                 onChange={(e) => setSarcasmLevel(e.target.value as SarcasmLevel)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               >
                 {SARCASM_LEVELS.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -436,11 +468,12 @@ export const JarvisProfilePage: React.FC = () => {
                 ))}
               </select>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
-              <label htmlFor="profile-addressing" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+              <label
+                htmlFor="profile-addressing"
+                className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+              >
                 Tratamento
               </label>
               <input
@@ -450,19 +483,22 @@ export const JarvisProfilePage: React.FC = () => {
                 maxLength={80}
                 value={addressing}
                 onChange={(e) => setAddressing(e.target.value)}
-                className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+                className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
               />
             </div>
 
-            <div className="md:col-span-2 flex items-end justify-end">
+            <div className="flex items-end justify-end md:col-span-3">
               {sensitiveByDefault && (
                 <StatusPill label="Modo Fail-Closed Local Ativo no Perfil" tone="emerald" />
               )}
             </div>
           </div>
 
-          <div>
-            <label htmlFor="profile-user-context" className="mb-1 block font-mono text-[11px] uppercase text-slate-400">
+          <div className="rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5">
+            <label
+              htmlFor="profile-user-context"
+              className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]"
+            >
               Ficha de Contexto (Atuacao Livre / Oportunidades / Cuidados / America/Cuiaba)
             </label>
             <textarea
@@ -472,19 +508,19 @@ export const JarvisProfilePage: React.FC = () => {
               maxLength={8000}
               value={userContext}
               onChange={(e) => setUserContext(e.target.value)}
-              className={`w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-xs leading-relaxed text-slate-100 focus:outline-none focus:ring-2 ${theme.ring}`}
+              className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 font-mono text-xs leading-relaxed text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
             />
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">
               Nao inclua senhas, tokens ou extratos nesta ficha caso use provedores externos (FREE_POOL).
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--card-border)] pt-3">
             <button
               type="button"
               onClick={() => void handleReset()}
               disabled={resetting || saving}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 font-mono text-xs text-slate-300 hover:border-slate-500 disabled:opacity-50"
+              className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] px-4 py-2 text-xs font-semibold text-[var(--muted-foreground)] hover:border-[var(--primary)] hover:text-[var(--foreground)] disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               {resetting ? "Restaurando..." : "Restaurar Padrao"}
@@ -493,7 +529,7 @@ export const JarvisProfilePage: React.FC = () => {
             <button
               type="submit"
               disabled={saving || resetting}
-              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2 font-mono text-xs font-semibold transition disabled:opacity-50 ${theme.buttonBg}`}
+              className={`font-hud inline-flex items-center gap-2 rounded-xl px-5 py-2 text-xs font-bold transition disabled:opacity-50 ${theme.buttonBg}`}
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? "Salvando..." : "Salvar Perfil"}
@@ -502,14 +538,13 @@ export const JarvisProfilePage: React.FC = () => {
         </form>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-200">
-              <Brain className={`h-4 w-4 ${theme.accent}`} />
-              <span>Aprendizado Continuo (`user_preferences`)</span>
-            </h3>
-            <span className="font-mono text-[11px] text-slate-400">{preferences.length} regra(s)</span>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="tilt-surface space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+            <h3 className="hud-card-title">Aprendizado Continuo (`user_preferences`)</h3>
+            <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+              {preferences.length} regra(s)
+            </span>
           </div>
 
           <form
@@ -533,7 +568,7 @@ export const JarvisProfilePage: React.FC = () => {
                 setError(err instanceof Error ? err.message : "Erro ao salvar preferencia.");
               }
             }}
-            className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
+            className="space-y-2 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3"
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input
@@ -542,7 +577,7 @@ export const JarvisProfilePage: React.FC = () => {
                 placeholder="ex: horario_foco"
                 value={newPrefKey}
                 onChange={(e) => setNewPrefKey(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)]/60"
               />
               <input
                 type="text"
@@ -550,7 +585,7 @@ export const JarvisProfilePage: React.FC = () => {
                 placeholder="ESTILO | OPERACIONAL"
                 value={newPrefCategory}
                 onChange={(e) => setNewPrefCategory(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)]/60"
               />
             </div>
             <input
@@ -559,20 +594,21 @@ export const JarvisProfilePage: React.FC = () => {
               placeholder="Prefere alertas de prazo pela manha e respostas diretas"
               value={newPrefValue}
               onChange={(e) => setNewPrefValue(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)]/60"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-300">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
                 <input
                   type="checkbox"
                   checked={newPrefSensitive}
                   onChange={(e) => setNewPrefSensitive(e.target.checked)}
+                  className="accent-[var(--success)]"
                 />
                 <span>Sensivel (somente local)</span>
               </label>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-3 py-1 font-mono text-[11px] font-semibold text-slate-950 hover:bg-cyan-400"
+                className={`font-hud inline-flex items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-semibold ${theme.buttonBg}`}
               >
                 <Plus className="h-3.5 w-3.5" />
                 Salvar Preferencia
@@ -581,24 +617,32 @@ export const JarvisProfilePage: React.FC = () => {
           </form>
 
           {preferences.length === 0 ? (
-            <p className="py-2 text-xs text-slate-500">Nenhuma preferencia aprendida ou cadastrada ainda.</p>
+            <p className="py-3 text-center text-xs text-[var(--muted-foreground)]">
+              Nenhuma preferencia aprendida ou cadastrada ainda.
+            </p>
           ) : (
             <ul className="space-y-2">
               {preferences.map((pref) => (
                 <li
                   key={pref.id}
-                  className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 text-xs"
+                  className="flow-card flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-2.5 text-xs"
                 >
                   <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-400">
-                      <span className="font-bold text-slate-200">{pref.prefKey}</span>
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[var(--muted-foreground)]">
+                      <span className="font-bold text-[var(--foreground)]">{pref.prefKey}</span>
                       <span>[{pref.category}]</span>
                       <span>{pref.source}</span>
                       <span>conf={pref.confidence.toFixed(2)}</span>
                       <span>x{pref.reinforcementCount}</span>
                       {pref.sensitive && <StatusPill label="SENSITIVE" tone="amber" />}
                     </div>
-                    <p className={pref.active ? "text-slate-200" : "line-through text-slate-500"}>
+                    <p
+                      className={
+                        pref.active
+                          ? "text-[var(--foreground)]"
+                          : "line-through text-[var(--muted-foreground)]"
+                      }
+                    >
                       {pref.prefValue}
                     </p>
                   </div>
@@ -606,7 +650,7 @@ export const JarvisProfilePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleTogglePreference(pref)}
-                      className="rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:border-slate-500"
+                      className="font-hud rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)] hover:border-[var(--primary)] hover:text-[var(--foreground)]"
                     >
                       {pref.active ? "Ativa" : "Inativa"}
                     </button>
@@ -614,7 +658,7 @@ export const JarvisProfilePage: React.FC = () => {
                       type="button"
                       aria-label={`Excluir preferencia ${pref.prefKey}`}
                       onClick={() => void handleDeletePreference(pref)}
-                      className="rounded border border-red-500/30 p-1 text-red-300 hover:bg-red-950/50"
+                      className="rounded-lg border border-[var(--error)]/35 p-1 text-[var(--error)] hover:bg-[var(--error)]/15"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -625,12 +669,9 @@ export const JarvisProfilePage: React.FC = () => {
           )}
         </section>
 
-        <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-200">
-              <Database className={`h-4 w-4 ${theme.accent}`} />
-              <span>Base RAG `pgvector` (`04-knowledge-base`)</span>
-            </h3>
+        <section className="tilt-surface space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+            <h3 className="hud-card-title">Base RAG `pgvector` (`04-knowledge-base`)</h3>
             <button
               type="button"
               disabled={ragBusy}
@@ -650,7 +691,7 @@ export const JarvisProfilePage: React.FC = () => {
                   setRagBusy(false);
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-200 hover:border-amber-400/50 disabled:opacity-50"
+              className="font-hud inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--content)] px-2.5 py-1 text-[11px] font-semibold text-[var(--muted-foreground)] hover:border-[var(--warning)] hover:text-[var(--warning)] disabled:opacity-50"
             >
               <RefreshCw className={`h-3 w-3 ${ragBusy ? "animate-spin" : ""}`} />
               <span>Reindexar Base</span>
@@ -658,9 +699,25 @@ export const JarvisProfilePage: React.FC = () => {
           </div>
 
           {ragStatus && (
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 font-mono text-[11px] text-slate-300">
-              Chunks: {ragStatus.totalChunks} · Arquivos: {ragStatus.distinctFiles} · Backend:{" "}
-              {ragStatus.postgresVectorEnabled ? "pgvector HNSW" : "H2/Fallback"}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-2.5">
+                <div className="font-hud text-[10px] uppercase text-[var(--muted-foreground)]">Chunks</div>
+                <div className="font-display text-lg font-bold text-[var(--primary)]">
+                  {ragStatus.totalChunks}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-2.5">
+                <div className="font-hud text-[10px] uppercase text-[var(--muted-foreground)]">Arquivos</div>
+                <div className="font-display text-lg font-bold text-[var(--foreground)]">
+                  {ragStatus.distinctFiles}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-2.5">
+                <div className="font-hud text-[10px] uppercase text-[var(--muted-foreground)]">Backend</div>
+                <div className="truncate font-mono text-xs font-bold text-[var(--success)]">
+                  {ragStatus.postgresVectorEnabled ? "pgvector HNSW" : "H2/Fallback"}
+                </div>
+              </div>
             </div>
           )}
 
@@ -687,12 +744,12 @@ export const JarvisProfilePage: React.FC = () => {
               placeholder="Buscar conhecimento em 04-knowledge-base..."
               value={ragQuery}
               onChange={(e) => setRagQuery(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+              className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)]/60 focus:border-[var(--warning)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={ragBusy || !ragQuery.trim()}
-              className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+              className="font-hud inline-flex items-center gap-1 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/15 px-3 py-1.5 text-[11px] font-semibold text-[var(--warning)] hover:bg-[var(--warning)]/25 disabled:opacity-50"
             >
               <Search className="h-3.5 w-3.5" />
               Buscar
@@ -704,15 +761,15 @@ export const JarvisProfilePage: React.FC = () => {
               {ragMatches.map((m) => (
                 <li
                   key={`${m.id}-${m.chunkIndex}`}
-                  className="rounded-xl border border-slate-800 bg-slate-950/80 p-2.5 text-xs"
+                  className="flow-card rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3 text-xs"
                 >
-                  <div className="flex items-center justify-between font-mono text-[10px] text-amber-300">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-[var(--warning)]">
                     <span>
                       [{m.pillar}] {m.filePath}#{m.chunkIndex}
                     </span>
                     <span>sim={m.similarity.toFixed(2)}</span>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-slate-300">{m.contentChunk}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-[var(--foreground)]">{m.contentChunk}</p>
                 </li>
               ))}
             </ul>
