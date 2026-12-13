@@ -31,13 +31,19 @@ function Invoke-QuietNative {
 function Stop-HudPort5173 {
     $conns = Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue
     if (-not $conns) { return }
+    $isHudHttp = $false
+    try {
+        $resp = Invoke-WebRequest -Uri "http://127.0.0.1:5173/" -UseBasicParsing -TimeoutSec 1 -ErrorAction Stop
+        $isHudHttp = ([string]$resp.Content) -match "J\.A\.R\.V\.I\.S\. // ULTRON // VISAO"
+    } catch {}
     $pids = $conns | Select-Object -ExpandProperty OwningProcess -Unique
     foreach ($procId in $pids) {
         if (-not $procId) { continue }
         $procInfo = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
         $cmdLine = if ($procInfo) { [string]$procInfo.CommandLine } else { "" }
         $procName = if ($procInfo) { [string]$procInfo.Name } else { "" }
-        if ($procName -match "node" -and ($cmdLine -match "vite" -or $cmdLine -match "JARVIS-ULTRO-VISAO")) {
+        $isOurHud = ($cmdLine -match "vite" -or $cmdLine -match "JARVIS-ULTRO-VISAO") -or ([string]::IsNullOrWhiteSpace($cmdLine) -and $isHudHttp)
+        if ($procName -match "node" -and $isOurHud) {
             Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         }
     }

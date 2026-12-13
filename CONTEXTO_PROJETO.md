@@ -152,4 +152,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
 - **Problemas e bloqueios:**
   - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` e comandos carregando `.env` real ficam com o usuário pela Regra 2 / sandbox TLS.
-- **Ultimo commit:** `22b1699` (commit anterior na `sprint/6-jarvis-brain-v5`)
+- **Ultimo commit:** `615c054` (commit anterior na `sprint/6-jarvis-brain-v5`)
