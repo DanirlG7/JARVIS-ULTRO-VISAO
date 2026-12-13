@@ -19,6 +19,7 @@ describe("02-web-hud Sprint 5B", () => {
     vi.restoreAllMocks();
     clearStoredSession();
     window.sessionStorage.clear();
+    window.localStorage.clear();
   });
 
   it("exibe estado nucleo offline quando /api/health falha e permite reconexao", async () => {
@@ -120,7 +121,7 @@ describe("02-web-hud Sprint 5B", () => {
     await user.click(screen.getByRole("button", { name: /Entrar no HUD/i }));
 
     expect(await screen.findByText(/Canal Direto \/\/ JARVIS/i)).toBeInTheDocument();
-    expect(window.sessionStorage.getItem("ultron_hud_session_v1")).toContain("jwt-token-test-123");
+    expect(window.localStorage.getItem("ultron_hud_session_v1")).toContain("jwt-token-test-123");
 
     // Troca tema para ULTRON
     await user.click(screen.getByRole("button", { name: "ULTRON" }));
@@ -945,5 +946,70 @@ describe("02-web-hud Sprint 5B", () => {
       taskType: "FILE_JANITOR",
       payload: { target_dir: "C:\\Docs", dry_run: true },
     });
+  });
+
+  it("reabre direto no chat com JWT persistido no localStorage e respeita sessionStorage quando desmarcado", async () => {
+    window.localStorage.setItem(
+      "ultron_hud_session_v1",
+      JSON.stringify({ token: "jwt-remembered-1", username: "daniel", expiresAtMs: Date.now() + 3600_000 })
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/auth/login")) {
+        return jsonResponse({
+          token: "jwt-session-only",
+          tokenType: "Bearer",
+          expiresInSeconds: 3600,
+          username: "daniel",
+        });
+      }
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [],
+          serverTimeCuiaba: "2026-12-13T13:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/inbox")) return jsonResponse([]);
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/radar")) {
+        return jsonResponse({
+          generatedAt: "2026-12-13T13:00:00Z",
+          criticalCount: 0,
+          highCount: 0,
+          warningCount: 0,
+          pcOnline: true,
+          pcState: "ACTIVE",
+          alerts: [],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Entra direto no chat sem passar pela tela de senha
+    expect(await screen.findByText(/Canal Direto \/\/ JARVIS/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Entrar no HUD/i })).not.toBeInTheDocument();
+
+    // Sair limpa localStorage e volta para tela de login
+    await user.click(screen.getByRole("button", { name: /Sair/i }));
+    expect(await screen.findByRole("button", { name: /Entrar no HUD/i })).toBeInTheDocument();
+    expect(window.localStorage.getItem("ultron_hud_session_v1")).toBeNull();
+
+    // Desmarcar Manter conectado grava apenas em sessionStorage
+    await user.click(screen.getByLabelText(/Manter conectado neste PC/i));
+    await user.type(screen.getByLabelText(/Operador/i), "daniel");
+    await user.type(screen.getByLabelText(/Senha/i), "SenhaSegura#2026");
+    await user.click(screen.getByRole("button", { name: /Entrar no HUD/i }));
+
+    expect(await screen.findByText(/Canal Direto \/\/ JARVIS/i)).toBeInTheDocument();
+    expect(window.sessionStorage.getItem("ultron_hud_session_v1")).toContain("jwt-session-only");
+    expect(window.localStorage.getItem("ultron_hud_session_v1")).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ export const LoginPage: React.FC = () => {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setSubmitting(true);
     try {
-      await login(username.trim(), password);
+      await login(username.trim(), password, rememberMe);
     } catch (err) {
       if (err instanceof CoreOfflineError) {
         setError("Nucleo offline: verifique se o container 01-cloud-core esta ativo em 127.0.0.1:8080.");
@@ -181,6 +182,16 @@ export const LoginPage: React.FC = () => {
             />
           </div>
 
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--content)] px-3 py-2 text-xs text-[var(--foreground)] hover:border-[var(--primary)]/50">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4 accent-[var(--primary)]"
+            />
+            <span>Manter conectado neste PC (salvar token local)</span>
+          </label>
+
           <button
             type="submit"
             disabled={submitting || lockSeconds > 0 || !username.trim() || !password}
@@ -198,7 +209,7 @@ export const LoginPage: React.FC = () => {
         <div className="mt-5 flex items-center justify-between border-t border-[var(--card-border)] pt-4 font-mono text-[11px] text-[var(--muted-foreground)]">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" />
-            JWT HS256 (sessionStorage)
+            JWT HS256 ({rememberMe ? "localStorage" : "sessionStorage"})
           </span>
           <span>localhost + proxy Vite</span>
         </div>

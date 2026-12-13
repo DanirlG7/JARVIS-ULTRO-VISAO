@@ -14,7 +14,7 @@ type AuthContextValue = {
   session: StoredSession | null;
   coreStatus: CoreStatus;
   initializing: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, rememberMe?: boolean) => Promise<void>;
   logout: () => void;
   refreshHealth: () => Promise<boolean>;
   handleApiError: (err: unknown) => void;
@@ -103,9 +103,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [refreshHealth]);
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, rememberMe = true) => {
     try {
-      const nextSession = await hudApi.login(username, password);
+      const nextSession = await hudApi.login(username, password, rememberMe);
       setCoreStatus("online");
       setSession(nextSession);
     } catch (err) {

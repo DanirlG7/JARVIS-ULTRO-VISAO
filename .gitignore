@@ -20,6 +20,10 @@ rclone.conf
 # Backups e dumps de banco
 backups/
 *.sql.gz
+*.db
+*.sqlite
+*.sqlite3
+jarvis-pc-monitor/data/
 
 # Dependencias e builds
 **/node_modules/

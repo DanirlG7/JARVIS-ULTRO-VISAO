@@ -507,6 +507,31 @@ export interface StoredSession {
 
 let inMemorySession: StoredSession | null = null;
 
+function readValidSessionFrom(storage: Storage | undefined): StoredSession | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    if (
+      typeof parsed.token === "string" &&
+      parsed.token.length > 0 &&
+      typeof parsed.username === "string" &&
+      typeof parsed.expiresAtMs === "number" &&
+      Date.now() < parsed.expiresAtMs
+    ) {
+      return {
+        token: parsed.token,
+        username: parsed.username,
+        expiresAtMs: parsed.expiresAtMs,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function getStoredSession(): StoredSession | null {
   if (inMemorySession) {
     if (Date.now() < inMemorySession.expiresAtMs) {
@@ -516,35 +541,25 @@ export function getStoredSession(): StoredSession | null {
     return null;
   }
 
-  try {
-    const raw = window.sessionStorage.getItem(SESSION_KEY);
-    if (!raw) {
-      return null;
-    }
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
-    if (
-      typeof parsed.token === "string" &&
-      parsed.token.length > 0 &&
-      typeof parsed.username === "string" &&
-      typeof parsed.expiresAtMs === "number" &&
-      Date.now() < parsed.expiresAtMs
-    ) {
-      inMemorySession = {
-        token: parsed.token,
-        username: parsed.username,
-        expiresAtMs: parsed.expiresAtMs,
-      };
-      return inMemorySession;
-    }
-    clearStoredSession();
-    return null;
-  } catch {
-    clearStoredSession();
-    return null;
+  const fromSession =
+    typeof window !== "undefined" ? readValidSessionFrom(window.sessionStorage) : null;
+  if (fromSession) {
+    inMemorySession = fromSession;
+    return fromSession;
   }
+
+  const fromLocal =
+    typeof window !== "undefined" ? readValidSessionFrom(window.localStorage) : null;
+  if (fromLocal) {
+    inMemorySession = fromLocal;
+    return fromLocal;
+  }
+
+  clearStoredSession();
+  return null;
 }
 
-export function setStoredSession(login: LoginResponse): StoredSession {
+export function setStoredSession(login: LoginResponse, rememberMe = true): StoredSession {
   const ttlMs = Math.max(60, login.expiresInSeconds || 3600) * 1000;
   const session: StoredSession = {
     token: login.token,
@@ -552,10 +567,17 @@ export function setStoredSession(login: LoginResponse): StoredSession {
     expiresAtMs: Date.now() + ttlMs,
   };
   inMemorySession = session;
+  const serialized = JSON.stringify(session);
   try {
-    window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    if (rememberMe) {
+      window.localStorage?.setItem(SESSION_KEY, serialized);
+      window.sessionStorage?.removeItem(SESSION_KEY);
+    } else {
+      window.sessionStorage?.setItem(SESSION_KEY, serialized);
+      window.localStorage?.removeItem(SESSION_KEY);
+    }
   } catch {
-    // fallback silencioso se sessionStorage estiver restrito; token segue em memoria
+    // fallback silencioso se storage estiver restrito; token segue em memoria
   }
   return session;
 }
@@ -564,6 +586,11 @@ export function clearStoredSession(): void {
   inMemorySession = null;
   try {
     window.sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // noop
+  }
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
   } catch {
     // noop
   }
@@ -702,13 +729,13 @@ export const hudApi = {
     }
   },
 
-  async login(username: string, password: string): Promise<StoredSession> {
+  async login(username: string, password: string, rememberMe = true): Promise<StoredSession> {
     const data = await request<LoginResponse>("/api/auth/login", {
       method: "POST",
       auth: false,
       body: { username, password },
     });
-    return setStoredSession(data);
+    return setStoredSession(data, rememberMe);
   },
 
   me(signal?: AbortSignal): Promise<AuthMeResponse> {
