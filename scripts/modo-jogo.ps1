@@ -4,6 +4,7 @@ param(
     [ValidateSet("Jogo", "Trabalho", "Status")]
     [string]$Mode = "Status",
     [switch]$KeepDockerDesktop,
+    [switch]$Build,
     [switch]$WithHudPreview
 )
 
@@ -120,8 +121,13 @@ if ($Mode -eq "Trabalho") {
 
     Push-Location $RepoRoot
     try {
-        Write-Host "[Modo Trabalho] Subindo nucleo e banco com limites B1 enxutos..."
-        & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d
+        if ($Build) {
+            Write-Host "[Modo Trabalho] Compilando e subindo nucleo/banco com limites B1 enxutos..."
+            & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d --build
+        } else {
+            Write-Host "[Modo Trabalho] Subindo nucleo e banco com limites B1 enxutos..."
+            & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d
+        }
         if ($LASTEXITCODE -ne 0) {
             throw "Falha ao subir docker compose B1."
         }
@@ -129,6 +135,8 @@ if ($Mode -eq "Trabalho") {
         Pop-Location
     }
 
+    Stop-ScheduledTask -TaskName "UltronWorker" -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
     Start-ScheduledTask -TaskName "UltronWorker" -ErrorAction SilentlyContinue
 
     for ($i = 0; $i -lt 20; $i++) {
@@ -147,12 +155,12 @@ if ($Mode -eq "Trabalho") {
         $distDir = Join-Path $hudDir "dist"
         Push-Location $hudDir
         try {
-            if (-not (Test-Path $distDir)) {
+            if ($Build -or -not (Test-Path $distDir)) {
                 Write-Host "[HUD] Compilando build estatico leve..."
                 npm run build
             }
             Write-Host "[HUD] Servindo build estatico leve em http://127.0.0.1:5173/ (Ctrl+C para fechar)..."
-            npx vite preview --host 127.0.0.1 --port 5173
+            npx vite preview --host 127.0.0.1 --port 5173 --open
         } finally {
             Pop-Location
         }

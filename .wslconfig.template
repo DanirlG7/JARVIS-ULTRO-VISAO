@@ -1,8 +1,9 @@
 # Copiar para C:\Users\<usuario>\.wslconfig e reiniciar WSL (wsl --shutdown)
-# Dimensionado para PC 16 GB (Plano B1 / ADR-020): teto de 2 GB para picos sob estresse + autoMemoryReclaim
+# Dimensionado para PC 16 GB (Plano B1 / ADR-020): teto de 1.5 GB para containers (896 MB max) + buffer Linux + reclaim
 [wsl2]
-memory=2GB
+memory=1536MB
 processors=2
 swap=1GB
 localhostForwarding=true
 autoMemoryReclaim=gradual
+pageReporting=true

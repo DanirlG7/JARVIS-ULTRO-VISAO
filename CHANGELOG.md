@@ -5,12 +5,12 @@ Todas as mudanças relevantes e entregas deste projeto serão documentadas neste
 ## [0.12.3] - 2026-12-13
 ### Otimizado / Adicionado (Desempenho Adaptativo B1 e Modo Jogo — `sprint/6-jarvis-brain-v5`, `ADR-020`)
 - **Memória e VM (`C:\Users\danie\.wslconfig`, `.wslconfig.template`, `docker-compose.pc.yml`, `application.yml`):**
-  - WSL2 reduzido de `4 GB` / `4` vCPUs para `memory=2GB`, `processors=2`, `swap=1GB` com `autoMemoryReclaim=gradual` (devolve RAM ociosa ao Windows automaticamente).
+  - WSL2 reduzido de `4 GB` / `4` vCPUs para `memory=1536MB`, `processors=2`, `swap=1GB`, `autoMemoryReclaim=gradual` e `pageReporting=true` (devolve RAM ociosa ao Windows automaticamente mantendo folga sobre os `896 MB` máximos dos containers).
   - `docker-compose.pc.yml` limita `postgres` (`mem_limit: 256m`, `shared_buffers=64MB`, `max_connections=20`) e `cloud-core` (`mem_limit: 640m`, `-Xms128m -Xmx448m -XX:MaxMetaspaceSize=160m`, Tomcat `24` threads, Hikari `6` conexões); `UrgencyRadarJob.java` pula varreduras periódicas quando Telegram não está configurado.
 - **Governador Adaptativo e IA Local Sob Demanda (`03-local-worker`):**
-  - `resource_governor.py` acelera varredura para `2s`, amplia `GAME_EXES`, detecta aplicações em **tela cheia** exclusiva/*borderless*, adiciona histerese pós-jogo de `45s` (`GAME_COOLDOWN_SECONDS`), adiciona `antigravity.exe`/`cursor.exe` em `IDES` e aplica guarda `LOW_RAM` (`WORKER_LOW_RAM_MB=1800`) pausando tarefas pesadas automáticas de fila em `IDLE`.
+  - `resource_governor.py` acelera varredura para `2s`, amplia `GAME_EXES` apenas com jogos reais (sem *launchers* residentes como `upc.exe`), detecta aplicações em **tela cheia** exclusiva/*borderless*, adiciona histerese pós-jogo de `45s` (`GAME_COOLDOWN_SECONDS`), adiciona `antigravity.exe`/`cursor.exe` em `IDES` e aplica guarda `LOW_RAM` (`WORKER_LOW_RAM_MB=1800`) pausando tarefas pesadas automáticas de fila em `IDLE`.
   - `ollama_proxy.py` usa `keep_alive` dinâmico em `/api/generate` (`60s` padrão; `20s` sob pressão de RAM); `rag_indexer.py` descarrega embedding (`keep_alive: 0`) após indexar; `GET /state` expõe telemetria de RAM/cooldown/keep_alive preservando `/health`.
-- **Alternância e Limpeza:** criado `scripts/modo-jogo.ps1` (`-Mode Jogo | Trabalho | Status` + `-WithHudPreview`) e removido o modelo exploratório `qwen3:8b` (`5,2 GB` livres no disco).
+- **Alternância e Limpeza:** criado `scripts/modo-jogo.ps1` (`-Mode Jogo | Trabalho | Status`, `-Build`, `-WithHudPreview` abrindo automático `--open`) e removido o modelo exploratório `qwen3:8b` (`5,2 GB` livres no disco).
 - **Verificação:** `docker compose --env-file .env.example config --services` OK (`postgres`, `cloud-core`), `03-local-worker` (**`35/35` pytest**), `02-web-hud` (**`tsc -b && vite build`** + **`8/8` Vitest**) e `01-cloud-core` (**`114/114` Java** em `.\mvnw.cmd -o clean package`).
 
 ## [0.12.2] - 2026-12-11

@@ -11,7 +11,7 @@ import requests
 
 OLLAMA = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 DEFAULT_GAME_EXES = (
-    "cs2.exe,grb.exe,grb_vulkan.exe,grw.exe,ghostrecon.exe,upc.exe,ubisoftconnect.exe,"
+    "cs2.exe,grb.exe,grb_vulkan.exe,grw.exe,ghostrecon.exe,"
     "bf2042.exe,gta5.exe,valorant.exe,cod.exe,r5apex.exe,eldenring.exe,cyberpunk2077.exe,rdr2.exe"
 )
 GAMES = {

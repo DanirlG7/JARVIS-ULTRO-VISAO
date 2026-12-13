@@ -37,8 +37,11 @@ def test_detect_state_work_and_active(monkeypatch):
     monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["antigravity.exe"]))
     assert gov.detect_state() == "WORK"
 
-    monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["explorer.exe"]))
+    monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["explorer.exe", "upc.exe"]))
     assert gov.detect_state() == "ACTIVE"
+
+    monkeypatch.setattr(gov.psutil, "process_iter", lambda attrs: _fake_procs(["explorer.exe", "grb_vulkan.exe"]))
+    assert gov.detect_state() == "GAMING"
 
 
 def test_unload_all_models_handles_generative_and_embedding(monkeypatch):
