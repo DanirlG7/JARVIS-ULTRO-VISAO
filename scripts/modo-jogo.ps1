@@ -1,4 +1,4 @@
-# scripts/modo-jogo.ps1
+﻿# scripts/modo-jogo.ps1
 # Alterna o PC entre Modo Jogo (0 MB do projeto na RAM/VRAM), Modo Trabalho (motor enxuto B1) e Status.
 param(
     [ValidateSet("Jogo", "Trabalho", "Status")]
@@ -11,11 +11,36 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $EnvFile = Join-Path $RepoRoot ".env"
-$EnvExample = Join-Path $RepoRoot ".env.example"
 
 function Get-FreeRamGb {
     $os = Get-CimInstance Win32_OperatingSystem
     return [math]::Round($os.FreePhysicalMemory / 1MB, 2)
+}
+
+function Invoke-QuietNative {
+    param([scriptblock]$Action)
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Action 2>&1 | Out-Null
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+}
+
+function Stop-HudPort5173 {
+    $conns = Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue
+    if (-not $conns) { return }
+    $pids = $conns | Select-Object -ExpandProperty OwningProcess -Unique
+    foreach ($procId in $pids) {
+        if (-not $procId) { continue }
+        $procInfo = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
+        $cmdLine = if ($procInfo) { [string]$procInfo.CommandLine } else { "" }
+        $procName = if ($procInfo) { [string]$procInfo.Name } else { "" }
+        if ($procName -match "node" -and ($cmdLine -match "vite" -or $cmdLine -match "JARVIS-ULTRO-VISAO")) {
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 function Stop-LoadedOllamaModels {
@@ -28,7 +53,7 @@ function Stop-LoadedOllamaModels {
                 $name = $m.name
                 if (-not $name) { $name = $m.model }
                 if ($name) {
-                    & $ollamaCmd.Source stop $name 2>$null | Out-Null
+                    Invoke-QuietNative { & $ollamaCmd.Source stop $name }
                 }
             }
         }
@@ -53,12 +78,14 @@ function Show-Status {
     } catch {}
     $vmmem = Get-Process -Name "vmmemWSL" -ErrorAction SilentlyContinue
     $wslMb = if ($vmmem) { [math]::Round(($vmmem | Measure-Object WorkingSet64 -Sum).Sum / 1MB, 1) } else { 0 }
+    $hudListen = [bool](Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue)
 
     Write-Host "=== J.A.R.V.I.S. // STATUS MOTOR PC ==="
     Write-Host "RAM livre Windows : $freeGb GB"
     Write-Host "WSL2 (vmmemWSL)   : $wslMb MB"
     Write-Host "ultron-core (8080): $(if ($coreUp) { 'ONLINE' } else { 'OFFLINE' })"
     Write-Host "UltronWorker(8000): $workerState (Tarefa: $taskState)"
+    Write-Host "HUD Web (5173)    : $(if ($hudListen) { 'ONLINE' } else { 'OFFLINE' })"
 }
 
 if ($Mode -eq "Status") {
@@ -67,28 +94,23 @@ if ($Mode -eq "Status") {
 }
 
 if ($Mode -eq "Jogo") {
-    Write-Host "[Modo Jogo] Encerrando tarefas de IA e liberando RAM/VRAM..."
+    Write-Host "[Modo Jogo] Encerrando HUD, worker, IA local, Docker e WSL2..."
+    Stop-HudPort5173
     Stop-ScheduledTask -TaskName "UltronWorker" -ErrorAction SilentlyContinue
     Stop-LoadedOllamaModels
 
-    $composeEnv = if (Test-Path $EnvFile) { $EnvFile } else { $EnvExample }
     $dockerCmd = Get-Command docker -ErrorAction SilentlyContinue
     if ($dockerCmd) {
         cmd /c "docker info >nul 2>nul"
         if ($LASTEXITCODE -eq 0) {
-            Push-Location $RepoRoot
-            try {
-                & $dockerCmd.Source compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $composeEnv stop 2>$null | Out-Null
-            } finally {
-                Pop-Location
-            }
+            Invoke-QuietNative { & $dockerCmd.Source stop ultron-core ultron-db }
         }
     }
 
     if (-not $KeepDockerDesktop) {
         Get-Process -Name "Docker Desktop","com.docker.backend" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 2
-        & wsl.exe --shutdown 2>$null | Out-Null
+        Invoke-QuietNative { & wsl.exe --shutdown }
     }
 
     Write-Host "[Modo Jogo] Concluido. RAM livre agora: $(Get-FreeRamGb) GB"
@@ -121,15 +143,22 @@ if ($Mode -eq "Trabalho") {
 
     Push-Location $RepoRoot
     try {
-        if ($Build) {
-            Write-Host "[Modo Trabalho] Compilando e subindo nucleo/banco com limites B1 enxutos..."
-            & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d --build
-        } else {
-            Write-Host "[Modo Trabalho] Subindo nucleo e banco com limites B1 enxutos..."
-            & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d
+        $prevPref = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            if ($Build) {
+                Write-Host "[Modo Trabalho] Compilando e subindo nucleo/banco com limites B1 enxutos..."
+                & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d --build
+            } else {
+                Write-Host "[Modo Trabalho] Subindo nucleo e banco com limites B1 enxutos..."
+                & docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file $EnvFile up -d
+            }
+            $composeCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevPref
         }
-        if ($LASTEXITCODE -ne 0) {
-            throw "Falha ao subir docker compose B1."
+        if ($composeCode -ne 0) {
+            throw "Falha ao subir docker compose B1 (codigo $composeCode)."
         }
     } finally {
         Pop-Location
@@ -153,6 +182,16 @@ if ($Mode -eq "Trabalho") {
     if ($WithHudPreview) {
         $hudDir = Join-Path $RepoRoot "02-web-hud"
         $distDir = Join-Path $hudDir "dist"
+        $alreadyListening = [bool](Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue)
+        if ($alreadyListening -and -not $Build) {
+            Write-Host "[HUD] Ja ativo em http://127.0.0.1:5173/ — abrindo navegador..."
+            Start-Process "http://127.0.0.1:5173/"
+            exit 0
+        }
+        if ($alreadyListening) {
+            Stop-HudPort5173
+            Start-Sleep -Milliseconds 500
+        }
         Push-Location $hudDir
         try {
             if ($Build -or -not (Test-Path $distDir)) {

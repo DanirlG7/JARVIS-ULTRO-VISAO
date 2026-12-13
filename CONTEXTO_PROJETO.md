@@ -134,17 +134,16 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-020: Tuning de RAM Plano B1 (`WSL2` `1536 MB` + `autoMemoryReclaim=gradual` + `pageReporting=true`, `postgres` `256m`, `cloud-core` `640m`/`-Xmx448m`, Tomcat/Hikari enxutos, `UrgencyRadarJob` sob demanda), governador adaptativo `2s` + fullscreen + cooldown `45s` + guarda `LOW_RAM` + `keep_alive` dinâmico (`60s`/`20s`) sem *launchers* no `GAME_EXES`, `scripts/modo-jogo.ps1` (`-Build`/`-WithHudPreview`) e limpeza de `qwen3:8b`.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 13/12/2026 - Antigravity (otimização de RAM/desempenho adaptativo e correção `upc.exe` sobre `1e35ab4` na branch `sprint/6-jarvis-brain-v5`) -> próximo: **Executar `.\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview` para aplicar a nova imagem `ultron-core` (`1e35ab4+`) e o WSL2 `1536MB`, testar HUD e mergear na `main`.**
-- **Sprint atual:** `Sprint 6 — Etapa (2B) Cérebro V5, Travas e Motor Adaptativo B1` **IMPLEMENTADA E VERIFICADA NAS SUÍTES LOCAIS `[x]`** (branch `sprint/6-jarvis-brain-v5`; aguardando `--build` ao vivo e merge na `main`).
+- **Data / IA:** 13/12/2026 - Antigravity (correção `NativeCommandError`/porta `5173` no `modo-jogo.ps1` sobre `22b1699` na `sprint/6-jarvis-brain-v5`) -> próximo: **Executar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -WithHudPreview` para aplicar `.wslconfig=1536MB`, validar HUD e fazer merge na `main`.**
+- **Sprint atual:** `Sprint 6 — Etapa (2B) Cérebro V5, Travas e Motor Adaptativo B1` **VALIDADA AO VIVO NO `ultron-core`/`UltronWorker` `[x]`** (imagem `ultron-core` compilada e rodando em `323.3 MiB`, `ultron-db` em `43.11 MiB`, `UltronWorker` em `WORK`, HUD `dist/` compilado; faltando só recarregar `.wslconfig` `1536MB` via `-Mode Jogo` -> `-Mode Trabalho` e merge na `main`).
 - **Concluido nesta sessao:**
-  - Medido ao vivo `docker stats`: `ultron-core` (`314.3 MiB / 640 MiB`) + `ultron-db` (`37.25 MiB / 256 MiB`) = **`351 MiB`**, e diagnosticado falso `GAMING` causado pelo processo residente `upc.exe` (Ubisoft Connect em bandeja).
-  - Removidos *launchers* (`upc.exe`, `ubisoftconnect.exe`) de `DEFAULT_GAME_EXES` e `.env.example`, baixado `.wslconfig` para **`memory=1536MB`** + `pageReporting=true` + `autoMemoryReclaim=gradual`, e adicionado `-Build` + `--open` ao `scripts/modo-jogo.ps1`.
+  - Validado `--build` ao vivo do `ultron-core` (`Flyway` validou 6 migrations em `PostgreSQL 16.16`, `Started Application in 6.03 seconds`, `ultron-core` `323.3 MiB / 640 MiB`, `ultron-db` `43.11 MiB / 256 MiB`, `UltronWorker` `WORK`).
+  - Corrigido `scripts/modo-jogo.ps1` para PowerShell 5.1: encapsulada chamada nativa (`Invoke-QuietNative`) evitando `NativeCommandError` ao parar containers/WSL2, encerramento direto `docker stop ultron-core ultron-db` (sem ler `.env`), limpeza de `vite` na porta `5173` em `-Mode Jogo` e reaproveitamento/restart limpo da `5173` em `-WithHudPreview`.
 - **Achados e pontos de atencao (Regra 6):**
-  - **Rebuild pendente do `ultron-core`:** o container subiu inicialmente com imagem anterior (`11/12/2026`); rodar `-Mode Trabalho -Build` recompila `ultron-core` com `UrgencyRadarJob`/Tomcat/Hikari/V5 e aplica `memory=1536MB` após próximo reinício WSL (`-Mode Jogo` depois `-Mode Trabalho -Build`).
+  - **`.wslconfig=1536MB` entra na próxima reinicialização do WSL2:** como o `-Mode Jogo` anterior abortou antes do `wsl --shutdown`, `vmmemWSL` seguiu no boot antigo de `2027 MB`; rodar `-Mode Jogo` e depois `-Mode Trabalho` aplica os `1536 MB`.
   - **Console visível no `UltronWorker` e Voz TTS:** seguem para a **Etapa (3) — App PC Desktop em 2º plano** (`systray` + Windows Toast + Voz).
 - **Proximo passo exato:**
-  1. Rodar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview` no PowerShell para aplicar `.wslconfig=1536MB`, compilar nova imagem do `ultron-core` e abrir o HUD em `http://127.0.0.1:5173/`.
-  2. Fazer `git push origin sprint/6-jarvis-brain-v5` e, após teste rápido no HUD, merge `--no-ff` na `main` antes da **Etapa (3)**.
+  1. Rodar `.\scripts\modo-jogo.ps1 -Mode Jogo; .\scripts\modo-jogo.ps1 -Mode Trabalho -WithHudPreview`, conferir no HUD e depois fazer `git merge --no-ff sprint/6-jarvis-brain-v5` na `main` + `git push origin main` antes de abrir a **Etapa (3)**.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
   - `.\scripts\modo-jogo.ps1 -Mode Status; docker stats --no-stream ultron-core ultron-db`
@@ -153,4 +152,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
 - **Problemas e bloqueios:**
   - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); `git push` e comandos carregando `.env` real ficam com o usuário pela Regra 2 / sandbox TLS.
-- **Ultimo commit:** `1e35ab4` (commit anterior de tuning na `sprint/6-jarvis-brain-v5`)
+- **Ultimo commit:** `22b1699` (commit anterior na `sprint/6-jarvis-brain-v5`)
