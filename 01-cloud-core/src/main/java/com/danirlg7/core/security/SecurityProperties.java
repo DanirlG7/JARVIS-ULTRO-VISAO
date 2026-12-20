@@ -13,6 +13,7 @@ public class SecurityProperties {
     private String adminUser = "";
     private String adminPasswordHash = "";
     private String workerApiKey = "";
+    private String cronSecret = "";
     private List<String> corsAllowedOrigins = new ArrayList<>();
     private RateLimit rateLimit = new RateLimit();
 
@@ -54,6 +55,14 @@ public class SecurityProperties {
 
     public void setWorkerApiKey(String workerApiKey) {
         this.workerApiKey = workerApiKey;
+    }
+
+    public String getCronSecret() {
+        return cronSecret;
+    }
+
+    public void setCronSecret(String cronSecret) {
+        this.cronSecret = cronSecret != null ? cronSecret : "";
     }
 
     public List<String> getCorsAllowedOrigins() {

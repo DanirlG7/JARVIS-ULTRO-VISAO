@@ -29,14 +29,64 @@ public class TelegramClient {
     ) {
     }
 
-    public record TelegramUpdate(
-            long updateId,
-            TelegramMessage message
+    public record TelegramCallbackQuery(
+            String id,
+            String chatId,
+            Long senderId,
+            String data
     ) {
     }
 
+    public record TelegramUpdate(
+            long updateId,
+            TelegramMessage message,
+            TelegramCallbackQuery callbackQuery
+    ) {
+        public TelegramUpdate(long updateId, TelegramMessage message) {
+            this(updateId, message, null);
+        }
+    }
+
+    public record InlineButton(
+            String text,
+            String url,
+            String callbackData
+    ) {
+        public static final int MAX_CALLBACK_DATA_BYTES = 64;
+
+        public InlineButton {
+            if (text == null || text.isBlank()) {
+                throw new IllegalArgumentException("Texto do botao Telegram obrigatorio");
+            }
+            boolean hasUrl = url != null && !url.isBlank();
+            boolean hasCb = callbackData != null && !callbackData.isBlank();
+            if (hasUrl == hasCb) {
+                throw new IllegalArgumentException("Botao Telegram exige exatamente um entre url ou callbackData");
+            }
+            if (hasCb && callbackData.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_CALLBACK_DATA_BYTES) {
+                throw new IllegalArgumentException("callback_data excede limite de " + MAX_CALLBACK_DATA_BYTES + " bytes (trava 15)");
+            }
+        }
+
+        public static InlineButton urlButton(String text, String url) {
+            return new InlineButton(text, url, null);
+        }
+
+        public static InlineButton callbackButton(String text, String callbackData) {
+            return new InlineButton(text, null, callbackData);
+        }
+
+        Map<String, Object> toTelegramMap() {
+            if (url != null && !url.isBlank()) {
+                return Map.of("text", text, "url", url);
+            }
+            return Map.of("text", text, "callback_data", callbackData);
+        }
+    }
+
     private static final Logger log = LoggerFactory.getLogger(TelegramClient.class);
-    private static final List<String> ALLOWED_UPDATES = List.of("message");
+    private static final List<String> ALLOWED_UPDATES = List.of("message", "callback_query");
+    private static final int TELEGRAM_HARD_LIMIT = 4096;
 
     private final TelegramProperties properties;
     private final RestClient sendRestClient;
@@ -60,15 +110,7 @@ public class TelegramClient {
     }
 
     public void sendMessage(String chatId, String text) {
-        if (!properties.hasValidToken()) {
-            throw new TelegramClientException("TELEGRAM_BOT_TOKEN nao configurado", 503, false);
-        }
-        if (!TelegramProperties.isValidChatIdFormat(chatId)) {
-            throw new TelegramClientException("TELEGRAM_CHAT_ID invalido", 400, false);
-        }
-        if (text == null || text.isBlank()) {
-            throw new TelegramClientException("Mensagem vazia para envio ao Telegram", 400, false);
-        }
+        validateSendInputs(chatId, text);
 
         String token = properties.getBotToken().trim();
         String targetChat = chatId.trim();
@@ -84,6 +126,123 @@ public class TelegramClient {
                 String desc = response == null ? "resposta vazia" : sanitizeSecrets(response.path("description").asText("erro"), token);
                 throw new TelegramClientException("Falha no Telegram sendMessage: " + desc, 502, false);
             }
+        }
+    }
+
+    /**
+     * Envia mensagem formatada em HTML (parse_mode=HTML) com teclado inline opcional (trava 15).
+     * Conteudo dinamico de vagas deve ser escapado com escapeHtml() antes de montar as tags.
+     * Se exceder o limite de 4096 chars, trunca com seguranca sem quebrar tags HTML.
+     */
+    public void sendHtmlMessage(String chatId, String htmlText, List<List<InlineButton>> inlineKeyboard) {
+        validateSendInputs(chatId, htmlText);
+
+        String token = properties.getBotToken().trim();
+        String targetChat = chatId.trim();
+        int limit = Math.min(TELEGRAM_HARD_LIMIT, properties.getBoundedMaxMessageLength());
+        String safeHtml = truncateHtmlSafely(htmlText.trim(), limit);
+
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("chat_id", targetChat);
+        body.put("text", safeHtml);
+        body.put("parse_mode", "HTML");
+        body.put("disable_web_page_preview", true);
+
+        if (inlineKeyboard != null && !inlineKeyboard.isEmpty()) {
+            List<List<Map<String, Object>>> rows = new ArrayList<>();
+            for (List<InlineButton> row : inlineKeyboard) {
+                if (row == null || row.isEmpty()) {
+                    continue;
+                }
+                List<Map<String, Object>> mappedRow = new ArrayList<>();
+                for (InlineButton btn : row) {
+                    if (btn != null) {
+                        mappedRow.add(btn.toTelegramMap());
+                    }
+                }
+                if (!mappedRow.isEmpty()) {
+                    rows.add(mappedRow);
+                }
+            }
+            if (!rows.isEmpty()) {
+                body.put("reply_markup", Map.of("inline_keyboard", rows));
+            }
+        }
+
+        JsonNode response = executePost(sendRestClient, token, "sendMessage", body);
+        if (response == null || !response.path("ok").asBoolean(false)) {
+            String desc = response == null ? "resposta vazia" : sanitizeSecrets(response.path("description").asText("erro"), token);
+            throw new TelegramClientException("Falha no Telegram sendMessage HTML: " + desc, 502, false);
+        }
+    }
+
+    public static String escapeHtml(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        return raw.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
+    }
+
+    /**
+     * Trunca HTML mantendo tags balanceadas e respeitando maxLength (<= 4096).
+     */
+    static String truncateHtmlSafely(String html, int maxLength) {
+        int limit = Math.max(64, Math.min(TELEGRAM_HARD_LIMIT, maxLength));
+        if (html == null || html.length() <= limit) {
+            return html != null ? html : "";
+        }
+        int cut = limit - 3;
+        // Nao cortar dentro de uma tag (<...>) ou entidade (&...;)
+        int lastLt = html.lastIndexOf('<', cut);
+        int lastGt = html.lastIndexOf('>', cut);
+        if (lastLt > lastGt) {
+            cut = lastLt;
+        }
+        int lastAmp = html.lastIndexOf('&', cut);
+        int lastSemi = html.lastIndexOf(';', cut);
+        if (lastAmp > lastSemi && (cut - lastAmp) < 10) {
+            cut = lastAmp;
+        }
+        String prefix = html.substring(0, Math.max(0, cut)).trim();
+        java.util.Deque<String> openTags = new java.util.ArrayDeque<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(/?)([a-zA-Z0-9]+)(?:\\s[^>]*)?>").matcher(prefix);
+        while (m.find()) {
+            boolean closing = "/".equals(m.group(1));
+            String tag = m.group(2).toLowerCase(java.util.Locale.ROOT);
+            if (!closing) {
+                openTags.push(tag);
+            } else if (!openTags.isEmpty() && openTags.peek().equals(tag)) {
+                openTags.pop();
+            }
+        }
+        StringBuilder closingSuffix = new StringBuilder("...");
+        while (!openTags.isEmpty()) {
+            closingSuffix.append("</").append(openTags.pop()).append('>');
+        }
+        int maxPrefixLen = Math.max(0, limit - closingSuffix.length());
+        if (prefix.length() > maxPrefixLen) {
+            prefix = prefix.substring(0, maxPrefixLen);
+            int lt = prefix.lastIndexOf('<');
+            int gt = prefix.lastIndexOf('>');
+            if (lt > gt) {
+                prefix = prefix.substring(0, lt);
+            }
+        }
+        return prefix + closingSuffix;
+    }
+
+    private void validateSendInputs(String chatId, String text) {
+        if (!properties.hasValidToken()) {
+            throw new TelegramClientException("TELEGRAM_BOT_TOKEN nao configurado", 503, false);
+        }
+        if (!TelegramProperties.isValidChatIdFormat(chatId)) {
+            throw new TelegramClientException("TELEGRAM_CHAT_ID invalido", 400, false);
+        }
+        if (text == null || text.isBlank()) {
+            throw new TelegramClientException("Mensagem vazia para envio ao Telegram", 400, false);
         }
     }
 
@@ -118,7 +277,8 @@ public class TelegramClient {
             }
             long updateId = item.get("update_id").asLong();
             TelegramMessage message = parseMessage(item.get("message"));
-            updates.add(new TelegramUpdate(updateId, message));
+            TelegramCallbackQuery callbackQuery = parseCallbackQuery(item.get("callback_query"));
+            updates.add(new TelegramUpdate(updateId, message, callbackQuery));
         }
         return updates;
     }
@@ -166,6 +326,21 @@ public class TelegramClient {
         return new TelegramMessage(messageId, chatId, senderId, senderIsBot, text);
     }
 
+    private static TelegramCallbackQuery parseCallbackQuery(JsonNode cbNode) {
+        if (cbNode == null || cbNode.isNull() || !cbNode.isObject()) {
+            return null;
+        }
+        String id = cbNode.hasNonNull("id") ? cbNode.get("id").asText() : null;
+        JsonNode fromNode = cbNode.get("from");
+        Long senderId = (fromNode != null && fromNode.hasNonNull("id")) ? fromNode.get("id").asLong() : null;
+        JsonNode msgNode = cbNode.get("message");
+        String chatId = (msgNode != null && msgNode.has("chat") && msgNode.get("chat").hasNonNull("id"))
+                ? msgNode.get("chat").get("id").asText()
+                : null;
+        String data = cbNode.hasNonNull("data") ? cbNode.get("data").asText() : null;
+        return new TelegramCallbackQuery(id, chatId, senderId, data);
+    }
+
     static List<String> splitMessage(String text, int maxLength) {
         String normalized = text.trim();
         int limit = Math.max(200, Math.min(4096, maxLength));
@@ -201,21 +376,7 @@ public class TelegramClient {
     }
 
     static String sanitizeSecrets(String raw, String botToken) {
-        if (raw == null || raw.isBlank()) {
-            return "none";
-        }
-        String sanitized = raw.replace('\r', ' ').replace('\n', ' ');
-        if (botToken != null && !botToken.isBlank()) {
-            sanitized = sanitized.replace(botToken.trim(), "[REDACTED]");
-        }
-        sanitized = sanitized
-                .replaceAll("(?i)(/bot)[^/\\s?]+", "$1[REDACTED]")
-                .replaceAll("\\b\\d{6,12}(?::|%3A)[A-Za-z0-9_-]{20,}\\b", "[REDACTED]")
-                .trim();
-        if (sanitized.length() > 180) {
-            sanitized = sanitized.substring(0, 180) + "...";
-        }
-        return sanitized;
+        return com.danirlg7.core.security.SecretMasker.mask(raw, 180, botToken);
     }
 
     private static RestClient buildClient(RestClient.Builder baseBuilder, String baseUrl, int readTimeoutSeconds) {

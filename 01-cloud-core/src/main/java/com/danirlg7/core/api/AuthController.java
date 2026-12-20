@@ -80,8 +80,9 @@ public class AuthController {
         LoginRateLimiter.RateLimitDecision decision = rateLimiter.checkAllowed(request.username(), httpRequest);
         if (!decision.allowed()) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .contentType(ProblemDetails.APPLICATION_PROBLEM_JSON_UTF8)
                     .header(HttpHeaders.RETRY_AFTER, String.valueOf(decision.retryAfterSeconds()))
-                    .body(new UniformErrorResponse(429, "Too Many Requests"));
+                    .body(ProblemDetails.of(HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests"));
         }
 
         if (verifyCredentials(request.username(), request.password())) {
@@ -97,8 +98,7 @@ public class AuthController {
         }
 
         rateLimiter.recordFailure(request.username());
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new UniformErrorResponse(401, "Unauthorized"));
+        return ProblemDetails.response(HttpStatus.UNAUTHORIZED, "Unauthorized");
     }
 
     private boolean verifyCredentials(String providedUser, String providedPassword) {

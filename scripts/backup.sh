@@ -74,10 +74,23 @@ read_env_var() {
 
 DB_USER=$(read_env_var "$ENV_FILE" "DB_USER")
 DB_PASSWORD=$(read_env_var "$ENV_FILE" "DB_PASSWORD")
+NEON_DIRECT_URL="${NEON_DIRECT_URL:-$(read_env_var "$ENV_FILE" "NEON_DIRECT_URL")}"
 RCLONE_REMOTE=$(read_env_var "$ENV_FILE" "RCLONE_REMOTE")
 WORKER_API_KEY=$(read_env_var "$ENV_FILE" "WORKER_API_KEY")
 BACKUP_REPORT_URL=$(read_env_var "$ENV_FILE" "BACKUP_REPORT_URL")
 BACKUP_REPORT_URL="${BACKUP_REPORT_URL:-http://127.0.0.1:8080/api/internal/backups}"
+
+# Ignora placeholders de NEON_DIRECT_URL
+case "${NEON_DIRECT_URL:-}" in
+  *ep-seu-endpoint*|*troque-esta-senha*) NEON_DIRECT_URL="" ;;
+esac
+
+if [ -n "${NEON_DIRECT_URL:-}" ]; then
+  if [[ "$NEON_DIRECT_URL" == *"-pooler."* ]]; then
+    echo "ERRO: NEON_DIRECT_URL nao pode apontar para endpoint '-pooler' (PgBouncer); use a URL direta do Neon (trava 9)." >&2
+    exit 1
+  fi
+fi
 
 report_backup_to_core() {
   local b_date="$1"
@@ -103,10 +116,13 @@ report_backup_to_core() {
     -d "$payload" >/dev/null 2>&1 || true
 }
 
-[ -n "$DB_USER" ] || { echo "ERRO: DB_USER nao definido em '$ENV_FILE'." >&2; exit 1; }
-[ -n "$DB_PASSWORD" ] || { echo "ERRO: DB_PASSWORD nao definido em '$ENV_FILE'." >&2; exit 1; }
-
-command -v docker >/dev/null 2>&1 || { echo "ERRO: docker nao encontrado no PATH." >&2; exit 1; }
+if [ -z "${NEON_DIRECT_URL:-}" ] || [ "$VERIFY_RESTORE" = true ]; then
+  [ -n "$DB_USER" ] || { echo "ERRO: DB_USER nao definido em '$ENV_FILE'." >&2; exit 1; }
+  [ -n "$DB_PASSWORD" ] || { echo "ERRO: DB_PASSWORD nao definido em '$ENV_FILE'." >&2; exit 1; }
+  command -v docker >/dev/null 2>&1 || { echo "ERRO: docker nao encontrado no PATH." >&2; exit 1; }
+else
+  command -v pg_dump >/dev/null 2>&1 || { echo "ERRO: pg_dump nao encontrado no PATH (instale postgresql-client-16+)." >&2; exit 1; }
+fi
 command -v gzip >/dev/null 2>&1 || { echo "ERRO: gzip nao encontrado no PATH." >&2; exit 1; }
 
 if ! command -v rclone >/dev/null 2>&1 && [ -n "${LOCALAPPDATA:-}" ]; then
@@ -159,7 +175,7 @@ if [ "$VERIFY_RESTORE" = true ]; then
     -e POSTGRES_DB="$DB_NAME" \
     -e POSTGRES_USER="$DB_USER" \
     -e POSTGRES_PASSWORD="$DB_PASSWORD" \
-    pgvector/pgvector:pg16 >/dev/null
+    pgvector/pgvector:0.8.7-pg16 >/dev/null
 
   READY=false
   for _ in $(seq 1 30); do
@@ -195,19 +211,28 @@ cleanup() {
 trap cleanup EXIT
 
 if [ "$DRY_RUN" = true ]; then
-  echo "[DRY-RUN] Backup validado: container=$CONTAINER, db=$DB_NAME, dir=$DIR, local_only=$LOCAL_ONLY"
+  if [ -n "${NEON_DIRECT_URL:-}" ]; then
+    echo "[DRY-RUN] Backup validado (Neon URL direta): dir=$DIR, local_only=$LOCAL_ONLY"
+  else
+    echo "[DRY-RUN] Backup validado (container local): container=$CONTAINER, db=$DB_NAME, dir=$DIR, local_only=$LOCAL_ONLY"
+  fi
   exit 0
 fi
 
-RUNNING=$(MSYS_NO_PATHCONV=1 docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)
-if [ "$RUNNING" != "true" ]; then
-  echo "ERRO: container '$CONTAINER' nao esta em execucao." >&2
-  exit 1
-fi
+if [ -n "${NEON_DIRECT_URL:-}" ]; then
+  echo "[backup] Gerando dump via URL direta do Neon (pg_dump)..."
+  pg_dump --no-owner --no-privileges "$NEON_DIRECT_URL" | gzip -c > "$TMP_FILE"
+else
+  RUNNING=$(MSYS_NO_PATHCONV=1 docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)
+  if [ "$RUNNING" != "true" ]; then
+    echo "ERRO: container '$CONTAINER' nao esta em execucao." >&2
+    exit 1
+  fi
 
-echo "[backup] Gerando dump de '$DB_NAME' no container '$CONTAINER'..."
-MSYS_NO_PATHCONV=1 docker exec -e PGPASSWORD="$DB_PASSWORD" "$CONTAINER" \
-  pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip -c > "$TMP_FILE"
+  echo "[backup] Gerando dump de '$DB_NAME' no container '$CONTAINER'..."
+  MSYS_NO_PATHCONV=1 docker exec -e PGPASSWORD="$DB_PASSWORD" "$CONTAINER" \
+    pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip -c > "$TMP_FILE"
+fi
 
 if [ ! -s "$TMP_FILE" ] || ! gzip -t "$TMP_FILE"; then
   echo "ERRO: arquivo de backup vazio ou corrompido." >&2

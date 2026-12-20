@@ -44,7 +44,7 @@ public class UniformErrorHandler {
             HttpRequestMethodNotSupportedException.class,
             ResourceNotFoundException.class
     })
-    public ResponseEntity<UniformErrorResponse> handleNotFound() {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleNotFound() {
         return jsonResponse(HttpStatus.NOT_FOUND, "Not Found");
     }
 
@@ -54,22 +54,22 @@ public class UniformErrorHandler {
             HttpMediaTypeNotSupportedException.class,
             MissingServletRequestPartException.class
     })
-    public ResponseEntity<UniformErrorResponse> handleBadRequest() {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleBadRequest() {
         return jsonResponse(HttpStatus.BAD_REQUEST, "Bad Request");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<UniformErrorResponse> handlePayloadTooLarge() {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handlePayloadTooLarge() {
         return jsonResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<UniformErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
         return jsonResponse(HttpStatus.BAD_REQUEST, sanitizeValidationMessage(ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<UniformErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
         FieldError fieldError = ex.getBindingResult().getFieldError();
         String message = (fieldError != null && fieldError.getField() != null && !fieldError.getField().isBlank())
                 ? sanitizeValidationMessage("Campo invalido: " + fieldError.getField())
@@ -78,18 +78,18 @@ public class UniformErrorHandler {
     }
 
     @ExceptionHandler(CircuitBreakerOpenException.class)
-    public ResponseEntity<UniformErrorResponse> handleCircuitBreaker() {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleCircuitBreaker() {
         return jsonResponse(HttpStatus.TOO_MANY_REQUESTS, "Circuit Breaker Open");
     }
 
     @ExceptionHandler({SensitiveDataLocalRequiredException.class, NoEligibleProviderException.class})
-    public ResponseEntity<UniformErrorResponse> handleServiceUnavailable(RuntimeException ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleServiceUnavailable(RuntimeException ex) {
         log.warn("Provider unavailable: {}", ex.getMessage());
         return jsonResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable");
     }
 
     @ExceptionHandler(WorkerOperationException.class)
-    public ResponseEntity<UniformErrorResponse> handleWorkerOperation(WorkerOperationException ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleWorkerOperation(WorkerOperationException ex) {
         HttpStatus mapped = switch (ex.getHttpStatus()) {
             case 400, 422 -> HttpStatus.BAD_REQUEST;
             case 403 -> HttpStatus.FORBIDDEN;
@@ -105,7 +105,7 @@ public class UniformErrorHandler {
     }
 
     @ExceptionHandler(AiProviderException.class)
-    public ResponseEntity<UniformErrorResponse> handleUpstreamProviderFailure(AiProviderException ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleUpstreamProviderFailure(AiProviderException ex) {
         Integer upstream = ex.getHttpStatus();
         HttpStatus mapped;
         String label;
@@ -125,7 +125,7 @@ public class UniformErrorHandler {
     }
 
     @ExceptionHandler(RestClientException.class)
-    public ResponseEntity<UniformErrorResponse> handleRestClientException(RestClientException ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleRestClientException(RestClientException ex) {
         if (ex instanceof ResourceAccessException) {
             log.warn("Unhandled upstream ResourceAccessException: causeChain={}", formatSanitizedCauseChain(ex));
             return jsonResponse(HttpStatus.GATEWAY_TIMEOUT, "Gateway Timeout");
@@ -135,50 +135,17 @@ public class UniformErrorHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<UniformErrorResponse> handleUnexpected(Exception ex) {
+    public ResponseEntity<org.springframework.http.ProblemDetail> handleUnexpected(Exception ex) {
         log.error("Unhandled internal error: causeChain={}", formatSanitizedCauseChain(ex), ex);
         return jsonResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
     }
 
-    private static ResponseEntity<UniformErrorResponse> jsonResponse(HttpStatus status, String message) {
-        return ResponseEntity.status(status)
-                .contentType(APPLICATION_JSON_UTF8)
-                .body(new UniformErrorResponse(status.value(), message));
+    private static ResponseEntity<org.springframework.http.ProblemDetail> jsonResponse(HttpStatus status, String message) {
+        return ProblemDetails.response(status, message);
     }
 
     private static String formatSanitizedCauseChain(Throwable ex) {
-        if (ex == null) {
-            return "none";
-        }
-        StringBuilder sb = new StringBuilder();
-        Throwable current = ex;
-        int depth = 0;
-        while (current != null && depth < 8) {
-            if (depth > 0) {
-                sb.append(" -> ");
-            }
-            sb.append(current.getClass().getSimpleName());
-            String rawMsg = current.getMessage();
-            if (rawMsg != null && !rawMsg.isBlank()) {
-                String sanitized = rawMsg.replace('\r', ' ').replace('\n', ' ')
-                        .replaceAll("AIza[0-9A-Za-z_-]{10,}", "[REDACTED]")
-                        .replaceAll("gsk_[0-9A-Za-z_-]{10,}", "[REDACTED]")
-                        .replaceAll("sk-[0-9A-Za-z_-]{10,}", "[REDACTED]")
-                        .replaceAll("ya29\\.[0-9A-Za-z_.-]{10,}", "[REDACTED]")
-                        .replaceAll("(?i)(x-goog-api-key|x-api-key|authorization|bearer|refresh_token|client_secret)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]")
-                        .replaceAll("(?i)([?&](key|token|secret)=)[^&\\s]+", "$1[REDACTED]")
-                        .replaceAll("(?i)(/bot)[^/\\s?]+", "$1[REDACTED]")
-                        .replaceAll("\\b\\d{6,12}:[A-Za-z0-9_-]{20,}\\b", "[REDACTED]")
-                        .trim();
-                if (sanitized.length() > 140) {
-                    sanitized = sanitized.substring(0, 140) + "...";
-                }
-                sb.append(": ").append(sanitized);
-            }
-            current = current.getCause();
-            depth++;
-        }
-        return sb.toString();
+        return com.danirlg7.core.security.SecretMasker.maskCauseChain(ex);
     }
 
     private static String sanitizeValidationMessage(String msg) {

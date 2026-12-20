@@ -43,12 +43,12 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         String providedKey = request.getHeader(API_KEY_HEADER);
         if (!SecurityUtils.constantTimeEquals(providedKey, properties.getWorkerApiKey())) {
             SecurityContextHolder.clearContext();
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            response.setContentType("application/json;charset=UTF-8");
-            objectMapper.writeValue(
-                    response.getWriter(),
-                    new UniformErrorResponse(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")
+            com.danirlg7.core.api.ProblemDetails.write(
+                    request,
+                    response,
+                    objectMapper,
+                    org.springframework.http.HttpStatus.UNAUTHORIZED,
+                    "Unauthorized"
             );
             return;
         }

@@ -1,4 +1,5 @@
 # 03-local-worker/app/main.py
+import logging
 import os
 import secrets
 import threading
@@ -8,6 +9,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 
 load_dotenv()
+
+logger = logging.getLogger("ultron.local_worker")
 
 from app.files_and_shortcuts import (  # noqa: E402
     FileListRequest,
@@ -31,11 +34,15 @@ from app.ollama_proxy import (  # noqa: E402
 )
 from app.queue.poller import heartbeat_loop, poller_loop  # noqa: E402
 
+INBOUND_TOKEN_ENV = "WORKER_INBOUND_TOKEN"
+MIN_SECRET_LENGTH = 16
+
 PLACEHOLDER_API_KEYS = frozenset(
     {
         "",
         "mesma-chave-do-nucleo",
         "gerar-com-openssl-rand-hex-32",
+        "troque-este-token-inbound",
         "changeme",
     }
 )
@@ -79,17 +86,39 @@ def _get_float_env(name: str, default: float) -> float:
         return default
 
 
+def _is_invalid_secret(value: str) -> bool:
+    return value in PLACEHOLDER_API_KEYS or len(value) < MIN_SECRET_LENGTH
+
+
 def validate_api_key(api_key: str) -> None:
     """Fail-fast na inicializacao caso WORKER_API_KEY esteja ausente ou placeholder."""
-    if api_key in PLACEHOLDER_API_KEYS or len(api_key) < 16:
+    if _is_invalid_secret(api_key):
         raise RuntimeError(
             "WORKER_API_KEY invalida, ausente ou placeholder; configure uma chave real (>= 16 chars)"
         )
 
 
+def validate_inbound_token(token: str) -> None:
+    """Fail-fast caso WORKER_INBOUND_TOKEN esteja definido, porem placeholder/curto."""
+    if _is_invalid_secret(token):
+        raise RuntimeError(
+            "WORKER_INBOUND_TOKEN invalido ou placeholder; configure um token real (>= 16 chars) "
+            "ou deixe vazio para usar WORKER_API_KEY (legado)"
+        )
+
+
+def _get_inbound_token() -> str:
+    """Token esperado no header X-API-Key das rotas de entrada (trava 14).
+
+    Usa WORKER_INBOUND_TOKEN (token do nucleo -> worker via Cloudflare Tunnel). Se vazio,
+    cai para WORKER_API_KEY por compatibilidade (o aviso e emitido uma unica vez no lifespan).
+    """
+    return os.getenv(INBOUND_TOKEN_ENV, "").strip() or _get_api_key()
+
+
 def require_key(key: str | None) -> None:
-    expected = _get_api_key()
-    if expected in PLACEHOLDER_API_KEYS or not key or not secrets.compare_digest(key, expected):
+    expected = _get_inbound_token()
+    if _is_invalid_secret(expected) or not key or not secrets.compare_digest(key, expected):
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
@@ -97,6 +126,18 @@ def require_key(key: str | None) -> None:
 async def lifespan(app: FastAPI):
     api_key = _get_api_key()
     validate_api_key(api_key)
+    inbound_token = os.getenv(INBOUND_TOKEN_ENV, "").strip()
+    if inbound_token:
+        validate_inbound_token(inbound_token)
+        if secrets.compare_digest(inbound_token, api_key):
+            logger.warning(
+                "WORKER_INBOUND_TOKEN igual a WORKER_API_KEY; use tokens distintos (trava 14)"
+            )
+    else:
+        logger.warning(
+            "WORKER_INBOUND_TOKEN ausente; rotas de entrada aceitam WORKER_API_KEY (modo legado). "
+            "Defina um token separado (trava 14)."
+        )
 
     stop_event = threading.Event()
     if os.getenv("WORKER_DISABLE_BACKGROUND_LOOPS", "").strip() != "1":
