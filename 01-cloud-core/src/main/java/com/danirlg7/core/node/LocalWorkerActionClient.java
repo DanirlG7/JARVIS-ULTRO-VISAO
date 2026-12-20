@@ -169,9 +169,12 @@ public class LocalWorkerActionClient {
     }
 
     private JsonNode postWorker(String uriPath, Map<String, Object> payload) {
-        String apiKey = securityProperties.getWorkerApiKey();
+        String inbound = aiProperties != null ? aiProperties.getLocalWorkerInboundToken() : null;
+        String apiKey = (inbound != null && !inbound.isBlank())
+                ? inbound.trim()
+                : (securityProperties != null ? securityProperties.getWorkerApiKey() : null);
         if (apiKey == null || apiKey.isBlank()) {
-            throw new WorkerOperationException(503, "WORKER_API_KEY nao configurada");
+            throw new WorkerOperationException(503, "WORKER_INBOUND_TOKEN/WORKER_API_KEY nao configurada");
         }
         try {
             String raw = restClient.post()
@@ -187,6 +190,9 @@ public class LocalWorkerActionClient {
             return objectMapper.readTree(raw);
         } catch (RestClientResponseException ex) {
             int status = ex.getStatusCode().value();
+            if (status == 530) {
+                throw new WorkerOperationException(503, "Worker local offline (tunel Cloudflare indisponivel)", ex);
+            }
             String safeMessage = mapWorkerError(status, extractDetail(ex.getResponseBodyAsString()));
             throw new WorkerOperationException(status, safeMessage, ex);
         } catch (ResourceAccessException ex) {

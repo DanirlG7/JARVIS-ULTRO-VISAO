@@ -372,6 +372,20 @@ public class LocalWorkerOllamaClient implements AiClient {
     ) {
         int status = ex.getStatusCode().value();
         int rateLimited = status == 429 ? 1 : 0;
+        if (status == 530) {
+            log.warn("Local worker offline via Cloudflare Tunnel (HTTP 530): model={}, latencyMs={}",
+                    modelId, latencyMs);
+            return new AiProviderException(
+                    "Worker local offline (tunel Cloudflare HTTP 530)",
+                    normalizedProvider,
+                    503,
+                    false,
+                    1,
+                    0,
+                    latencyMs,
+                    null
+            );
+        }
         log.warn("Local worker Ollama HTTP error: model={}, status={}, latencyMs={}, detail={}",
                 modelId, status, latencyMs, sanitizeSecrets(ex.getMessage(), apiKey));
         return new AiProviderException(
@@ -442,10 +456,13 @@ public class LocalWorkerOllamaClient implements AiClient {
     }
 
     private String requireValidApiKey(String normalizedProvider) {
-        String apiKey = securityProperties == null ? null : securityProperties.getWorkerApiKey();
+        String inbound = properties == null ? null : properties.getLocalWorkerInboundToken();
+        String apiKey = (inbound != null && !inbound.isBlank())
+                ? inbound
+                : (securityProperties == null ? null : securityProperties.getWorkerApiKey());
         if (SecurityUtils.isPlaceholderSecret(apiKey) || apiKey.trim().length() < MIN_API_KEY_LENGTH) {
             throw new AiProviderException(
-                    "WORKER_API_KEY nao configurada ou invalida",
+                    "WORKER_INBOUND_TOKEN/WORKER_API_KEY nao configurada ou invalida",
                     normalizedProvider,
                     503,
                     false,

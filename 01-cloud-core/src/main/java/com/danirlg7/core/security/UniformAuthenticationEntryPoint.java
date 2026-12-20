@@ -40,13 +40,12 @@ public class UniformAuthenticationEntryPoint implements AuthenticationEntryPoint
             AuthenticationException authException
     ) throws IOException {
         boolean known = matchesKnownEndpoint(request);
-        int status = known ? HttpServletResponse.SC_UNAUTHORIZED : HttpServletResponse.SC_NOT_FOUND;
+        org.springframework.http.HttpStatus status = known
+                ? org.springframework.http.HttpStatus.UNAUTHORIZED
+                : org.springframework.http.HttpStatus.NOT_FOUND;
         String message = known ? "Unauthorized" : "Not Found";
 
-        response.setStatus(status);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType("application/json;charset=UTF-8");
-        objectMapper.writeValue(response.getWriter(), new UniformErrorResponse(status, message));
+        com.danirlg7.core.api.ProblemDetails.write(request, response, objectMapper, status, message);
     }
 
     boolean matchesKnownEndpoint(HttpServletRequest request) {

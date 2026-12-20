@@ -46,6 +46,27 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
+    public SecurityFilterChain cronJobsFilterChain(
+            HttpSecurity http,
+            SecurityProperties properties,
+            ObjectMapper objectMapper
+    ) throws Exception {
+        CronSecretFilter cronSecretFilter = new CronSecretFilter(properties, objectMapper);
+        return http
+                .securityMatcher("/internal/jobs/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .addFilterBefore(cronSecretFilter, UsernamePasswordAuthenticationFilter.class)
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("CRON"))
+                .build();
+    }
+
+    @Bean
+    @Order(3)
     public SecurityFilterChain publicAndHudFilterChain(
             HttpSecurity http,
             SecurityProperties properties,

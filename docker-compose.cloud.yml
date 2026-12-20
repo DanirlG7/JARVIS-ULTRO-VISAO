@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg16
     container_name: ultron-db
     restart: unless-stopped
     environment:
@@ -18,7 +18,9 @@ services:
     networks: [ultron-net]            # sem "ports": banco nao fica exposto
 
   cloud-core:
-    build: ./01-cloud-core
+    build:
+      context: .
+      dockerfile: 01-cloud-core/Dockerfile
     container_name: ultron-core
     restart: unless-stopped
     depends_on:
@@ -59,7 +61,7 @@ services:
     networks: [ultron-net]
 
   caddy:
-    image: caddy:2
+    image: caddy:2.11.9
     container_name: ultron-caddy
     restart: unless-stopped
     depends_on: [cloud-core]

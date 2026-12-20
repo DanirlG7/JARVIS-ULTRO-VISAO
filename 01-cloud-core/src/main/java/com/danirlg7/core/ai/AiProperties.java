@@ -21,6 +21,7 @@ public class AiProperties {
     private String openaiApiKey = "";
     private String openaiBaseUrl = "https://api.openai.com/v1";
     private String localWorkerUrl = "http://127.0.0.1:8000";
+    private String localWorkerInboundToken = "";
     private int localWorkerGenerateTimeoutSeconds = 65;
     private int localWorkerEmbedTimeoutSeconds = 20;
     private String localWorkerDefaultModel = "qwen2.5-coder:7b";
@@ -152,6 +153,14 @@ public class AiProperties {
 
     public void setLocalWorkerUrl(String localWorkerUrl) {
         this.localWorkerUrl = localWorkerUrl;
+    }
+
+    public String getLocalWorkerInboundToken() {
+        return localWorkerInboundToken;
+    }
+
+    public void setLocalWorkerInboundToken(String localWorkerInboundToken) {
+        this.localWorkerInboundToken = localWorkerInboundToken != null ? localWorkerInboundToken : "";
     }
 
     public int getLocalWorkerGenerateTimeoutSeconds() {

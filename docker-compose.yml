@@ -1,0 +1,35 @@
+# docker-compose.yml (raiz do repositorio): postgres local (pgvector) + cloudflared
+# Todas as imagens usam versoes fixas (trava 16).
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
+    container_name: ultron-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-jarvis_ultron}
+      POSTGRES_USER: ${DB_USER:-jarvis}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-jarvis} -d ${DB_NAME:-jarvis_ultron}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    container_name: ultron-tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Defina CLOUDFLARE_TUNNEL_TOKEN no .env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  pgdata:

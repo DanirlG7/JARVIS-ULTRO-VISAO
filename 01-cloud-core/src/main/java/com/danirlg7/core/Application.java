@@ -5,6 +5,7 @@ import com.danirlg7.core.integrations.gmail.GmailProperties;
 import com.danirlg7.core.integrations.telegram.TelegramProperties;
 import com.danirlg7.core.rag.RagProperties;
 import com.danirlg7.core.security.SecurityProperties;
+import com.danirlg7.core.watcher.CandidateProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -19,7 +20,8 @@ import java.time.Clock;
         AiProperties.class,
         TelegramProperties.class,
         GmailProperties.class,
-        RagProperties.class
+        RagProperties.class,
+        CandidateProperties.class
 })
 public class Application {
 
