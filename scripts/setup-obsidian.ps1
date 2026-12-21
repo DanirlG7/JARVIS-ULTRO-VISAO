@@ -9,6 +9,7 @@ param(
     [switch]$RegisterVault,
     [switch]$ApplyEnv,
     [switch]$OpenObsidian,
+    [switch]$RestartObsidian,
     [switch]$RestartWorker,
     [bool]$IncludeExistingVaults = $true
 )
@@ -32,6 +33,22 @@ function Normalize-PosixPath {
     return ($PathValue.Trim() -replace "\\", "/").TrimEnd("/")
 }
 
+function Write-Utf8NoBom {
+    param(
+        [string]$Path,
+        [string]$Content
+    )
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Content, $utf8NoBom)
+}
+
+function Strip-BomFromJsonIfPresent {
+    param([string]$Path)
+    if (-not (Test-Path $Path)) { return }
+    $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
+    Write-Utf8NoBom -Path $Path -Content $raw
+}
+
 function Ensure-MinimalObsidianConfig {
     param([string]$VaultRoot)
 
@@ -42,31 +59,40 @@ function Ensure-MinimalObsidianConfig {
 
     $appJsonPath = Join-Path $dotObsidian "app.json"
     if (-not (Test-Path $appJsonPath)) {
-        @{
+        $json = @{
             newFileLocation      = "folder"
             newFileFolderPath    = "00-Entrada-e-Diario"
             attachmentFolderPath = "99-Anexos"
             useMarkdownLinks     = $false
             showLineNumber       = $true
-        } | ConvertTo-Json -Depth 4 | Set-Content -Path $appJsonPath -Encoding UTF8
+        } | ConvertTo-Json -Depth 4
+        Write-Utf8NoBom -Path $appJsonPath -Content ($json -replace "`r`n", "`n")
+    } else {
+        Strip-BomFromJsonIfPresent -Path $appJsonPath
     }
 
     $dailyJsonPath = Join-Path $dotObsidian "daily-notes.json"
     if (-not (Test-Path $dailyJsonPath)) {
-        @{
+        $json = @{
             format   = "YYYY-MM-DD"
             folder   = "00-Entrada-e-Diario"
             template = "99-Templates/Template-Nota-Diaria"
-        } | ConvertTo-Json -Depth 4 | Set-Content -Path $dailyJsonPath -Encoding UTF8
+        } | ConvertTo-Json -Depth 4
+        Write-Utf8NoBom -Path $dailyJsonPath -Content ($json -replace "`r`n", "`n")
+    } else {
+        Strip-BomFromJsonIfPresent -Path $dailyJsonPath
     }
 
     $templatesJsonPath = Join-Path $dotObsidian "templates.json"
     if (-not (Test-Path $templatesJsonPath)) {
-        @{
+        $json = @{
             folder     = "99-Templates"
             dateFormat = "YYYY-MM-DD"
             timeFormat = "HH:mm"
-        } | ConvertTo-Json -Depth 4 | Set-Content -Path $templatesJsonPath -Encoding UTF8
+        } | ConvertTo-Json -Depth 4
+        Write-Utf8NoBom -Path $templatesJsonPath -Content ($json -replace "`r`n", "`n")
+    } else {
+        Strip-BomFromJsonIfPresent -Path $templatesJsonPath
     }
 }
 
@@ -123,11 +149,12 @@ function Register-KbVaultInObsidian {
             ts   = $ts
         }
         $registry.vaults | Add-Member -NotePropertyName $newId -NotePropertyValue $entry -Force
-        $registry | ConvertTo-Json -Depth 6 | Set-Content -Path $ObsidianRegistryPath -Encoding UTF8
         Write-Host "[OK] Vault registrado no Obsidian: $KbVault"
     } else {
         Write-Host "[OK] Vault ja estava registrado no Obsidian: $KbVault"
     }
+    $registryJson = ($registry | ConvertTo-Json -Depth 6) -replace "`r`n", "`n"
+    Write-Utf8NoBom -Path $ObsidianRegistryPath -Content $registryJson
 }
 
 function Set-OrMergeEnvValue {
@@ -189,8 +216,12 @@ if ($ApplyEnv) {
     }
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    foreach ($line in (Get-Content -Path $TargetEnvFile -Encoding UTF8)) {
+    $rawLines = [System.IO.File]::ReadAllText($TargetEnvFile, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF) -split "`r?`n"
+    foreach ($line in $rawLines) {
         $lines.Add($line)
+    }
+    while ($lines.Count -gt 0 -and [string]::IsNullOrEmpty($lines[$lines.Count - 1])) {
+        $lines.RemoveAt($lines.Count - 1)
     }
 
     $currentAllowed = ""
@@ -206,8 +237,8 @@ if ($ApplyEnv) {
     Set-OrMergeEnvValue -Lines $lines -Key "OBSIDIAN_VAULT_PATHS" -Value $mergedVaults
     Set-OrMergeEnvValue -Lines $lines -Key "OBSIDIAN_WRITE_ROOT" -Value $KbVaultPosix
 
-    $lines | Set-Content -Path $TargetEnvFile -Encoding UTF8
-    Write-Host "[OK] $TargetEnvFile atualizado (WORKER_ALLOWED_ROOTS, OBSIDIAN_VAULT_PATHS, OBSIDIAN_WRITE_ROOT)."
+    Write-Utf8NoBom -Path $TargetEnvFile -Content (($lines -join "`n") + "`n")
+    Write-Host "[OK] $TargetEnvFile atualizado sem BOM (WORKER_ALLOWED_ROOTS, OBSIDIAN_VAULT_PATHS, OBSIDIAN_WRITE_ROOT)."
 }
 
 if ($RestartWorker) {
@@ -222,9 +253,18 @@ if ($RestartWorker) {
     }
 }
 
+if ($RestartObsidian) {
+    $obsProcs = Get-Process -Name "Obsidian" -ErrorAction SilentlyContinue
+    if ($obsProcs) {
+        $obsProcs | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+        Write-Host "[OK] Obsidian encerrado para recarregar obsidian.json."
+    }
+}
+
 if ($OpenObsidian) {
-    $painel = (Join-Path $KbVault "00-Painel-Cerebro.md") -replace "\\", "/"
-    $uri = "obsidian://open?path=$([Uri]::EscapeDataString($painel))"
+    $vaultName = Split-Path -Leaf $KbVault
+    $uri = "obsidian://open?vault=$([Uri]::EscapeDataString($vaultName))&file=$([Uri]::EscapeDataString('00-Painel-Cerebro'))"
     Start-Process $uri
-    Write-Host "[OK] Abrindo 00-Painel-Cerebro.md no Obsidian..."
+    Write-Host "[OK] Abrindo vault '$vaultName' (00-Painel-Cerebro.md) no Obsidian..."
 }

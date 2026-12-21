@@ -18,6 +18,7 @@ from app.security_paths import (
     is_ignored_vault_path,
     is_sensitive_secret_path,
     parse_allowed_roots,
+    parse_obsidian_vaults,
     validate_allowed_path,
 )
 
@@ -360,7 +361,16 @@ def run_safe_shortcut(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if resolved.suffix.lower() not in (".md", ".markdown") or is_ignored_vault_path(resolved):
             raise HTTPException(status_code=400, detail="Somente notas Markdown validas podem ser abertas no Obsidian")
-        obsidian_uri = f"obsidian://open?path={quote(resolved.as_posix(), safe='')}"
+        obsidian_uri = None
+        for vault in parse_obsidian_vaults(roots):
+            try:
+                rel_note = resolved.relative_to(vault).as_posix()
+                obsidian_uri = f"obsidian://open?vault={quote(vault.name, safe='')}&file={quote(rel_note, safe='/')}"
+                break
+            except ValueError:
+                continue
+        if obsidian_uri is None:
+            obsidian_uri = f"obsidian://open?path={quote(str(resolved), safe='')}"
         exec_fn("URL", obsidian_uri)
         return ShortcutRunResponse(
             ok=True,

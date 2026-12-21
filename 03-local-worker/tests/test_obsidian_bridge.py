@@ -157,7 +157,7 @@ def test_obsidian_status_search_write_daily_and_shortcut(tmp_path):
     )
     assert shortcut_res.ok is True
     assert launched[0][0] == "URL"
-    assert launched[0][1].startswith("obsidian://open?path=")
+    assert launched[0][1].startswith("obsidian://open?vault=04-knowledge-base&file=06-Projetos/Mark-II.md")
 
 
 def test_obsidian_chunking_and_all_vaults_sync_with_hash_cache_and_orphan_prune(monkeypatch, tmp_path):
