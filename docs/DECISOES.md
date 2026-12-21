@@ -321,3 +321,20 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - `ObsidianAutoSyncWatcher` (`AUTO_SYNC_WATCHER` em `obsidian_bridge.py`, acoplado ao `poller_loop` em `queue/poller.py`) calcula assinatura leve (`compute_vaults_signature` por `mtime_ns` + tamanho, sem ler conteúdo), aplica janela de *debounce* (`OBSIDIAN_AUTO_SYNC_DEBOUNCE_SECONDS=45`) e intervalo mínimo (`OBSIDIAN_AUTO_SYNC_MIN_INTERVAL_SECONDS=120`), respeita estados permitidos (`OBSIDIAN_AUTO_SYNC_STATES=IDLE,WORK,ACTIVE`), bloqueia `GAMING`/`ECO`/`LOW_RAM` e dispara `index_all_obsidian_vaults` (que pula hashes inalterados e poda órfãos no `pgvector`).
      - `scripts/modo-jogo.ps1` passa a calcular impressões digitais por camada (`core`, `hud`, `worker`/`.env`) em `backups/.last-deploy-state.json` para recompilar ou reiniciar apenas o que mudou em `-Mode Trabalho` (com `-NoSmartBuild` como escape), além de ganhar `-BackgroundHud` (servidor estático em segundo plano sem travar o terminal) e `-WithObsidian`.
 - **Motivo:** Entregar um cérebro único entre humano, Obsidian, Antigravity e as 3 personas sem poluir o Obsidian com código/dependências, sem enviar notas pessoais para APIs externas e sem exigir rebuilds manuais desnecessários no dia a dia.
+
+---
+
+### ADR-022: Cancelamento e Remoção da Rota Web (`02-web-hud/` / PWA / Vercel) em Favor de Apps PC e Celular (Sprint 6)
+- **Data:** 21/12/2026
+- **Status:** Aprovado (decisão explícita do usuário em 21/12/2026)
+- **Decisão:**
+  1. **Remoção integral do módulo `02-web-hud/` e da hospedagem Vercel:**
+     - Excluído todo o diretório `02-web-hud/` (frontend React + TypeScript + Tailwind + Vite + PWA, incluindo o arquivo `02-web-hud/public/organizador.html`), cancelando definitivamente o plano de HUD Web/PWA e deploy na Vercel.
+     - A interação com o usuário passará diretamente para os futuros clientes dedicados da **Etapa 3: App PC em segundo plano + App Celular**, consumindo diretamente a API REST do `01-cloud-core`.
+  2. **Limpeza dos scripts, documentação e Vault (`scripts/modo-jogo.ps1`, `README.md`, `04-knowledge-base/`):**
+     - Removidos de `scripts/modo-jogo.ps1` os parâmetros `-WithHudPreview` e `-BackgroundHud`, `Stop-HudPort5173`, a verificação de porta `5173` em `Show-Status` e a impressão digital `hud` em `Save-DeployStamp`, preservando o smart-build (`core` e `worker`/`.env`) e `-WithObsidian`.
+     - Atualizadas as notas em `04-knowledge-base/` (`00-Painel-Cerebro.md`, `Indice-Diario.md`, `Indice-Memoria-IA.md`, `JARVIS-ULTRO-VISAO.md`) e `README.md` para remover referências ao Web HUD/React/Vercel.
+  3. **Preservação de `01-cloud-core`, `jarvis-pc-monitor/`, Tailscale Funnel e Caddy/Oracle (`Regra 3`):**
+     - Mantidos intactos todos os endpoints REST, `LocalWorkerOllamaClient`, `ObsidianBridgeService`, infraestrutura `Caddyfile`/`docker-compose.cloud.yml`/`scripts/deploy-oracle.sh`, `scripts/setup-b1.ps1` (Tailscale Funnel) e `jarvis-pc-monitor/` (porta `8765`).
+     - Neutralizadas apenas as referências nominais à Vercel/HUD web nos testes de CORS de `01-cloud-core` (`SecurityHardeningIntegrationTest.java`, `BriefingAndOverrideControllerIntegrationTest.java`, `application-test.yml`), mantendo `CORS_ALLOWED_ORIGINS` vazio por padrão em produção e a política restrita de `SecurityConfig`.
+- **Motivo:** Eliminar código e manutenção de uma interface Web/PWA desnecessária, uma vez que o ecossistema será operado exclusivamente por aplicativos nativos/dedicados no PC e no celular.

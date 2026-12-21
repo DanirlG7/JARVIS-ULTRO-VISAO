@@ -6,8 +6,6 @@ param(
     [switch]$KeepDockerDesktop,
     [switch]$Build,
     [switch]$NoSmartBuild,
-    [switch]$WithHudPreview,
-    [switch]$BackgroundHud,
     [switch]$WithObsidian
 )
 
@@ -81,7 +79,6 @@ function Read-DeployStamp {
 function Save-DeployStamp {
     param(
         [string]$CoreHash,
-        [string]$HudHash,
         [string]$WorkerHash
     )
     if (-not (Test-Path $BackupsDir)) {
@@ -89,7 +86,6 @@ function Save-DeployStamp {
     }
     $obj = [PSCustomObject]@{
         core      = $CoreHash
-        hud       = $HudHash
         worker    = $WorkerHash
         updatedAt = (Get-Date).ToString("o")
     }
@@ -110,27 +106,6 @@ function Invoke-QuietNative {
         & $Action 2>&1 | Out-Null
     } finally {
         $ErrorActionPreference = $prevPref
-    }
-}
-
-function Stop-HudPort5173 {
-    $conns = Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue
-    if (-not $conns) { return }
-    $isHudHttp = $false
-    try {
-        $resp = Invoke-WebRequest -Uri "http://127.0.0.1:5173/" -UseBasicParsing -TimeoutSec 1 -ErrorAction Stop
-        $isHudHttp = ([string]$resp.Content) -match "J\.A\.R\.V\.I\.S\. // ULTRON // VISAO"
-    } catch {}
-    $pids = $conns | Select-Object -ExpandProperty OwningProcess -Unique
-    foreach ($procId in $pids) {
-        if (-not $procId) { continue }
-        $procInfo = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
-        $cmdLine = if ($procInfo) { [string]$procInfo.CommandLine } else { "" }
-        $procName = if ($procInfo) { [string]$procInfo.Name } else { "" }
-        $isOurHud = ($cmdLine -match "vite" -or $cmdLine -match "JARVIS-ULTRO-VISAO") -or ([string]::IsNullOrWhiteSpace($cmdLine) -and $isHudHttp)
-        if ($procName -match "node" -and $isOurHud) {
-            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
-        }
     }
 }
 
@@ -169,14 +144,12 @@ function Show-Status {
     } catch {}
     $vmmem = Get-Process -Name "vmmemWSL" -ErrorAction SilentlyContinue
     $wslMb = if ($vmmem) { [math]::Round(($vmmem | Measure-Object WorkingSet64 -Sum).Sum / 1MB, 1) } else { 0 }
-    $hudListen = [bool](Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue)
 
     Write-Host "=== J.A.R.V.I.S. // STATUS MOTOR PC ==="
     Write-Host "RAM livre Windows : $freeGb GB"
     Write-Host "WSL2 (vmmemWSL)   : $wslMb MB"
     Write-Host "ultron-core (8080): $(if ($coreUp) { 'ONLINE' } else { 'OFFLINE' })"
     Write-Host "UltronWorker(8000): $workerState (Tarefa: $taskState)"
-    Write-Host "HUD Web (5173)    : $(if ($hudListen) { 'ONLINE' } else { 'OFFLINE' })"
 }
 
 if ($Mode -eq "Status") {
@@ -185,8 +158,7 @@ if ($Mode -eq "Status") {
 }
 
 if ($Mode -eq "Jogo") {
-    Write-Host "[Modo Jogo] Encerrando HUD, worker, IA local, Docker e WSL2..."
-    Stop-HudPort5173
+    Write-Host "[Modo Jogo] Encerrando worker, IA local, Docker e WSL2..."
     Stop-ScheduledTask -TaskName "UltronWorker" -ErrorAction SilentlyContinue
     Stop-LoadedOllamaModels
 
@@ -233,30 +205,26 @@ if ($Mode -eq "Trabalho") {
     }
 
     $corePaths = @("01-cloud-core/src", "01-cloud-core/pom.xml", "01-cloud-core/Dockerfile", "prompts", "docker-compose.cloud.yml", "docker-compose.pc.yml", "Caddyfile")
-    $hudPaths = @("02-web-hud/src", "02-web-hud/index.html", "02-web-hud/package.json", "02-web-hud/vite.config.ts", "02-web-hud/tailwind.config.js")
     $workerPaths = @("03-local-worker/app", "03-local-worker/requirements.txt")
     $workerEnv = Join-Path $RepoRoot "03-local-worker\.env"
 
     $currCoreHash = Get-ComponentFingerprint -GitPaths $corePaths
-    $currHudHash = Get-ComponentFingerprint -GitPaths $hudPaths
     $currWorkerHash = Get-ComponentFingerprint -GitPaths $workerPaths -StatFiles @($EnvFile, $workerEnv)
     $prevStamp = Read-DeployStamp
 
     cmd /c "docker image inspect jarvis-ultro-visao-cloud-core:latest >nul 2>nul"
     $coreImageExists = ($LASTEXITCODE -eq 0)
-    $hudDistIndex = Join-Path $RepoRoot "02-web-hud\dist\index.html"
 
     $smartEnabled = -not $NoSmartBuild
     $needCoreBuild = [bool]$Build -or (-not $coreImageExists) -or ($smartEnabled -and $null -ne $prevStamp -and $prevStamp.core -ne $currCoreHash)
-    $needHudBuild = [bool]$Build -or (-not (Test-Path $hudDistIndex)) -or ($smartEnabled -and $null -ne $prevStamp -and $prevStamp.hud -ne $currHudHash)
     $taskBefore = Get-ScheduledTask -TaskName "UltronWorker" -ErrorAction SilentlyContinue
     $workerRunning = ($taskBefore -and $taskBefore.State -eq "Running")
     $needWorkerRestart = [bool]$Build -or (-not $workerRunning) -or ($null -eq $prevStamp) -or ($smartEnabled -and $prevStamp.worker -ne $currWorkerHash)
 
-    if (-not $needCoreBuild -and -not $needHudBuild -and -not $needWorkerRestart) {
+    if (-not $needCoreBuild -and -not $needWorkerRestart) {
         Write-Host "[Smart] Nenhuma alteracao de codigo/env detectada — subindo rapido sem recompilar."
     } else {
-        Write-Host ("[Smart] Plano detectado -> BuildCore={0} | BuildHud={1} | RestartWorker={2}" -f $needCoreBuild, $needHudBuild, $needWorkerRestart)
+        Write-Host ("[Smart] Plano detectado -> BuildCore={0} | RestartWorker={1}" -f $needCoreBuild, $needWorkerRestart)
     }
 
     Push-Location $RepoRoot
@@ -297,76 +265,7 @@ if ($Mode -eq "Trabalho") {
         }
     }
 
-    $wantHud = [bool]($WithHudPreview -or $BackgroundHud)
-    $hudBuiltNow = $false
-    if ($wantHud) {
-        $hudDir = Join-Path $RepoRoot "02-web-hud"
-        $distDir = Join-Path $hudDir "dist"
-        $alreadyListening = [bool](Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue)
-        if ($alreadyListening -and -not $needHudBuild) {
-            Write-Host "[HUD] Ja ativo em http://127.0.0.1:5173/ — abrindo navegador..."
-            Start-Process "http://127.0.0.1:5173/"
-        } else {
-            if ($alreadyListening) {
-                Stop-HudPort5173
-                Start-Sleep -Milliseconds 500
-            }
-            Push-Location $hudDir
-            try {
-                if ($needHudBuild -or -not (Test-Path $distDir)) {
-                    Write-Host "[HUD] Compilando build estatico leve..."
-                    npm run build
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Falha ao compilar 02-web-hud (codigo $LASTEXITCODE)."
-                    }
-                    $hudBuiltNow = $true
-                }
-            } finally {
-                Pop-Location
-            }
-
-            if ($BackgroundHud) {
-                $viteBin = Join-Path $hudDir "node_modules\vite\bin\vite.js"
-                $nodeCmd = Get-Command node -ErrorAction Stop
-                Start-Process -FilePath $nodeCmd.Source `
-                    -ArgumentList "`"$viteBin`" preview --host 127.0.0.1 --port 5173" `
-                    -WorkingDirectory $hudDir `
-                    -WindowStyle Hidden
-                $hudUp = $false
-                for ($i = 0; $i -lt 15; $i++) {
-                    try {
-                        $r = Invoke-WebRequest -Uri "http://127.0.0.1:5173/" -UseBasicParsing -TimeoutSec 1 -ErrorAction Stop
-                        if ($r.StatusCode -eq 200) { $hudUp = $true; break }
-                    } catch {
-                        Start-Sleep -Milliseconds 500
-                    }
-                }
-                if ($hudUp) {
-                    Write-Host "[HUD] Rodando em segundo plano em http://127.0.0.1:5173/"
-                    Start-Process "http://127.0.0.1:5173/"
-                } else {
-                    Write-Warning "[HUD] Subiu em segundo plano, mas porta 5173 demorou a responder."
-                }
-            } else {
-                Save-DeployStamp -CoreHash $currCoreHash -HudHash $currHudHash -WorkerHash $currWorkerHash
-                Show-Status
-                if ($WithObsidian) {
-                    Start-Process "obsidian://open?vault=04-knowledge-base&file=00-Painel-Cerebro"
-                }
-                Push-Location $hudDir
-                try {
-                    Write-Host "[HUD] Servindo build estatico leve em http://127.0.0.1:5173/ (Ctrl+C para fechar)..."
-                    npx vite preview --host 127.0.0.1 --port 5173 --open
-                } finally {
-                    Pop-Location
-                }
-                exit 0
-            }
-        }
-    }
-
-    $savedHudHash = if ($hudBuiltNow -or ($null -eq $prevStamp -and (Test-Path $hudDistIndex))) { $currHudHash } elseif ($prevStamp -and $prevStamp.hud) { $prevStamp.hud } else { $currHudHash }
-    Save-DeployStamp -CoreHash $currCoreHash -HudHash $savedHudHash -WorkerHash $currWorkerHash
+    Save-DeployStamp -CoreHash $currCoreHash -WorkerHash $currWorkerHash
     Show-Status
     if ($WithObsidian) {
         Start-Process "obsidian://open?vault=04-knowledge-base&file=00-Painel-Cerebro"

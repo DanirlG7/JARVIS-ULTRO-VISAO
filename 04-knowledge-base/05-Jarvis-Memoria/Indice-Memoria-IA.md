@@ -15,6 +15,6 @@ Esta pasta recebe o espelho legível em Markdown do que está salvo no PostgreSQ
 - `Memorias-VISAO.md`: resumos comprimidos das conversas longas gerados pela V.I.S.Ã.O.
 - `Relatorios-Projetos.md`: entregas `Mark I -> Mark II` da fábrica `CODE_FACTORY` (`project_reports`).
 
-Você pode abrir e consultar qualquer um desses arquivos aqui no grafo do Obsidian ou reindexá-los pelo Web HUD.
+Você pode abrir e consultar qualquer um desses arquivos aqui no grafo do Obsidian; o worker mantém o índice atualizado automaticamente via auto-sync ou `RAG_INDEX`.
 
 Voltar para [[00-Painel-Cerebro]].

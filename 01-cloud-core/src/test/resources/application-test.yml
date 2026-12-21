@@ -18,7 +18,7 @@ app:
     # bcrypt hash de fallback para perfil de teste ("password")
     admin-password-hash: "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
     worker-api-key: test-worker-api-key-0123456789abcdef
-    cors-allowed-origins: https://ultron-hud.example.com
+    cors-allowed-origins: https://app-client.example.com
   prompts:
     dir: ../prompts
   ai:

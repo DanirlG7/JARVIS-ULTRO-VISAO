@@ -9,7 +9,7 @@ tags:
 
 # Painel Central — Cérebro Conjunto (Obsidian + J.A.R.V.I.S. / U.L.T.R.O.N. / V.I.S.Ã.O.)
 
-> Este Vault (`04-knowledge-base/`) é a **memória visual e organizada** compartilhada entre **você**, o **Obsidian**, as personas do **Web HUD** e o **Antigravity**.
+> Este Vault (`04-knowledge-base/`) é a **memória visual e organizada** compartilhada entre **você**, o **Obsidian**, as personas do **01-cloud-core** (para os futuros **App PC e App Celular**) e o **Antigravity**.
 > Código, containers e segredos continuam isolados fora do Obsidian em `C:\JARVIS-ULTRO-VISAO\` (sem `node_modules`, `.git`, `.venv` ou conflitos de OneDrive).
 
 ---
@@ -37,8 +37,8 @@ tags:
 3. **Leitura & Busca semântica (Mão de Ida):** o worker indexa `.md` em `IDLE` (ignorando `.obsidian/` e `.trash/`), preservando títulos `#`, `#tags`, frontmatter YAML e `[[wikilinks]]` no `pgvector`.
 4. **Escrita controlada (Mão de Volta):**
    - Briefings (`06:30`) e Fechamentos (`22:30`) são anexados automaticamente na Nota Diária em `00-Entrada-e-Diario/YYYY-MM-DD.md`.
-   - No chat do Web HUD, quando o J.A.R.V.I.S. sugerir salvar ou anexar uma nota, aparece um **card de confirmação** antes de gravar no disco.
-   - Na aba **Obsidian** do Web HUD, você pesquisa todos os vaults, captura notas rápidas e sincroniza memórias/lições aprendidas para `05-Jarvis-Memoria/`.
+   - No chat do assistente (via API `/api/ask` nos futuros App PC/Celular), quando o J.A.R.V.I.S. sugerir salvar ou anexar uma nota, exige confirmação explícita (`CONFIRMATION_REQUIRED`) antes de gravar no disco.
+   - As rotas `/api/obsidian/*` e o worker mantêm a busca nos vaults, captura rápida, sincronização de memórias para `05-Jarvis-Memoria/` e auto-sync silencioso em segundo plano.
 
 ---
 

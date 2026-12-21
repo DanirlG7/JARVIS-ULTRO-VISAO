@@ -63,7 +63,7 @@ class BriefingAndOverrideControllerIntegrationTest {
         registry.add("app.security.admin-user", () -> "daniel");
         registry.add("app.security.admin-password-hash", () -> TEST_PASSWORD_HASH);
         registry.add("app.security.worker-api-key", () -> "test-worker-api-key-0123456789abcdef");
-        registry.add("app.security.cors-allowed-origins", () -> "http://localhost,https://ultron-hud.example.com");
+        registry.add("app.security.cors-allowed-origins", () -> "http://localhost,https://app-client.example.com");
     }
 
     @Autowired

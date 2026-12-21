@@ -273,18 +273,18 @@ class SecurityHardeningIntegrationTest {
     }
 
     @Test
-    void corsAllowsConfiguredVercelOriginAndBlocksArbitraryOrigin() throws Exception {
+    void corsAllowsConfiguredOriginAndBlocksArbitraryOrigin() throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/auth/login")
-                        .header("Origin", "https://ultron-hud.example.com")
+                        .header("Origin", "https://app-client.example.com")
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://ultron-hud.example.com"));
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://app-client.example.com"));
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/preferences/1/active")
-                        .header("Origin", "https://ultron-hud.example.com")
+                        .header("Origin", "https://app-client.example.com")
                         .header("Access-Control-Request-Method", "PATCH"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://ultron-hud.example.com"));
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://app-client.example.com"));
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/auth/login")
                         .header("Origin", "https://evil.attacker.example")
