@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import files_and_shortcuts, rag_indexer
+from app import files_and_shortcuts, obsidian_bridge, rag_indexer
 from app.governor import resource_governor as gov
 from app.main import app
 from app.queue import poller
@@ -233,3 +233,75 @@ def test_obsidian_chunking_and_all_vaults_sync_with_hash_cache_and_orphan_prune(
     assert result2["skipped_unchanged"] == 2
     assert result2["chunks_indexed"] == 0
     assert embed_calls == embed_calls_before
+
+
+def test_auto_sync_watcher_debounces_edits_and_blocks_gaming_or_low_ram(monkeypatch, tmp_path):
+    kb_vault = tmp_path / "04-knowledge-base"
+    note = kb_vault / "06-Projetos" / "ideia.md"
+    note.write_text("# Ideia\nConteudo inicial", encoding="utf-8")
+
+    monkeypatch.setenv("OBSIDIAN_AUTO_SYNC_ENABLED", "1")
+    monkeypatch.setenv("OBSIDIAN_AUTO_SYNC_DEBOUNCE_SECONDS", "30")
+    monkeypatch.setenv("OBSIDIAN_AUTO_SYNC_MIN_INTERVAL_SECONDS", "60")
+
+    clock_val = 100.0
+    sync_runs: list[str] = []
+
+    def _fake_index(**kwargs):
+        sync_runs.append("synced")
+        return {"files_indexed": 1, "chunks_indexed": 1}
+
+    watcher = obsidian_bridge.ObsidianAutoSyncWatcher(
+        time_fn=lambda: clock_val,
+        now_iso_fn=lambda: "2026-12-21T05:35:00-04:00",
+    )
+
+    # Em WORK na partida, apenas fixa o baseline sem rodar sync
+    assert watcher.tick("http://127.0.0.1:8080", "k", lambda: "WORK", index_fn=_fake_index) is False
+    assert sync_runs == []
+
+    # Sem mudancas -> no-op
+    assert watcher.tick("http://127.0.0.1:8080", "k", lambda: "WORK", index_fn=_fake_index) is False
+    assert sync_runs == []
+
+    # Usuario edita uma nota -> inicia janela de debounce (nao dispara ainda)
+    note.write_text("# Ideia\nConteudo atualizado agora!", encoding="utf-8")
+    clock_val = 110.0
+    assert watcher.tick("http://127.0.0.1:8080", "k", lambda: "WORK", index_fn=_fake_index) is False
+    clock_val = 125.0
+    assert watcher.tick("http://127.0.0.1:8080", "k", lambda: "WORK", index_fn=_fake_index) is False
+    assert sync_runs == []
+
+    # Em GAMING ou LOW_RAM, continua bloqueado mesmo apos debounce
+    clock_val = 145.0
+    assert watcher.tick("http://127.0.0.1:8080", "k", lambda: "GAMING", index_fn=_fake_index) is False
+    assert (
+        watcher.tick(
+            "http://127.0.0.1:8080",
+            "k",
+            lambda: "WORK",
+            allow_heavy_task=lambda: False,
+            index_fn=_fake_index,
+        )
+        is False
+    )
+    assert sync_runs == []
+
+    # Em WORK com RAM livre apos debounce -> sincroniza automaticamente
+    assert (
+        watcher.tick(
+            "http://127.0.0.1:8080",
+            "k",
+            lambda: "WORK",
+            allow_heavy_task=lambda: True,
+            index_fn=_fake_index,
+        )
+        is True
+    )
+    assert sync_runs == ["synced"]
+    assert watcher.last_sync_at == "2026-12-21T05:35:00-04:00"
+
+    # Proximo tick sem edicao -> zero chamadas
+    clock_val = 300.0
+    assert watcher.tick("http://127.0.0.1:8080", "k", lambda: "IDLE", index_fn=_fake_index) is False
+    assert sync_runs == ["synced"]

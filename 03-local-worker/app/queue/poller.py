@@ -10,6 +10,7 @@ import requests
 
 from app.governor import resource_governor as gov
 from app.janitor.file_janitor import quarantine_duplicates
+from app.obsidian_bridge import AUTO_SYNC_WATCHER
 from app.rag_indexer import index_all_obsidian_vaults, index_knowledge_directory
 from app.security_paths import (
     FORBIDDEN_SYSTEM_PATHS,
@@ -257,6 +258,12 @@ def poller_loop(
     while not (stop_event and stop_event.is_set()):
         try:
             poll_once(
+                core_url,
+                api_key,
+                state_getter,
+                allow_heavy_task=lambda: not gov.is_low_ram(),
+            )
+            AUTO_SYNC_WATCHER.tick(
                 core_url,
                 api_key,
                 state_getter,

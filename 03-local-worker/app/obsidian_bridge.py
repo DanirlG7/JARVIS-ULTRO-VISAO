@@ -1,15 +1,20 @@
 # 03-local-worker/app/obsidian_bridge.py
+import hashlib
+import os
 import re
+import threading
+import time
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from app.ollama_proxy import ensure_inference_state_allowed
-from app.rag_indexer import parse_obsidian_markdown
+from app.rag_indexer import INDEXABLE_EXTENSIONS, index_all_obsidian_vaults, parse_obsidian_markdown
 from app.security_paths import (
     is_ignored_vault_path,
     is_sensitive_secret_path,
@@ -41,6 +46,8 @@ class ObsidianStatusResponse(BaseModel):
     state: str
     write_root: str
     vaults: list[ObsidianVaultInfo]
+    auto_sync_enabled: bool = True
+    last_auto_sync_at: str | None = None
 
 
 class ObsidianSearchRequest(BaseModel):
@@ -188,7 +195,175 @@ def get_obsidian_status(
         state=state,
         write_root=str(write_root),
         vaults=infos,
+        auto_sync_enabled=_is_auto_sync_enabled(),
+        last_auto_sync_at=AUTO_SYNC_WATCHER.last_sync_at,
     )
+
+
+def _is_auto_sync_enabled() -> bool:
+    raw = os.getenv("OBSIDIAN_AUTO_SYNC_ENABLED", "1").strip().lower()
+    return raw not in {"0", "false", "off", "no"}
+
+
+def _get_auto_sync_float(env_name: str, default: float, minimum: float) -> float:
+    raw = os.getenv(env_name, "").strip()
+    if not raw:
+        return default
+    try:
+        val = float(raw)
+        return max(minimum, val)
+    except ValueError:
+        return default
+
+
+def _get_auto_sync_states() -> set[str]:
+    raw = os.getenv("OBSIDIAN_AUTO_SYNC_STATES", "IDLE,WORK,ACTIVE").strip()
+    if not raw:
+        return {"IDLE", "WORK", "ACTIVE"}
+    parsed = {part.strip().upper() for part in raw.split(",") if part.strip()}
+    parsed -= {"GAMING", "ECO"}
+    return parsed or {"IDLE"}
+
+
+def compute_vaults_signature(allowed_roots: list[Path] | None = None) -> tuple[str | None, int]:
+    """Gera assinatura leve (mtime_ns + size) de todas as notas indexaveis sem ler conteudo."""
+    roots = parse_allowed_roots() if allowed_roots is None else allowed_roots
+    vaults = parse_obsidian_vaults(roots)
+    if not vaults:
+        return None, 0
+
+    digest = hashlib.sha256()
+    file_count = 0
+    for vault in sorted(vaults, key=lambda p: str(p).lower()):
+        for candidate in sorted(vault.rglob("*")):
+            if (
+                not candidate.is_file()
+                or candidate.is_symlink()
+                or is_ignored_vault_path(candidate)
+                or is_sensitive_secret_path(candidate)
+            ):
+                continue
+            if candidate.suffix.lower() not in INDEXABLE_EXTENSIONS:
+                continue
+            try:
+                st = candidate.stat()
+            except OSError:
+                continue
+            digest.update(f"{candidate.as_posix()}|{st.st_mtime_ns}|{st.st_size}\n".encode("utf-8"))
+            file_count += 1
+    return digest.hexdigest(), file_count
+
+
+class ObsidianAutoSyncWatcher:
+    """Detecta mudancas nas notas do Obsidian e sincroniza embeddings incrementalmente."""
+
+    def __init__(
+        self,
+        *,
+        time_fn: Callable[[], float] = time.monotonic,
+        now_iso_fn: Callable[[], str] | None = None,
+    ) -> None:
+        self._lock = threading.Lock()
+        self._time_fn = time_fn
+        self._now_iso_fn = now_iso_fn or (lambda: _now_cuiaba().isoformat(timespec="seconds"))
+        self.last_synced_signature: str | None = None
+        self.pending_signature: str | None = None
+        self.pending_since: float | None = None
+        self.last_sync_ts: float | None = None
+        self.last_sync_at: str | None = None
+        self.last_sync_result: dict[str, Any] | None = None
+        self.last_error: str | None = None
+
+    def reset(self) -> None:
+        with self._lock:
+            self.last_synced_signature = None
+            self.pending_signature = None
+            self.pending_since = None
+            self.last_sync_ts = None
+            self.last_sync_at = None
+            self.last_sync_result = None
+            self.last_error = None
+
+    def tick(
+        self,
+        core_url: str,
+        api_key: str,
+        state_getter: Callable[[], str],
+        *,
+        allowed_roots: list[Path] | None = None,
+        ollama_url: str | None = None,
+        allow_heavy_task: Callable[[], bool] | None = None,
+        index_fn: Callable[..., dict[str, Any]] | None = None,
+    ) -> bool:
+        if not _is_auto_sync_enabled():
+            return False
+
+        current_state = str(state_getter() or "").strip().upper()
+        if current_state in {"GAMING", "ECO"} or current_state not in _get_auto_sync_states():
+            return False
+
+        if allow_heavy_task is not None and not allow_heavy_task():
+            return False
+
+        roots = parse_allowed_roots() if allowed_roots is None else allowed_roots
+        sig, file_count = compute_vaults_signature(roots)
+        if sig is None or file_count == 0:
+            return False
+
+        debounce_s = _get_auto_sync_float("OBSIDIAN_AUTO_SYNC_DEBOUNCE_SECONDS", 45.0, 5.0)
+        min_interval_s = _get_auto_sync_float("OBSIDIAN_AUTO_SYNC_MIN_INTERVAL_SECONDS", 120.0, 10.0)
+        now = self._time_fn()
+
+        with self._lock:
+            if self.last_synced_signature is None:
+                if current_state != "IDLE":
+                    # Na partida durante uso ativo, fixa baseline leve e sincroniza nas proximas edicoes.
+                    self.last_synced_signature = sig
+                    return False
+                if self.last_sync_ts is not None and (now - self.last_sync_ts) < min_interval_s:
+                    return False
+            else:
+                if sig == self.last_synced_signature:
+                    self.pending_signature = None
+                    self.pending_since = None
+                    return False
+                if sig != self.pending_signature:
+                    self.pending_signature = sig
+                    self.pending_since = now
+                    return False
+                if self.pending_since is None or (now - self.pending_since) < debounce_s:
+                    return False
+                if self.last_sync_ts is not None and (now - self.last_sync_ts) < min_interval_s:
+                    return False
+
+        resolved_ollama = ollama_url or os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").strip()
+        runner = index_fn or index_all_obsidian_vaults
+        should_abort = lambda: str(state_getter() or "").strip().upper() in {"GAMING", "ECO"}
+        try:
+            result = runner(
+                allowed_roots=roots,
+                ollama_url=resolved_ollama,
+                core_url=core_url,
+                api_key=api_key,
+                should_abort=should_abort,
+            )
+            with self._lock:
+                self.last_synced_signature = sig
+                self.pending_signature = None
+                self.pending_since = None
+                self.last_sync_ts = self._time_fn()
+                self.last_sync_at = self._now_iso_fn()
+                self.last_sync_result = result
+                self.last_error = None
+            return True
+        except Exception as exc:  # noqa: BLE001 - falha silenciosa com backoff sem derrubar o worker
+            with self._lock:
+                self.last_sync_ts = self._time_fn()
+                self.last_error = str(exc)
+            return False
+
+
+AUTO_SYNC_WATCHER = ObsidianAutoSyncWatcher()
 
 
 def search_obsidian_vaults(
