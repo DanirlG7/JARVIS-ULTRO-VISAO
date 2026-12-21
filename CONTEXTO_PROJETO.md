@@ -140,30 +140,28 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-023: Introdução isolada do módulo `watcher` (`contracts/`, `03-local-worker/app/watcher/`, `01-cloud-core/.../watcher/`, `docs/contracts/V6__watcher_engine.reference.sql` e `CANDIDATE_*` com defaults vazios) extraído de `origin/feat/travas-render-neon` (`c9694f8` / PR #1), preservando intactos o Plano B1, Flyway `V1`–`V5` e todas as funções existentes.
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 21/12/2026 - Antigravity (Introdução isolada do módulo `watcher` / extração de vagas da PR #1 `origin/feat/travas-render-neon` — `ADR-023` na branch `sprint/6-obsidian-brain` sobre `6ddecac`) -> próximo: **Confirmar se deseja fechar/excluir a branch remota `feat/travas-render-neon` (PR #1) e eventuais clones externos fora do workspace (ex.: `D:\`), ou acoplar coletores/endpoints de vagas usando os contratos `contracts/` e `V6__watcher_engine.reference.sql`.**
-- **Sprint atual:** `Sprint 6 — Etapa (2E) Módulo Watcher Isolado (ADR-023)` (`[x]` validado após última edição).
+- **Data / IA:** 21/12/2026 - Antigravity (Instalação local de `uv` + `SkillSpector` e gate automático `PreToolUse` em `.agents/` na branch `sprint/6-obsidian-brain` sobre `454265e`) -> próximo: **Confirmar se deseja fechar/excluir a branch remota `feat/travas-render-neon` (PR #1) e eventuais clones externos fora do workspace (ex.: `D:\`), e opcionalmente configurar o servidor MCP `skillspector mcp` no `~/.gemini/config/mcp_config.json` global.**
+- **Sprint atual:** `Sprint 6 — Etapa (2E) + Gate Automático SkillSpector (.agents/)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Executado `git fetch origin` via OpenSSL e auditada a PR #1 (`origin/feat/travas-render-neon` `c9694f8`), separando o módulo `watcher` das mudanças globais de infra (Render/Neon/Tunnel/`ProblemDetails`/`WORKER_INBOUND_TOKEN`).
-  - Adicionados de forma isolada `contracts/README.md`, `contracts/dedup_vectors.json` e `docs/contracts/V6__watcher_engine.reference.sql` (adaptado de `V5` para não colidir com `V5__jarvis_brain_v5.sql`).
-  - Integrado no `03-local-worker` o pacote `app/watcher/` (`__init__.py`, `schemas.py`, `deterministic_parser.py`, `ocr_extractor.py`), declarado `pydantic` em `03-local-worker/requirements.txt` e adicionados `tests/test_watcher_contract.py` + `tests/test_watcher_parser.py` (sem tocar em `main.py`, `poller.py` nem na autenticação do worker).
-  - Integrado no `01-cloud-core` o pacote `com.danirlg7.core.watcher` (`CandidateProperties.java`, `ContentFingerprint.java`), habilitado `CandidateProperties.class` em `Application.java` com defaults vazios `app.candidate.*` em `application.yml` e placeholders `CANDIDATE_*` em `.env.example`, além dos testes `ContentFingerprintContractTest.java` e `CandidatePropertiesTest.java`.
-  - Formalizada a **`ADR-023`** em `docs/DECISOES.md`.
-  - Validado após última edição de código: **`122/122` testes Java (`mvnw.cmd test`)**, **`48/48` testes Python (`03-local-worker` `pytest -v`)**, **`10/10` testes Python (`jarvis-pc-monitor` `pytest -v`)** e `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file .env.example config --services` (`postgres`, `cloud-core`).
-  - Regras respeitadas: `.env` reais não foram lidos, alterados nem commitados (Regra 2); nenhuma função preexistente foi alterada fora do escopo registrado na `ADR-023`.
+  - Instalados no Windows `uv 0.14.0` (via `python -m pip install --upgrade uv`, contorno ao erro de certificado `schannel` no `irm`) e `skillspector[mcp] 2.14.0` em Python `3.13` via `uv tool install --python 3.13 "skillspector[mcp]"` (`C:\Users\danie\.local\bin\skillspector.exe`, com `uv tool update-shell` aplicado ao `PATH`).
+  - Criado gate automático de segurança no workspace: `.agents/hooks.json` (`PreToolUse` em `run_command`), `.agents/hooks/skillspector_gate.py`, `.agents/hooks/test_skillspector_gate.py` e `.agents/rules/skillspector-security.md`.
+  - O hook injeta `GIT_CONFIG_COUNT=1` (`http.sslBackend=openssl`) para contornar a falha `schannel` do Git no Windows, redireciona `stdout` para arquivo temporário (pois `--output` não é suportado no Windows), retorna `allow` em `SAFE`, `force_ask` com score e achados em `CAUTION`/`DO_NOT_INSTALL`/erro e `ask` neutro para comandos normais do projeto.
+  - Validado após a última edição: **`4/4` testes unitários (`pytest -v .agents\hooks\test_skillspector_gate.py`)**, execução ao vivo do hook em `run_command` e simulação ponta a ponta via `cmd /c python hooks/skillspector_gate.py` (`normal` -> `ask`, `find-skills` local -> `allow` `SAFE` `score=12/100`, `skill-creator` GitHub remoto -> `force_ask` `DO_NOT_INSTALL` `score=100/100`).
+  - Regras respeitadas: `.env` reais não lidos/alterados (Regra 2); `~/.gemini/config/*` não acessada; nenhum arquivo de `01-cloud-core/`, `03-local-worker/` ou `jarvis-pc-monitor/` alterado.
 - **Achados e pontos de atencao (Regra 6):**
-  - A PR #1 (`origin/feat/travas-render-neon` `c9694f8`) contém apenas a base determinística (`watcher` parser HTML/JSON-LD, OCR fallback, `ContentFingerprint`, `CandidateProperties` e `contracts/`), ainda sem coletores ativos de sites de vagas nem `@Entity` `WatcherProfile`/`IntelItem` acopladas ao Flyway (`V6__watcher_engine.reference.sql` ficou em `docs/contracts/` pronta para quando os coletores entrarem).
-  - O acesso a `D:\`, `C:\Users\danie\Desktop` e `C:\Users\danie\Documents` é bloqueado pelo sandbox (`PermissionDenied`); clones fora de `C:\JARVIS-ULTRO-VISAO` ou a branch remota `feat/travas-render-neon` não foram apagados automaticamente.
-  - Permanece a pendência da sessão anterior (`ADR-022`): remover os 2 binários residuais em `02-web-hud/node_modules/` após fechar o processo antigo que os trava.
-  - `git fetch` no Windows exige `-c http.sslBackend=openssl` quando o backend `schannel` falha com `SEC_E_UNTRUSTED_ROOT`.
+  - No Windows, `skillspector scan <url-github>` requer `http.sslBackend=openssl` no `git` (já aplicado automaticamente pelo hook) e não suporta `--output` (usa redirecionamento de `stdout`).
+  - Repositórios comuns muito grandes ou com `.venv`/`node_modules` sem `SKILL.md` podem exceder o timeout de `50s` do hook (nesse caso o hook retorna `force_ask` para revisão manual).
+  - O hook `.agents/hooks.json` protege automaticamente comandos executados pelo Antigravity neste workspace; comandos manuais fora da IDE ou em outros projetos não passam por este hook a menos que configurados globalmente pelo usuário em `~/.gemini/config/`.
+  - Mantidas as pendências das sessões anteriores (`ADR-022`/`ADR-023`): fechar/excluir a PR #1 (`feat/travas-render-neon`) + eventuais clones em `D:\`/`Desktop`/`Documents` e remover os 2 binários residuais em `02-web-hud/node_modules/`.
 - **Proximo passo exato:**
-  1. Se este era o módulo completo desejado por enquanto, manter o uso diário no Plano B1 com `.\scripts\modo-jogo.ps1 -Mode Trabalho -WithObsidian` e encerrar/limpar a branch `feat/travas-render-neon` (PR #1) + clones externos fora do workspace.
-  2. Quando quiser ligar o motor completo de busca/captura de vagas (coletores RSS/HTML/Gmail -> `IntelItem` + `V6__watcher_engine.sql`), implementar sobre os contratos já embutidos em `contracts/`, `03-local-worker/app/watcher/` e `01-cloud-core/.../watcher/`.
+  1. Reiniciar o terminal/IDE caso precise usar `skillspector` manualmente no shell (para recarregar o `PATH` atualizado pelo `uv tool update-shell`).
+  2. Manter o uso diário no Plano B1 com `.\scripts\modo-jogo.ps1 -Mode Trabalho -WithObsidian`, decidir sobre a PR #1 (`feat/travas-render-neon`) e, se desejar o MCP `skillspector` ativo também fora deste workspace, adicionar `"skillspector": {"command": "skillspector", "args": ["mcp"]}` em `~/.gemini/config/mcp_config.json`.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
+  - `.\03-local-worker\.venv\Scripts\python.exe -m pytest -v .agents\hooks\test_skillspector_gate.py`
   - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
   - `Push-Location 01-cloud-core; .\mvnw.cmd test; Pop-Location`
   - `Push-Location jarvis-pc-monitor; ..\03-local-worker\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
-  - `docker compose -f docker-compose.cloud.yml -f docker-compose.pc.yml --env-file .env.example config --services`
 - **Problemas e bloqueios:**
-  - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); exclusão de eventuais clones em `D:\`/`Desktop`/`Documents`, fechamento/exclusão da PR #1 no remoto e `git push` ficam com o usuário.
-- **Ultimo commit:** `6ddecac` (`refactor(sprint6): remove 02-web-hud e referencias vercel (ADR-022)`)
+  - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); exclusão de eventuais clones em `D:\`/`Desktop`/`Documents`, fechamento/exclusão da PR #1 no remoto, configuração global opcional em `~/.gemini/config/` e `git push` ficam com o usuário.
+- **Ultimo commit:** `454265e` (`feat(sprint6): integra modulo watcher isolado e contratos de vagas (ADR-023)`)
