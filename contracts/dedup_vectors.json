@@ -1,0 +1,115 @@
+{
+  "_doc": "Contrato de deduplicacao (trava 11). Java (WatcherDeduplicationService/ContentFingerprint) e Python (app/watcher/deterministic_parser.py) DEVEM produzir exatamente estes valores. Regras em contracts/README.md.",
+  "normalize_text": [
+    {
+      "in": "  Vaga   Java\tSenior\n\nRemoto  ",
+      "out": "vaga java senior remoto"
+    },
+    {
+      "in": "DESENVOLVEDOR\u00a0BACKEND",
+      "out": "desenvolvedor backend"
+    },
+    {
+      "in": "\uff2a\uff41\uff56\uff41  \uff12\uff11",
+      "out": "java 21"
+    },
+    {
+      "in": "Análise de Dados",
+      "out": "análise de dados"
+    },
+    {
+      "in": "",
+      "out": ""
+    },
+    {
+      "in": "   ",
+      "out": ""
+    }
+  ],
+  "canonical_url": [
+    {
+      "in": "https://Example.com/jobs/123?utm_source=gmail&utm_medium=email&id=9",
+      "out": "https://example.com/jobs/123?id=9"
+    },
+    {
+      "in": "HTTPS://www.LinkedIn.com/jobs/view/42/?trackingId=abc&refId=x&trk=eml",
+      "out": "https://www.linkedin.com/jobs/view/42"
+    },
+    {
+      "in": "https://example.com:443/a/b/?b=2&a=1#frag",
+      "out": "https://example.com/a/b?a=1&b=2"
+    },
+    {
+      "in": "http://example.com:80",
+      "out": "http://example.com/"
+    },
+    {
+      "in": "http://example.com:8080/x?fbclid=1&gclid=2&q=java%20dev",
+      "out": "http://example.com:8080/x?q=java%20dev"
+    },
+    {
+      "in": "https://example.com/x?flag&UTM_Campaign=z",
+      "out": "https://example.com/x?flag"
+    },
+    {
+      "in": "https://user:pass@example.com/p",
+      "out": "https://example.com/p"
+    },
+    {
+      "in": "  https://example.com/p?z=1&a=2&a=1  ",
+      "out": "https://example.com/p?a=1&a=2&z=1"
+    },
+    {
+      "in": "nao e uma url",
+      "out": "nao e uma url"
+    },
+    {
+      "in": "",
+      "out": ""
+    }
+  ],
+  "sha256_hex": [
+    {
+      "in": "",
+      "out": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "in": "vaga java senior remoto",
+      "out": "e8af2a8853d2e0a0b7c4f74a834e86e09d09bcd34e2e90316affbd4b80ba07bb"
+    },
+    {
+      "in": "url:https://example.com/jobs/1",
+      "out": "79aeb14ef99d778278fe7309fa3eb8f70ea3a2be6bd459abdceeafeea3a58851"
+    },
+    {
+      "in": "análise",
+      "out": "478995d9c44976df8754b2ca58798f205e5c55c866af08052901ddc66709160d"
+    }
+  ],
+  "dedup_key": [
+    {
+      "text": "Vaga Java",
+      "url": "https://example.com/jobs/1?utm_source=x",
+      "basis": "url:https://example.com/jobs/1",
+      "key": "79aeb14ef99d778278fe7309fa3eb8f70ea3a2be6bd459abdceeafeea3a58851"
+    },
+    {
+      "text": "  Vaga   JAVA ",
+      "url": "",
+      "basis": "text:vaga java",
+      "key": "d5909555e6d75cdf1ce31da1485185988e5c9ecfce7b2c1aa0ed2a8a6be92f9a"
+    },
+    {
+      "text": "Vaga Java",
+      "url": null,
+      "basis": "text:vaga java",
+      "key": "d5909555e6d75cdf1ce31da1485185988e5c9ecfce7b2c1aa0ed2a8a6be92f9a"
+    },
+    {
+      "text": "",
+      "url": "",
+      "basis": "",
+      "key": ""
+    }
+  ]
+}

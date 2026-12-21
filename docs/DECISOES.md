@@ -338,3 +338,20 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - Mantidos intactos todos os endpoints REST, `LocalWorkerOllamaClient`, `ObsidianBridgeService`, infraestrutura `Caddyfile`/`docker-compose.cloud.yml`/`scripts/deploy-oracle.sh`, `scripts/setup-b1.ps1` (Tailscale Funnel) e `jarvis-pc-monitor/` (porta `8765`).
      - Neutralizadas apenas as referências nominais à Vercel/HUD web nos testes de CORS de `01-cloud-core` (`SecurityHardeningIntegrationTest.java`, `BriefingAndOverrideControllerIntegrationTest.java`, `application-test.yml`), mantendo `CORS_ALLOWED_ORIGINS` vazio por padrão em produção e a política restrita de `SecurityConfig`.
 - **Motivo:** Eliminar código e manutenção de uma interface Web/PWA desnecessária, uma vez que o ecossistema será operado exclusivamente por aplicativos nativos/dedicados no PC e no celular.
+
+---
+
+### ADR-023: Introdução Isolada do Módulo `watcher` (Extração de Vagas e Contratos Compartilhados da PR #1) (Sprint 6)
+- **Data:** 21/12/2026
+- **Status:** Aprovado (solicitado pelo usuário para embutir o módulo de vagas sem interferência em nenhuma outra função)
+- **Decisão:**
+  1. **Extração isolada da `origin/feat/travas-render-neon` (`c9694f8` / PR #1) para `sprint/6-obsidian-brain`:**
+     - Incorporados exclusivamente os artefatos desacoplados do módulo de vagas/watcher:
+       - `contracts/README.md` e `contracts/dedup_vectors.json` (fonte única de verdade para normalização NFKC, canonicalização de URL e chave SHA-256 `dedup_key`).
+       - `03-local-worker/app/watcher/` (`__init__.py`, `schemas.py`, `deterministic_parser.py`, `ocr_extractor.py`) + testes (`tests/test_watcher_contract.py`, `tests/test_watcher_parser.py`), usando apenas `stdlib` + `pydantic` já presente no ambiente (e import opcional/fallback seguro para OCR CPU-only).
+       - `01-cloud-core/src/main/java/com/danirlg7/core/watcher/` (`CandidateProperties.java`, `ContentFingerprint.java`) + testes (`CandidatePropertiesTest.java`, `ContentFingerprintContractTest.java`), registrados em `Application.java`, `application.yml` (`app.candidate.*`) e `.env.example` (`CANDIDATE_*`, vazios por padrão sem derrubar o boot).
+       - `docs/contracts/V6__watcher_engine.reference.sql` adaptado de `V5__watcher_engine.reference.sql` para evitar colisão com `V5__jarvis_brain_v5.sql` já aplicada nesta branch (mantido apenas como referência de contrato, sem acionar Flyway até a criação futura das `@Entity` `WatcherProfile`/`IntelItem`).
+  2. **Isolamento estrito e preservação integral do Plano B1 (`Regra 3`):**
+     - **Não** foram importadas nesta branch as alterações de Render Free, Neon (`-pooler`/Flyway `baseline-on-migrate: false`), `cron-job.org`, `ProblemDetails`, `WORKER_INBOUND_TOKEN`, `Dockerfile` ou `docker-compose.cloud.yml` da PR #1, nem foram alteradas rotas existentes em `03-local-worker/app/main.py`, `poller.py`, `resource_governor.py`, `SecurityConfig`, `UniformErrorHandler` ou `jarvis-pc-monitor/`.
+     - A remoção da branch remota `feat/travas-render-neon` ou de clones externos fora do workspace (ex.: `D:\`, `Desktop`, `Documents`) permanece sob decisão explícita do usuário.
+- **Motivo:** Embutir a base determinística de extração e deduplicação de vagas de forma limpa, testável em paridade Java/Python e com risco zero de regressão nas funções existentes do J.A.R.V.I.S. (Plano B1, Obsidian, FinOps e Personas).

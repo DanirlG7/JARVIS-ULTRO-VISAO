@@ -133,3 +133,10 @@ app:
     poll-initial-delay-ms: ${TELEGRAM_POLL_INITIAL_DELAY_MS:3000}
     send-timeout-seconds: ${TELEGRAM_SEND_TIMEOUT_SECONDS:10}
     max-message-length: ${TELEGRAM_MAX_MESSAGE_LENGTH:4000}
+  candidate:
+    name: ${CANDIDATE_NAME:}
+    phone: ${CANDIDATE_PHONE:}
+    email: ${CANDIDATE_EMAIL:}
+    location: ${CANDIDATE_LOCATION:}
+    linkedin-url: ${CANDIDATE_LINKEDIN_URL:}
+    github-url: ${CANDIDATE_GITHUB_URL:}
