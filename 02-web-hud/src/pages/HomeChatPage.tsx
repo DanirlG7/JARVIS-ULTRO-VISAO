@@ -266,6 +266,37 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
           detail: `${modeLabel} confirmada e enfileirada (#${task.id} · ${task.status}).`,
         });
         onRefreshTelemetry();
+      } else if (confirmType === "OBSIDIAN_NOTE") {
+        const res = await hudApi.writeObsidianNote({
+          folder: String(data.folder || "06-Projetos"),
+          filename: String(data.filename || "Nota.md"),
+          title: typeof data.title === "string" ? data.title : undefined,
+          content: String(data.content || ""),
+          tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+          wikilinks: Array.isArray(data.wikilinks) ? data.wikilinks.map(String) : [],
+          mode: typeof data.mode === "string" ? data.mode : "append",
+          sectionHeading: typeof data.sectionHeading === "string" ? data.sectionHeading : undefined,
+          source: typeof data.source === "string" ? data.source : "jarvis-chat",
+        });
+        updateMessageAction(msgId, idx, {
+          ...action,
+          status: res.ok ? "OK" : "FAILED",
+          detail: `Nota salva no Obsidian (${res.action}): ${res.relativePath}`,
+        });
+        onRefreshTelemetry();
+      } else if (confirmType === "OBSIDIAN_DAILY") {
+        const res = await hudApi.appendObsidianDaily({
+          heading: String(data.heading || "Captura via Chat"),
+          content: String(data.content || ""),
+          tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+          source: typeof data.source === "string" ? data.source : "jarvis-chat",
+        });
+        updateMessageAction(msgId, idx, {
+          ...action,
+          status: res.ok ? "OK" : "FAILED",
+          detail: `Adicionado a Nota Diaria (${res.relativePath})`,
+        });
+        onRefreshTelemetry();
       }
     } catch (err) {
       handleApiError(err);
@@ -573,37 +604,49 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                               <span>{action.detail}</span>
                             </div>
                             {needsConfirm && (
-                              <div className="mt-2 flex flex-wrap items-center gap-2">
-                                {confirmType === "WORKER_TASK" && (
+                              <div className="mt-2 space-y-2">
+                                {(confirmType === "OBSIDIAN_NOTE" || confirmType === "OBSIDIAN_DAILY") &&
+                                  typeof action.data?.content === "string" && (
+                                    <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-2 text-[11px] text-[var(--foreground)]">
+                                      {action.data.content}
+                                    </pre>
+                                  )}
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {confirmType === "WORKER_TASK" && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(confirmingActionKey)}
+                                      onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "dry_run")}
+                                      className="font-hud rounded-lg border border-[var(--primary)]/50 bg-[var(--primary)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/25 disabled:opacity-50"
+                                    >
+                                      {busy ? "Processando..." : "Simular (dry_run)"}
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={Boolean(confirmingActionKey)}
-                                    onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "dry_run")}
-                                    className="font-hud rounded-lg border border-[var(--primary)]/50 bg-[var(--primary)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/25 disabled:opacity-50"
+                                    onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "execute")}
+                                    className="font-hud rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--warning)] hover:bg-[var(--warning)]/25 disabled:opacity-50"
                                   >
-                                    {busy ? "Processando..." : "Simular (dry_run)"}
+                                    {busy
+                                      ? "Confirmando..."
+                                      : confirmType === "WORKER_TASK"
+                                      ? "Confirmar Execucao Real"
+                                      : confirmType === "OBSIDIAN_NOTE"
+                                      ? "Salvar no Obsidian"
+                                      : confirmType === "OBSIDIAN_DAILY"
+                                      ? "Salvar na Nota Diaria"
+                                      : "Confirmar e Executar"}
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={Boolean(confirmingActionKey)}
-                                  onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "execute")}
-                                  className="font-hud rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--warning)] hover:bg-[var(--warning)]/25 disabled:opacity-50"
-                                >
-                                  {busy
-                                    ? "Confirmando..."
-                                    : confirmType === "WORKER_TASK"
-                                    ? "Confirmar Execucao Real"
-                                    : "Confirmar e Executar"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={Boolean(confirmingActionKey)}
-                                  onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "cancel")}
-                                  className="font-hud rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] text-[var(--muted-foreground)] hover:border-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-50"
-                                >
-                                  Recusar
-                                </button>
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(confirmingActionKey)}
+                                    onClick={() => void handleConfirmPendingAction(msg.id, idx, action, "cancel")}
+                                    className="font-hud rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] text-[var(--muted-foreground)] hover:border-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-50"
+                                  >
+                                    Recusar
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -695,7 +738,7 @@ export const HomeChatPage: React.FC<HomeChatPageProps> = ({ localOnline, onRefre
                 <Database
                   className={`h-3.5 w-3.5 ${useRag ? "text-[var(--warning)]" : "text-[var(--muted-foreground)]"}`}
                 />
-                <span>RAG Knowledge Base</span>
+                <span>Cerebro Obsidian (RAG)</span>
               </label>
 
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] text-[var(--foreground)] hover:border-[var(--success)]/50">

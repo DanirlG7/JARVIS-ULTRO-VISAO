@@ -44,6 +44,10 @@ public class KnowledgeRagService {
     private static final Set<String> INDEXABLE_EXTENSIONS = Set.of(
             ".md", ".markdown", ".txt", ".yml", ".yaml", ".json", ".csv", ".py", ".java"
     );
+    private static final Set<String> IGNORED_DIR_NAMES = Set.of(
+            ".obsidian", ".trash", ".smart-env", ".copilot", ".claudian", ".opencode",
+            ".git", "node_modules", ".venv", "target", "__pycache__", "99-anexos"
+    );
     private static final long MAX_FILE_BYTES = 512 * 1024;
     private static final int EXPECTED_VECTOR_DIM = 768;
 
@@ -90,6 +94,17 @@ public class KnowledgeRagService {
             String contentChunk,
             String contentHash,
             List<Double> embedding
+    ) {
+    }
+
+    public record ActiveFileChunkCount(
+            String filePath,
+            int chunkCount
+    ) {
+    }
+
+    public record SyncResult(
+            int deletedCount
     ) {
     }
 
@@ -148,6 +163,7 @@ public class KnowledgeRagService {
         int indexed = 0;
         int skipped = 0;
         int failed = 0;
+        List<ActiveFileChunkCount> activeFiles = new ArrayList<>();
 
         for (Path file : files) {
             Path relPath = baseDir.relativize(file);
@@ -166,6 +182,7 @@ public class KnowledgeRagService {
                 deleteChunksFromIndex(normalizedRel, 0);
                 continue;
             }
+            activeFiles.add(new ActiveFileChunkCount(normalizedRel, chunks.size()));
             int fileFailed = 0;
             for (int idx = 0; idx < chunks.size(); idx++) {
                 String chunk = chunks.get(idx);
@@ -204,7 +221,80 @@ public class KnowledgeRagService {
                 deleteChunksFromIndex(normalizedRel, chunks.size());
             }
         }
+        if (failed == 0) {
+            syncPrefixAndPruneOrphans("", activeFiles);
+        }
         return new RagIndexResult(files.size(), indexed, skipped, failed, postgresBackend ? "PGVECTOR" : "H2_FALLBACK");
+    }
+
+    public Map<String, Map<Integer, String>> getExistingHashesForPrefix(String prefix) {
+        ensureSchemaIfH2();
+        String cleanPrefix = prefix == null ? "" : prefix.replace('\\', '/').trim();
+        List<Map<String, Object>> rows;
+        if (cleanPrefix.isEmpty()) {
+            rows = jdbcTemplate.queryForList(
+                    "SELECT file_path, chunk_index, content_hash FROM knowledge_embeddings WHERE pillar NOT LIKE 'obsidian:%' AND content_hash IS NOT NULL"
+            );
+        } else {
+            rows = jdbcTemplate.queryForList(
+                    "SELECT file_path, chunk_index, content_hash FROM knowledge_embeddings WHERE file_path LIKE ? AND content_hash IS NOT NULL",
+                    cleanPrefix + "%"
+            );
+        }
+        Map<String, Map<Integer, String>> result = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            String fp = String.valueOf(row.get("file_path"));
+            Object idxObj = row.get("chunk_index");
+            Object hashObj = row.get("content_hash");
+            if (fp.isBlank() || idxObj == null || hashObj == null) {
+                continue;
+            }
+            int idx = ((Number) idxObj).intValue();
+            result.computeIfAbsent(fp, k -> new java.util.LinkedHashMap<>()).put(idx, String.valueOf(hashObj));
+        }
+        return result;
+    }
+
+    public SyncResult syncPrefixAndPruneOrphans(String prefix, List<ActiveFileChunkCount> activeFiles) {
+        ensureSchemaIfH2();
+        String cleanPrefix = prefix == null ? "" : prefix.replace('\\', '/').trim();
+        Map<String, Integer> activeMap = new java.util.LinkedHashMap<>();
+        if (activeFiles != null) {
+            for (ActiveFileChunkCount item : activeFiles) {
+                if (item != null && item.filePath() != null && !item.filePath().isBlank()) {
+                    activeMap.put(item.filePath().replace('\\', '/').trim(), Math.max(0, item.chunkCount()));
+                }
+            }
+        }
+
+        List<String> existingFiles;
+        if (cleanPrefix.isEmpty()) {
+            existingFiles = jdbcTemplate.queryForList(
+                    "SELECT DISTINCT file_path FROM knowledge_embeddings WHERE pillar NOT LIKE 'obsidian:%'",
+                    String.class
+            );
+        } else {
+            existingFiles = jdbcTemplate.queryForList(
+                    "SELECT DISTINCT file_path FROM knowledge_embeddings WHERE file_path LIKE ?",
+                    String.class,
+                    cleanPrefix + "%"
+            );
+        }
+
+        int deleted = 0;
+        for (String existingPath : existingFiles) {
+            Integer activeChunks = activeMap.get(existingPath);
+            if (activeChunks == null) {
+                deleted += jdbcTemplate.update("DELETE FROM knowledge_embeddings WHERE file_path = ?", existingPath);
+            } else {
+                deleted += jdbcTemplate.update(
+                        "DELETE FROM knowledge_embeddings WHERE file_path = ? AND chunk_index >= ?",
+                        existingPath,
+                        activeChunks
+                );
+            }
+        }
+        return new SyncResult(deleted);
     }
 
     private void deleteChunksFromIndex(String filePath, int minChunkIndexExclusive) {
@@ -477,6 +567,12 @@ public class KnowledgeRagService {
                             Path real = p.toRealPath();
                             if (!real.startsWith(normalizedRoot)) {
                                 return false;
+                            }
+                            Path rel = normalizedRoot.relativize(real);
+                            for (Path part : rel) {
+                                if (IGNORED_DIR_NAMES.contains(part.toString().toLowerCase(Locale.ROOT))) {
+                                    return false;
+                                }
                             }
                             if (Files.size(real) > MAX_FILE_BYTES) {
                                 return false;

@@ -11,6 +11,7 @@ import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
 import com.danirlg7.core.finops.RoutingDecision;
 import com.danirlg7.core.finops.RoutingRequest;
+import com.danirlg7.core.integrations.obsidian.ObsidianBridgeService;
 import com.danirlg7.core.persona.PersonaContextBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,8 +61,8 @@ public class MemoryCompressorService {
     private final GeminiClient geminiClient;
     private final OpenAiCompatibleClient openAiCompatibleClient;
     private final ResourceQuotaGovernor governor;
+    private final ObsidianBridgeService obsidianBridgeService;
 
-    @Autowired
     public MemoryCompressorService(
             ChatConversationRepository conversationRepo,
             ChatMessageRepository messageRepo,
@@ -70,19 +71,33 @@ public class MemoryCompressorService {
             OpenAiCompatibleClient openAiCompatibleClient,
             ResourceQuotaGovernor governor
     ) {
+        this(conversationRepo, messageRepo, ollamaClient, geminiClient, openAiCompatibleClient, governor, null);
+    }
+
+    @Autowired
+    public MemoryCompressorService(
+            ChatConversationRepository conversationRepo,
+            ChatMessageRepository messageRepo,
+            LocalWorkerOllamaClient ollamaClient,
+            GeminiClient geminiClient,
+            OpenAiCompatibleClient openAiCompatibleClient,
+            ResourceQuotaGovernor governor,
+            ObsidianBridgeService obsidianBridgeService
+    ) {
         this.conversationRepo = conversationRepo;
         this.messageRepo = messageRepo;
         this.ollamaClient = ollamaClient;
         this.geminiClient = geminiClient;
         this.openAiCompatibleClient = openAiCompatibleClient;
         this.governor = governor;
+        this.obsidianBridgeService = obsidianBridgeService;
     }
 
     public MemoryCompressorService(
             ChatConversationRepository conversationRepo,
             ChatMessageRepository messageRepo
     ) {
-        this(conversationRepo, messageRepo, null, null, null, null);
+        this(conversationRepo, messageRepo, null, null, null, null, null);
     }
 
     @Transactional
@@ -143,6 +158,9 @@ public class MemoryCompressorService {
             conversation.setCompressedUpToMessageId(newUpToId);
         }
         conversationRepo.save(conversation);
+        if (obsidianBridgeService != null) {
+            obsidianBridgeService.mirrorCompressedMemoryNonBlocking(conversation);
+        }
 
         return new CompressionResult(
                 conversation.getId(),

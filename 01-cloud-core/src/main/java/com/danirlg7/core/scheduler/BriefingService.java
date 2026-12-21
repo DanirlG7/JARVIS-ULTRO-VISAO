@@ -6,6 +6,7 @@ import com.danirlg7.core.finops.ProviderStatus;
 import com.danirlg7.core.finops.ProviderTier;
 import com.danirlg7.core.finops.QuotaSummary;
 import com.danirlg7.core.finops.ResourceQuotaGovernor;
+import com.danirlg7.core.integrations.obsidian.ObsidianBridgeService;
 import com.danirlg7.core.integrations.telegram.TelegramNotificationService;
 import com.danirlg7.core.node.NodeHeartbeat;
 import com.danirlg7.core.node.NodeHeartbeatRepository;
@@ -104,6 +105,7 @@ public class BriefingService {
     private final TelegramNotificationService telegramNotifier;
     private final DailyRoutineService routineService;
     private final BackupHistoryService backupHistoryService;
+    private final ObsidianBridgeService obsidianBridgeService;
 
     public BriefingService(
             DailyEventInboxRepository inboxRepo,
@@ -128,7 +130,6 @@ public class BriefingService {
         this(inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock, telegramNotifier, null, null);
     }
 
-    @Autowired
     public BriefingService(
             DailyEventInboxRepository inboxRepo,
             ResourceQuotaGovernor governor,
@@ -140,6 +141,23 @@ public class BriefingService {
             DailyRoutineService routineService,
             BackupHistoryService backupHistoryService
     ) {
+        this(inboxRepo, governor, heartbeatRepo, overrideRepo, executionService, clock,
+                telegramNotifier, routineService, backupHistoryService, null);
+    }
+
+    @Autowired
+    public BriefingService(
+            DailyEventInboxRepository inboxRepo,
+            ResourceQuotaGovernor governor,
+            NodeHeartbeatRepository heartbeatRepo,
+            UserOverrideRepository overrideRepo,
+            AiExecutionService executionService,
+            Clock clock,
+            TelegramNotificationService telegramNotifier,
+            DailyRoutineService routineService,
+            BackupHistoryService backupHistoryService,
+            ObsidianBridgeService obsidianBridgeService
+    ) {
         this.inboxRepo = inboxRepo;
         this.governor = governor;
         this.heartbeatRepo = heartbeatRepo;
@@ -149,6 +167,7 @@ public class BriefingService {
         this.telegramNotifier = telegramNotifier;
         this.routineService = routineService;
         this.backupHistoryService = backupHistoryService;
+        this.obsidianBridgeService = obsidianBridgeService;
     }
 
     public synchronized BriefingView generateMorningBriefing(boolean catchUp, boolean force) {
@@ -251,6 +270,9 @@ public class BriefingService {
             BriefingView view = toView(saved);
             if (notifyTelegram && telegramNotifier != null) {
                 telegramNotifier.notifyBriefing(view);
+            }
+            if (obsidianBridgeService != null) {
+                obsidianBridgeService.mirrorBriefingNonBlocking(view);
             }
             return view;
         } catch (DataIntegrityViolationException ex) {

@@ -693,6 +693,7 @@ export const QuotasPage: React.FC<QuotasPageProps> = ({ quotasData, onQuotasUpda
             >
               <option value="OPEN_ALLOWED_DIR">OPEN_ALLOWED_DIR</option>
               <option value="OPEN_ALLOWED_FILE">OPEN_ALLOWED_FILE</option>
+              <option value="OPEN_OBSIDIAN_NOTE">OPEN_OBSIDIAN_NOTE</option>
               <option value="OPEN_ALLOWED_URL">OPEN_ALLOWED_URL</option>
               <option value="LAUNCH_ALLOWED_APP">LAUNCH_ALLOWED_APP</option>
             </select>

@@ -10,7 +10,7 @@ import requests
 
 from app.governor import resource_governor as gov
 from app.janitor.file_janitor import quarantine_duplicates
-from app.rag_indexer import index_knowledge_directory
+from app.rag_indexer import index_all_obsidian_vaults, index_knowledge_directory
 from app.security_paths import (
     FORBIDDEN_SYSTEM_PATHS,
     is_forbidden_system_path,
@@ -149,8 +149,24 @@ def execute_task(
 
         if task_type == "RAG_INDEX":
             raw_target = payload.get("target_dir")
-            if not raw_target:
-                return "FAILED", {"error": "MISSING_TARGET_DIR"}
+            mode = str(payload.get("mode") or "").strip().upper()
+            chunk_size = int(payload.get("chunk_size", 800))
+            overlap = int(payload.get("overlap", 120))
+            if mode == "ALL_VAULTS" or not raw_target or str(raw_target).strip().upper() == "ALL_VAULTS":
+                try:
+                    result = index_all_obsidian_vaults(
+                        allowed_roots=roots,
+                        ollama_url=resolved_ollama_url,
+                        core_url=resolved_core_url,
+                        api_key=resolved_api_key,
+                        chunk_size=chunk_size,
+                        overlap=overlap,
+                        should_abort=should_abort,
+                    )
+                    return "DONE", result
+                except ValueError as exc:
+                    return "FAILED", {"error": "NO_OBSIDIAN_VAULT_CONFIGURED", "detail": str(exc)}
+
             try:
                 target_dir = validate_allowed_path(str(raw_target), roots, must_exist=True, expect_dir=True)
             except (PermissionError, FileNotFoundError, NotADirectoryError, ValueError) as exc:
@@ -162,8 +178,9 @@ def execute_task(
                 ollama_url=resolved_ollama_url,
                 core_url=resolved_core_url,
                 api_key=resolved_api_key,
-                chunk_size=int(payload.get("chunk_size", 800)),
-                overlap=int(payload.get("overlap", 120)),
+                chunk_size=chunk_size,
+                overlap=overlap,
+                sync_remote=bool(payload.get("sync", False)),
                 should_abort=should_abort,
             )
             return "DONE", result

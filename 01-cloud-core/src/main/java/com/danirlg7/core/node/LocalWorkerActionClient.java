@@ -65,6 +65,54 @@ public class LocalWorkerActionClient {
     ) {
     }
 
+    public record ObsidianVaultInfo(
+            String name,
+            String path,
+            int noteCount,
+            boolean isWriteRoot
+    ) {
+    }
+
+    public record ObsidianStatusResult(
+            boolean ok,
+            String state,
+            String writeRoot,
+            List<ObsidianVaultInfo> vaults
+    ) {
+    }
+
+    public record ObsidianNoteMatch(
+            String vault,
+            String title,
+            String relativePath,
+            String fullPath,
+            List<String> tags,
+            List<String> wikilinks,
+            String snippet,
+            String modifiedAt,
+            int score
+    ) {
+    }
+
+    public record ObsidianSearchResult(
+            String query,
+            String state,
+            int totalScanned,
+            List<ObsidianNoteMatch> matches
+    ) {
+    }
+
+    public record ObsidianWriteResult(
+            boolean ok,
+            String action,
+            String relativePath,
+            String fullPath,
+            int bytesWritten,
+            boolean created,
+            String state
+    ) {
+    }
+
     private final AiProperties aiProperties;
     private final SecurityProperties securityProperties;
     private final RestClient restClient;
@@ -168,6 +216,182 @@ public class LocalWorkerActionClient {
         );
     }
 
+    public ObsidianStatusResult getObsidianStatus() {
+        JsonNode json = getWorker("/obsidian/status");
+        List<ObsidianVaultInfo> vaults = new ArrayList<>();
+        JsonNode vaultsNode = json.path("vaults");
+        if (vaultsNode.isArray()) {
+            for (JsonNode item : vaultsNode) {
+                vaults.add(new ObsidianVaultInfo(
+                        item.path("name").asText(""),
+                        item.path("path").asText(""),
+                        item.path("note_count").asInt(0),
+                        item.path("is_write_root").asBoolean(false)
+                ));
+            }
+        }
+        return new ObsidianStatusResult(
+                json.path("ok").asBoolean(false),
+                json.path("state").asText("IDLE"),
+                json.path("write_root").asText(""),
+                List.copyOf(vaults)
+        );
+    }
+
+    public ObsidianSearchResult searchObsidian(String query, Integer maxResults, String vaultName) {
+        if (query == null || query.isBlank()) {
+            throw new IllegalArgumentException("query obrigatoria");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", query.trim());
+        body.put("max_results", maxResults == null ? 10 : Math.max(1, Math.min(30, maxResults)));
+        if (vaultName != null && !vaultName.isBlank()) {
+            body.put("vault_name", vaultName.trim());
+        }
+        JsonNode json = postWorker("/obsidian/search", body);
+        List<ObsidianNoteMatch> matches = new ArrayList<>();
+        JsonNode matchesNode = json.path("matches");
+        if (matchesNode.isArray()) {
+            for (JsonNode item : matchesNode) {
+                List<String> tags = readStringList(item.path("tags"));
+                List<String> links = readStringList(item.path("wikilinks"));
+                matches.add(new ObsidianNoteMatch(
+                        item.path("vault").asText(""),
+                        item.path("title").asText(""),
+                        item.path("relative_path").asText(""),
+                        item.path("full_path").asText(""),
+                        tags,
+                        links,
+                        item.path("snippet").asText(""),
+                        item.path("modified_at").asText(""),
+                        item.path("score").asInt(0)
+                ));
+            }
+        }
+        return new ObsidianSearchResult(
+                json.path("query").asText(query.trim()),
+                json.path("state").asText("IDLE"),
+                json.path("total_scanned").asInt(0),
+                List.copyOf(matches)
+        );
+    }
+
+    public ObsidianWriteResult writeObsidianNote(
+            String folder,
+            String filename,
+            String title,
+            String content,
+            List<String> tags,
+            List<String> wikilinks,
+            String mode,
+            String sectionHeading,
+            String source
+    ) {
+        if (filename == null || filename.isBlank() || content == null || content.isBlank()) {
+            throw new IllegalArgumentException("filename e content sao obrigatorios");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("folder", folder == null || folder.isBlank() ? "06-Projetos" : folder.trim());
+        body.put("filename", filename.trim());
+        if (title != null && !title.isBlank()) {
+            body.put("title", title.trim());
+        }
+        body.put("content", content);
+        body.put("tags", tags == null ? List.of() : tags);
+        body.put("wikilinks", wikilinks == null ? List.of() : wikilinks);
+        body.put("mode", mode == null || mode.isBlank() ? "append" : mode.trim());
+        if (sectionHeading != null && !sectionHeading.isBlank()) {
+            body.put("section_heading", sectionHeading.trim());
+        }
+        body.put("source", source == null || source.isBlank() ? "jarvis" : source.trim());
+
+        JsonNode json = postWorker("/obsidian/note", body);
+        return parseWriteResult(json);
+    }
+
+    public ObsidianWriteResult appendObsidianDaily(
+            String heading,
+            String content,
+            String date,
+            List<String> tags,
+            String source
+    ) {
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("content obrigatorio");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("heading", heading == null || heading.isBlank() ? "Registro J.A.R.V.I.S." : heading.trim());
+        body.put("content", content);
+        if (date != null && !date.isBlank()) {
+            body.put("date", date.trim());
+        }
+        body.put("tags", tags == null ? List.of() : tags);
+        body.put("source", source == null || source.isBlank() ? "jarvis" : source.trim());
+
+        JsonNode json = postWorker("/obsidian/daily/append", body);
+        return parseWriteResult(json);
+    }
+
+    private ObsidianWriteResult parseWriteResult(JsonNode json) {
+        return new ObsidianWriteResult(
+                json.path("ok").asBoolean(false),
+                json.path("action").asText(""),
+                json.path("relative_path").asText(""),
+                json.path("full_path").asText(""),
+                json.path("bytes_written").asInt(0),
+                json.path("created").asBoolean(false),
+                json.path("state").asText("IDLE")
+        );
+    }
+
+    private static List<String> readStringList(JsonNode arrayNode) {
+        if (!arrayNode.isArray()) {
+            return List.of();
+        }
+        List<String> items = new ArrayList<>();
+        for (JsonNode n : arrayNode) {
+            String text = n.asText("").trim();
+            if (!text.isEmpty()) {
+                items.add(text);
+            }
+        }
+        return List.copyOf(items);
+    }
+
+    private JsonNode getWorker(String uriPath) {
+        String apiKey = securityProperties.getWorkerApiKey();
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new WorkerOperationException(503, "WORKER_API_KEY nao configurada");
+        }
+        try {
+            String raw = restClient.get()
+                    .uri(uriPath)
+                    .header("X-API-Key", apiKey)
+                    .retrieve()
+                    .body(String.class);
+            if (raw == null || raw.isBlank()) {
+                throw new WorkerOperationException(502, "Resposta vazia do worker local");
+            }
+            return objectMapper.readTree(raw);
+        } catch (RestClientResponseException ex) {
+            int status = ex.getStatusCode().value();
+            String safeMessage = mapWorkerError(status, extractDetail(ex.getResponseBodyAsString()));
+            throw new WorkerOperationException(status, safeMessage, ex);
+        } catch (ResourceAccessException ex) {
+            if (hasTimeoutCause(ex)) {
+                throw new WorkerOperationException(504, "Timeout ao aguardar resposta do worker local", ex);
+            }
+            throw new WorkerOperationException(503, "Worker local offline ou inacessivel", ex);
+        } catch (RestClientException ex) {
+            throw new WorkerOperationException(502, "Falha de comunicacao com o worker local", ex);
+        } catch (Exception ex) {
+            if (ex instanceof WorkerOperationException woe) {
+                throw woe;
+            }
+            throw new WorkerOperationException(502, "Resposta invalida do worker local", ex);
+        }
+    }
+
     private JsonNode postWorker(String uriPath, Map<String, Object> payload) {
         String apiKey = securityProperties.getWorkerApiKey();
         if (apiKey == null || apiKey.isBlank()) {
@@ -229,6 +453,7 @@ public class LocalWorkerActionClient {
                     ? "Atalho nao autorizado na allowlist local"
                     : "Acesso negado: caminho fora de WORKER_ALLOWED_ROOTS";
             case 404 -> "Arquivo ou diretorio nao encontrado no worker local";
+            case 409 -> "Nota ja existe no vault Obsidian (mode=create_only)";
             case 413 -> "Arquivo excede o limite de leitura permitido no worker local";
             case 415 -> "Extensao ou tipo de arquivo nao suportado para leitura";
             case 503 -> "Worker local indisponivel (GAMING/ECO/offline)";

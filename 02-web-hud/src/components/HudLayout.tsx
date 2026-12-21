@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Activity,
+  BookOpen,
   Cpu,
   Inbox,
   LogOut,
@@ -17,7 +18,7 @@ import { HoloCube } from "./HoloCube";
 import { StatusPill } from "./StatusPill";
 import { UrgencyRadarBanner } from "./UrgencyRadarBanner";
 
-export type HudTab = "chat" | "debate" | "quotas" | "briefings" | "jarvis";
+export type HudTab = "chat" | "debate" | "quotas" | "briefings" | "obsidian" | "jarvis";
 
 interface HudLayoutProps {
   activeTab: HudTab;
@@ -35,6 +36,7 @@ const TABS: Array<{ id: HudTab; label: string; shortLabel: string; icon: React.R
   { id: "debate", label: "Arena Debate", shortLabel: "Arena", icon: <Swords className="h-3.5 w-3.5" /> },
   { id: "quotas", label: "Cotas & PC", shortLabel: "Cotas", icon: <Activity className="h-3.5 w-3.5" /> },
   { id: "briefings", label: "Briefings & Inbox", shortLabel: "Briefings", icon: <Inbox className="h-3.5 w-3.5" /> },
+  { id: "obsidian", label: "Cerebro Obsidian", shortLabel: "Obsidian", icon: <BookOpen className="h-3.5 w-3.5" /> },
   { id: "jarvis", label: "Perfil J.A.R.V.I.S.", shortLabel: "Perfil", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
 ];
 
@@ -211,7 +213,7 @@ export const HudLayout: React.FC<HudLayoutProps> = ({
       </main>
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-6 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur md:hidden"
         aria-label="Navegacao mobile"
       >
         {TABS.map((tab) => {

@@ -8,6 +8,7 @@ import { BriefingsInboxPage } from "./pages/BriefingsInboxPage";
 import { HomeChatPage } from "./pages/HomeChatPage";
 import { JarvisProfilePage } from "./pages/JarvisProfilePage";
 import { LoginPage } from "./pages/LoginPage";
+import { ObsidianPage } from "./pages/ObsidianPage";
 import { QuotasPage } from "./pages/QuotasPage";
 
 const AuthenticatedShell: React.FC = () => {
@@ -68,6 +69,7 @@ const AuthenticatedShell: React.FC = () => {
       {activeTab === "briefings" && (
         <BriefingsInboxPage onPendingCountChange={setPendingCount} />
       )}
+      {activeTab === "obsidian" && <ObsidianPage />}
       {activeTab === "jarvis" && <JarvisProfilePage />}
     </HudLayout>
   );

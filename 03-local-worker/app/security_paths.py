@@ -17,6 +17,21 @@ SENSITIVE_EXACT_NAMES = frozenset({".env", "rclone.conf"})
 SENSITIVE_PREFIXES = (".env.", "credentials", "token", "id_rsa")
 SENSITIVE_EXTENSIONS = frozenset({".key", ".pem", ".pfx", ".p12"})
 SENSITIVE_DIR_NAMES = frozenset({".git", "05-integrations-vault"})
+IGNORED_VAULT_DIR_NAMES = frozenset(
+    {
+        ".obsidian",
+        ".trash",
+        ".smart-env",
+        ".copilot",
+        ".claudian",
+        ".opencode",
+        "node_modules",
+        ".venv",
+        "target",
+        "__pycache__",
+        "99-anexos",
+    }
+)
 
 
 def _norm(path: Path) -> str:
@@ -158,3 +173,91 @@ def validate_allowed_path(
         raise FileNotFoundError("Arquivo nao encontrado")
 
     return resolved
+
+
+def is_ignored_vault_path(target: Path) -> bool:
+    """Ignora metadados internos de IDE/Obsidian (.obsidian, .trash, node_modules, etc.)."""
+    try:
+        resolved = target.resolve(strict=False)
+    except OSError:
+        return True
+    for part in resolved.parts:
+        if part.lower() in IGNORED_VAULT_DIR_NAMES:
+            return True
+    return False
+
+
+def parse_obsidian_vaults(
+    allowed_roots: list[Path] | None = None,
+    raw_value: str | None = None,
+) -> list[Path]:
+    """Resolve vaults Obsidian autorizados estritamente dentro de WORKER_ALLOWED_ROOTS."""
+    roots = parse_allowed_roots() if allowed_roots is None else allowed_roots
+    if not roots:
+        return []
+
+    raw = os.getenv("OBSIDIAN_VAULT_PATHS", "") if raw_value is None else raw_value
+    vaults: list[Path] = []
+    seen: set[str] = set()
+
+    if raw.strip():
+        for entry in raw.split(";"):
+            cleaned = entry.strip()
+            if not cleaned:
+                continue
+            try:
+                resolved = validate_allowed_path(cleaned, roots, must_exist=True, expect_dir=True)
+            except (PermissionError, FileNotFoundError, NotADirectoryError, ValueError):
+                continue
+            if is_ignored_vault_path(resolved):
+                continue
+            key = _norm(resolved)
+            if key not in seen:
+                seen.add(key)
+                vaults.append(resolved)
+        return vaults
+
+    for root in roots:
+        if not root.exists() or not root.is_dir() or is_ignored_vault_path(root):
+            continue
+        is_obsidian_or_kb = root.name.lower() == "04-knowledge-base" or (root / ".obsidian").is_dir()
+        if is_obsidian_or_kb:
+            key = _norm(root)
+            if key not in seen:
+                seen.add(key)
+                vaults.append(root)
+
+    if not vaults:
+        for root in roots:
+            if root.exists() and root.is_dir() and not is_ignored_vault_path(root):
+                key = _norm(root)
+                if key not in seen:
+                    seen.add(key)
+                    vaults.append(root)
+
+    return vaults
+
+
+def resolve_obsidian_write_root(
+    allowed_roots: list[Path] | None = None,
+    raw_value: str | None = None,
+) -> Path:
+    """Resolve a raiz de escrita segura no Obsidian dentro de WORKER_ALLOWED_ROOTS."""
+    roots = parse_allowed_roots() if allowed_roots is None else allowed_roots
+    if not roots:
+        raise PermissionError("WORKER_ALLOWED_ROOTS nao configurada (fail-closed)")
+
+    raw = os.getenv("OBSIDIAN_WRITE_ROOT", "") if raw_value is None else raw_value
+    if raw.strip():
+        resolved = validate_allowed_path(raw.strip(), roots, must_exist=True, expect_dir=True)
+        if is_ignored_vault_path(resolved):
+            raise PermissionError("OBSIDIAN_WRITE_ROOT nao pode apontar para pasta interna ignorada")
+        return resolved
+
+    vaults = parse_obsidian_vaults(roots)
+    for vault in vaults:
+        if vault.name.lower() == "04-knowledge-base":
+            return vault
+    if vaults:
+        return vaults[0]
+    raise PermissionError("Nenhum vault Obsidian disponivel em WORKER_ALLOWED_ROOTS")

@@ -1,5 +1,6 @@
 package com.danirlg7.core.api;
 
+import com.danirlg7.core.integrations.obsidian.ObsidianBridgeService;
 import com.danirlg7.core.node.LocalTaskQueue;
 import com.danirlg7.core.node.LocalTaskQueueRepository;
 import com.danirlg7.core.node.NodeHeartbeat;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
@@ -103,6 +105,21 @@ public class InternalController {
     public record RagUpsertResponse(int upsertedCount) {
     }
 
+    public record RagHashesResponse(Map<String, Map<Integer, String>> hashes) {
+    }
+
+    public record RagSyncActiveFile(
+            @NotBlank @Size(max = 500) String filePath,
+            @Min(0) int chunkCount
+    ) {
+    }
+
+    public record RagSyncRequest(
+            @Size(max = 300) String prefix,
+            List<@Valid RagSyncActiveFile> activeFiles
+    ) {
+    }
+
     public record RecordBackupRequest(
             LocalDate backupDate,
             @NotBlank @Size(max = 160) String fileName,
@@ -131,6 +148,7 @@ public class InternalController {
     private final BackupHistoryService backupHistoryService;
     private final ProjectReportRepository projectReportRepo;
     private final KnowledgeRagService ragService;
+    private final ObsidianBridgeService obsidianBridgeService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -151,7 +169,6 @@ public class InternalController {
         this(heartbeatRepo, taskQueueRepo, backupHistoryService, null, null, null, clock);
     }
 
-    @Autowired
     public InternalController(
             NodeHeartbeatRepository heartbeatRepo,
             LocalTaskQueueRepository taskQueueRepo,
@@ -161,11 +178,26 @@ public class InternalController {
             ObjectMapper objectMapper,
             Clock clock
     ) {
+        this(heartbeatRepo, taskQueueRepo, backupHistoryService, projectReportRepo, ragService, null, objectMapper, clock);
+    }
+
+    @Autowired
+    public InternalController(
+            NodeHeartbeatRepository heartbeatRepo,
+            LocalTaskQueueRepository taskQueueRepo,
+            BackupHistoryService backupHistoryService,
+            ProjectReportRepository projectReportRepo,
+            KnowledgeRagService ragService,
+            ObsidianBridgeService obsidianBridgeService,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
         this.heartbeatRepo = heartbeatRepo;
         this.taskQueueRepo = taskQueueRepo;
         this.backupHistoryService = backupHistoryService;
         this.projectReportRepo = projectReportRepo;
         this.ragService = ragService;
+        this.obsidianBridgeService = obsidianBridgeService;
         this.objectMapper = objectMapper;
         this.clock = clock;
     }
@@ -260,6 +292,27 @@ public class InternalController {
         return new RagUpsertResponse(ragService.upsertBatch(items));
     }
 
+    @GetMapping("/api/internal/rag/hashes")
+    public RagHashesResponse getRagHashes(@RequestParam(value = "prefix", required = false) String prefix) {
+        if (ragService == null) {
+            throw new IllegalStateException("Servico RAG indisponivel");
+        }
+        return new RagHashesResponse(ragService.getExistingHashesForPrefix(prefix));
+    }
+
+    @PostMapping("/api/internal/rag/sync")
+    public KnowledgeRagService.SyncResult syncRagPrefix(@Valid @RequestBody RagSyncRequest request) {
+        if (ragService == null) {
+            throw new IllegalStateException("Servico RAG indisponivel");
+        }
+        List<KnowledgeRagService.ActiveFileChunkCount> active = request.activeFiles() == null
+                ? List.of()
+                : request.activeFiles().stream()
+                .map(f -> new KnowledgeRagService.ActiveFileChunkCount(f.filePath(), f.chunkCount()))
+                .toList();
+        return ragService.syncPrefixAndPruneOrphans(request.prefix(), active);
+    }
+
     @PostMapping("/api/internal/backups")
     @Transactional
     public ResponseEntity<RecordBackupResponse> recordBackup(@Valid @RequestBody RecordBackupRequest request) {
@@ -344,13 +397,16 @@ public class InternalController {
                 stringVal(resultMap.get("future_improvements")),
                 "Revisar backlog tecnico no ULTRON_REPORT.md"
         );
-        projectReportRepo.save(new ProjectReport(
+        ProjectReport savedReport = projectReportRepo.save(new ProjectReport(
                 projectName,
                 originalPrompt,
                 architectureSummary,
                 futureImprovements,
                 createdAt
         ));
+        if (obsidianBridgeService != null) {
+            obsidianBridgeService.mirrorProjectReportNonBlocking(savedReport);
+        }
     }
 
     private static String stringVal(Object value) {

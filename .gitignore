@@ -17,6 +17,21 @@ rclone.conf
 05-integrations-vault/*
 !05-integrations-vault/.gitkeep
 
+# Obsidian Cerebro Conjunto (ignora estado do app e notas pessoais/dinamicas; mantem estrutura base)
+04-knowledge-base/.obsidian/
+04-knowledge-base/.trash/
+04-knowledge-base/99-Anexos/*
+!04-knowledge-base/99-Anexos/.gitkeep
+04-knowledge-base/**/*.md
+04-knowledge-base/**/*.pdf
+04-knowledge-base/**/*.png
+04-knowledge-base/**/*.jpg
+04-knowledge-base/**/*.jpeg
+!04-knowledge-base/00-Painel-Cerebro.md
+!04-knowledge-base/**/Indice-*.md
+!04-knowledge-base/06-Projetos/JARVIS-ULTRO-VISAO.md
+!04-knowledge-base/99-Templates/*.md
+
 # Backups e dumps de banco
 backups/
 *.sql.gz

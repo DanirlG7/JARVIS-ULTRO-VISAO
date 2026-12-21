@@ -295,3 +295,26 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - Criado `scripts/modo-jogo.ps1` com modos `Jogo` (para `UltronWorker`, descarrega Ollama, para containers, encerra Docker Desktop e roda `wsl --shutdown` zerando RAM/VRAM), `Trabalho` (sobe B1 enxuto + `UltronWorker`, com `-Build` opcional para recompilar e `-WithHudPreview` abrindo o build estático `--open` em vez de `npm run dev`) e `Status`.
      - Removido modelo exploratório não utilizado `qwen3:8b` (`5,2 GB` recuperados no SSD).
 - **Motivo:** Reduzir o consumo ocioso do ecossistema no Windows de `16 GB` sem sacrificar estabilidade da IA local em picos nem arriscar quedas/stutter ao abrir jogos pesados como Ghost Recon.
+
+---
+
+### ADR-021: Integração Bidirecional com Obsidian ("Cérebro Conjunto") sem Mover o Repositório (Sprint 6 — Etapa 2C)
+- **Data:** 21/12/2026
+- **Status:** Aprovado (solicitado pelo usuário para unir Obsidian, Antigravity e personas J.A.R.V.I.S./U.L.T.R.O.N./V.I.S.Ã.O. de forma organizada)
+- **Decisão:**
+  1. **Isolamento do repositório vs. Vault Obsidian:**
+     - O repositório `C:\JARVIS-ULTRO-VISAO` **permanece fora do Obsidian e do OneDrive** (evitando indexação de `node_modules/`, `target/`, `.venv/`, `.git/`, conflitos de sincronização e risco de exposição de `.env` / `05-integrations-vault/`).
+     - `04-knowledge-base/` passa a operar como **Vault organizado ("Cérebro Conjunto")** pronto para abrir no Obsidian (`00-Painel-Cerebro.md`, `00-Entrada-e-Diario/`, `01-arquitetura/`..`04-financas/`, `05-Jarvis-Memoria/`, `06-Projetos/`, `99-Templates/`, `99-Anexos/`), com `.gitignore` ignorando `.obsidian/`, `.trash/`, anexos e notas pessoais/dinâmicas enquanto mantém a estrutura base versionada.
+     - Vaults externos já existentes no PC (ex.: `OneDrive/Documentos/Obsidian Vault` e `Geral IA`) podem ser conectados para leitura e indexação RAG via `OBSIDIAN_VAULT_PATHS` + `WORKER_ALLOWED_ROOTS` sem precisar mover arquivos.
+  2. **Leitura e RAG "Obsidian-Aware" multi-vault (`03-local-worker` + `01-cloud-core`):**
+     - `security_paths.py`, `rag_indexer.py` e `KnowledgeRagService.java` ignoram `.obsidian/`, `.trash/`, `.smart-env/`, `.copilot/`, `.claudian/`, `.opencode/`, `node_modules/`, `.venv/`, `target/` e `99-anexos/`.
+     - `chunk_markdown_obsidian` interpreta frontmatter YAML, cabeçalhos `#`–`####`, `#tags` e `[[wikilinks]]`; vaults externos recebem prefixo `<vault-slug>/` em `file_path` para evitar colisão no índice único `(file_path, chunk_index)`.
+     - Adicionadas rotas internas (`X-API-Key`) `GET /api/internal/rag/hashes` e `POST /api/internal/rag/sync` para pular embeddings inalterados antes de chamar Ollama e remover chunks órfãos de notas apagadas ou renomeadas; `RAG_INDEX` passa a aceitar `mode="ALL_VAULTS"`.
+  3. **Escrita controlada, espelhamento e privacidade (`ADR-011` + `ADR-019`):**
+     - `03-local-worker/app/obsidian_bridge.py` expõe `GET /obsidian/status`, `POST /obsidian/search`, `POST /obsidian/note` e `POST /obsidian/daily/append` (`X-API-Key`, bloqueados com `503` em `GAMING`/`ECO` pela `ADR-010`), e `files_and_shortcuts.py` ganha `OPEN_OBSIDIAN_NOTE` (`obsidian://open?path=...`).
+     - `01-cloud-core` expõe `ObsidianController` (`/api/obsidian/*`, JWT `ADMIN`) e `ObsidianBridgeService`, espelhando de modo **não bloqueante** briefings (`06:30`/`22:30`), memórias comprimidas da `V.I.S.Ã.O.` e relatórios `CODE_FACTORY`, além de sincronizar `user_preferences`, memórias e relatórios para `05-Jarvis-Memoria/`.
+     - No chat, `search_obsidian` exige `sensitive=true` (`ADR-011`), `KnowledgeRagContextContributor` ativa automaticamente com `sensitive=true` diante de menções ao Obsidian, e `write_obsidian_note`/`append_obsidian_daily` exigem `CONFIRMATION_REQUIRED` com preview e botões explícitos no HUD.
+  4. **Web HUD (`02-web-hud`) e Setup (`scripts/setup-obsidian.ps1`):**
+     - Adicionada aba dedicada **Obsidian** (`ObsidianPage.tsx`) com status dos vaults, busca combinada (disco ao vivo + `pgvector`), captura na Nota Diária, criação/edição de notas, botão `Sincronizar Memoria`, `Reindexar Vaults` e `Abrir no Obsidian`.
+     - Criado `scripts/setup-obsidian.ps1` (`-RegisterVault`, `-ApplyEnv`, `-RestartWorker`, `-OpenObsidian`) respeitando a `Regra 2`.
+- **Motivo:** Entregar um cérebro único entre humano, Obsidian, Antigravity e as 3 personas sem poluir o Obsidian com código/dependências nem enviar notas pessoais para APIs externas.

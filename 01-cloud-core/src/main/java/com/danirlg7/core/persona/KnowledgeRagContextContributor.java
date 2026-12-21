@@ -37,7 +37,23 @@ public class KnowledgeRagContextContributor implements ContextContributor {
             return false;
         }
         return Boolean.TRUE.equals(request.useRag())
-                || (request.profile() != null && request.profile().getPersonaCode() == Persona.VISAO);
+                || (request.profile() != null && request.profile().getPersonaCode() == Persona.VISAO)
+                || containsObsidianCue(request.currentMessage());
+    }
+
+    private static boolean containsObsidianCue(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        String lower = raw.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("obsidian")
+                || lower.contains("vault")
+                || lower.contains("cerebro")
+                || lower.contains("cérebro")
+                || lower.contains("minhas notas")
+                || lower.contains("nota diaria")
+                || lower.contains("nota diária")
+                || lower.contains("knowledge base");
     }
 
     @Override

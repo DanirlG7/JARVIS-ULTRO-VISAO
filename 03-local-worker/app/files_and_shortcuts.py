@@ -8,13 +8,18 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from app.ollama_proxy import ensure_inference_state_allowed
-from app.security_paths import is_sensitive_secret_path, parse_allowed_roots, validate_allowed_path
+from app.security_paths import (
+    is_ignored_vault_path,
+    is_sensitive_secret_path,
+    parse_allowed_roots,
+    validate_allowed_path,
+)
 
 READABLE_TEXT_EXTENSIONS = frozenset(
     {
@@ -43,7 +48,13 @@ SAFE_OPEN_EXTENSIONS = READABLE_TEXT_EXTENSIONS | frozenset(
     {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".xlsx", ".docx"}
 )
 ALLOWED_SHORTCUT_ACTIONS = frozenset(
-    {"OPEN_ALLOWED_DIR", "OPEN_ALLOWED_FILE", "OPEN_ALLOWED_URL", "LAUNCH_ALLOWED_APP"}
+    {
+        "OPEN_ALLOWED_DIR",
+        "OPEN_ALLOWED_FILE",
+        "OPEN_ALLOWED_URL",
+        "LAUNCH_ALLOWED_APP",
+        "OPEN_OBSIDIAN_NOTE",
+    }
 )
 
 
@@ -155,7 +166,7 @@ def list_allowed_directory(
         raise HTTPException(status_code=403, detail="Sem permissao para listar diretorio") from exc
 
     for item in items:
-        if is_sensitive_secret_path(item):
+        if is_sensitive_secret_path(item) or is_ignored_vault_path(item):
             continue
         if item.is_symlink():
             try:
@@ -337,6 +348,27 @@ def run_safe_shortcut(
             raise HTTPException(status_code=403, detail="URL fora de WORKER_ALLOWED_URLS")
         exec_fn("URL", target)
         return ShortcutRunResponse(ok=True, action=action, target=target, detail="URL aberta no navegador", state=state)
+
+    if action == "OPEN_OBSIDIAN_NOTE":
+        try:
+            resolved = validate_allowed_path(target, roots, must_exist=True, expect_file=True)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if resolved.suffix.lower() not in (".md", ".markdown") or is_ignored_vault_path(resolved):
+            raise HTTPException(status_code=400, detail="Somente notas Markdown validas podem ser abertas no Obsidian")
+        obsidian_uri = f"obsidian://open?path={quote(resolved.as_posix(), safe='')}"
+        exec_fn("URL", obsidian_uri)
+        return ShortcutRunResponse(
+            ok=True,
+            action=action,
+            target=str(resolved),
+            detail="Nota aberta no Obsidian",
+            state=state,
+        )
 
     # LAUNCH_ALLOWED_APP
     alias_key = target.lower()

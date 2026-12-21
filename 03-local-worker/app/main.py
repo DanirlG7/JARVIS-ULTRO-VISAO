@@ -21,6 +21,18 @@ from app.files_and_shortcuts import (  # noqa: E402
     run_safe_shortcut,
 )
 from app.governor import resource_governor as gov  # noqa: E402
+from app.obsidian_bridge import (  # noqa: E402
+    ObsidianDailyAppendRequest,
+    ObsidianSearchRequest,
+    ObsidianSearchResponse,
+    ObsidianStatusResponse,
+    ObsidianWriteNoteRequest,
+    ObsidianWriteResult,
+    append_daily_note,
+    get_obsidian_status,
+    search_obsidian_vaults,
+    write_obsidian_note,
+)
 from app.ollama_proxy import (  # noqa: E402
     OllamaEmbedRequest,
     OllamaEmbedResponse,
@@ -205,3 +217,36 @@ def shortcuts_run(
 ) -> ShortcutRunResponse:
     require_key(x_api_key)
     return run_safe_shortcut(body, gov.STATE["current"])
+
+
+@app.get("/obsidian/status", response_model=ObsidianStatusResponse)
+def obsidian_status(x_api_key: str | None = Header(default=None)) -> ObsidianStatusResponse:
+    require_key(x_api_key)
+    return get_obsidian_status(gov.STATE["current"])
+
+
+@app.post("/obsidian/search", response_model=ObsidianSearchResponse)
+def obsidian_search(
+    body: ObsidianSearchRequest,
+    x_api_key: str | None = Header(default=None),
+) -> ObsidianSearchResponse:
+    require_key(x_api_key)
+    return search_obsidian_vaults(body, gov.STATE["current"])
+
+
+@app.post("/obsidian/note", response_model=ObsidianWriteResult)
+def obsidian_write_note(
+    body: ObsidianWriteNoteRequest,
+    x_api_key: str | None = Header(default=None),
+) -> ObsidianWriteResult:
+    require_key(x_api_key)
+    return write_obsidian_note(body, gov.STATE["current"])
+
+
+@app.post("/obsidian/daily/append", response_model=ObsidianWriteResult)
+def obsidian_daily_append(
+    body: ObsidianDailyAppendRequest,
+    x_api_key: str | None = Header(default=None),
+) -> ObsidianWriteResult:
+    require_key(x_api_key)
+    return append_daily_note(body, gov.STATE["current"])

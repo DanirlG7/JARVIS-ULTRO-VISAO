@@ -51,7 +51,7 @@ public class ControlledToolExecutor {
     private static final Pattern TOOL_CALL_PATTERN = Pattern.compile("(?is)<tool_call>\\s*(\\{.*?\\})\\s*</tool_call>");
     private static final Set<String> ALLOWED_TASK_TYPES = Set.of("FILE_JANITOR", "CODE_FACTORY", "RAG_INDEX");
     private static final Set<String> ALLOWED_SHORTCUT_ACTIONS = Set.of(
-            "OPEN_ALLOWED_DIR", "OPEN_ALLOWED_FILE", "OPEN_ALLOWED_URL", "LAUNCH_ALLOWED_APP"
+            "OPEN_ALLOWED_DIR", "OPEN_ALLOWED_FILE", "OPEN_ALLOWED_URL", "LAUNCH_ALLOWED_APP", "OPEN_OBSIDIAN_NOTE"
     );
 
     public record ExecutedAction(
@@ -161,6 +161,9 @@ public class ControlledToolExecutor {
                 case "run_safe_shortcut" -> handleRunSafeShortcut(args);
                 case "list_allowed_files" -> handleListAllowedFiles(args);
                 case "read_allowed_file" -> handleReadAllowedFile(args, sensitiveAllowed);
+                case "search_obsidian" -> handleSearchObsidian(args, sensitiveAllowed);
+                case "write_obsidian_note" -> handleWriteObsidianNote(args);
+                case "append_obsidian_daily" -> handleAppendObsidianDaily(args);
                 default -> new ExecutedAction(tool, "REJECTED", "Ferramenta nao permitida na allowlist", Map.of());
             };
         } catch (IllegalArgumentException | WorkerOperationException ex) {
@@ -421,6 +424,128 @@ public class ControlledToolExecutor {
                         "localSummary", summaryPreview
                 )
         );
+    }
+
+    private ExecutedAction handleSearchObsidian(JsonNode args, boolean sensitiveAllowed) {
+        if (!sensitiveAllowed) {
+            return new ExecutedAction(
+                    "search_obsidian",
+                    "BLOCKED_PRIVACY",
+                    "Busca direta no Obsidian via chat requer modo sensitive=true (ADR-011).",
+                    Map.of()
+            );
+        }
+        if (workerActionClient == null) {
+            return new ExecutedAction("search_obsidian", "FAILED", "Cliente de worker nao configurado", Map.of());
+        }
+        String query = args.path("query").asText("").trim();
+        if (query.isBlank()) {
+            throw new IllegalArgumentException("query obrigatoria em search_obsidian");
+        }
+        Integer maxResults = args.hasNonNull("maxResults") ? args.path("maxResults").asInt(5) : 5;
+        String vaultName = blankToNull(args.path("vaultName").asText(null));
+        LocalWorkerActionClient.ObsidianSearchResult found = workerActionClient.searchObsidian(query, maxResults, vaultName);
+        if (found == null) {
+            return new ExecutedAction("search_obsidian", "FAILED", "Worker nao retornou resposta de busca Obsidian", Map.of());
+        }
+        List<Map<String, Object>> previews = found.matches().stream()
+                .limit(5)
+                .map(m -> Map.<String, Object>of(
+                        "vault", m.vault(),
+                        "title", m.title(),
+                        "relativePath", m.relativePath(),
+                        "fullPath", m.fullPath(),
+                        "tags", m.tags(),
+                        "snippet", PersonaContextBuilder.sanitizeInline(m.snippet(), 200)
+                ))
+                .toList();
+        return new ExecutedAction(
+                "search_obsidian",
+                "OK",
+                found.matches().size() + " nota(s) encontrada(s) nos vaults Obsidian (" + found.totalScanned() + " varridas)",
+                Map.of("query", found.query(), "matches", previews, "state", found.state())
+        );
+    }
+
+    private ExecutedAction handleWriteObsidianNote(JsonNode args) {
+        String filename = args.path("filename").asText("").trim();
+        String content = args.path("content").asText("").trim();
+        if (filename.isBlank() || content.isBlank()) {
+            throw new IllegalArgumentException("filename e content sao obrigatorios em write_obsidian_note");
+        }
+        String folder = args.path("folder").asText("06-Projetos").trim();
+        if (folder.isBlank()) {
+            folder = "06-Projetos";
+        }
+        String title = blankToNull(args.path("title").asText(null));
+        String mode = args.path("mode").asText("append").trim();
+        String sectionHeading = blankToNull(args.path("sectionHeading").asText(null));
+        List<String> tags = extractStringArray(args.path("tags"));
+        List<String> wikilinks = extractStringArray(args.path("wikilinks"));
+
+        Map<String, Object> confirmData = new LinkedHashMap<>();
+        confirmData.put("confirmType", "OBSIDIAN_NOTE");
+        confirmData.put("folder", folder);
+        confirmData.put("filename", filename);
+        if (title != null) {
+            confirmData.put("title", title);
+        }
+        confirmData.put("content", truncate(content, 12000));
+        confirmData.put("tags", tags);
+        confirmData.put("wikilinks", wikilinks);
+        confirmData.put("mode", mode);
+        if (sectionHeading != null) {
+            confirmData.put("sectionHeading", sectionHeading);
+        }
+        confirmData.put("source", "jarvis-chat");
+
+        return new ExecutedAction(
+                "write_obsidian_note",
+                "CONFIRMATION_REQUIRED",
+                "Confirmacao explicita obrigatoria antes de gravar nota no Obsidian: " + folder + "/" + filename,
+                confirmData
+        );
+    }
+
+    private ExecutedAction handleAppendObsidianDaily(JsonNode args) {
+        String content = args.path("content").asText("").trim();
+        if (content.isBlank()) {
+            throw new IllegalArgumentException("content obrigatorio em append_obsidian_daily");
+        }
+        String heading = args.path("heading").asText("Captura via Chat").trim();
+        if (heading.isBlank()) {
+            heading = "Captura via Chat";
+        }
+        List<String> tags = extractStringArray(args.path("tags"));
+        return new ExecutedAction(
+                "append_obsidian_daily",
+                "CONFIRMATION_REQUIRED",
+                "Confirmacao explicita obrigatoria antes de registrar na Nota Diaria do Obsidian: " + truncate(heading, 80),
+                Map.of(
+                        "confirmType", "OBSIDIAN_DAILY",
+                        "heading", heading,
+                        "content", truncate(content, 12000),
+                        "tags", tags,
+                        "source", "jarvis-chat"
+                )
+        );
+    }
+
+    private static List<String> extractStringArray(JsonNode node) {
+        if (node == null || !node.isArray()) {
+            return List.of();
+        }
+        List<String> items = new ArrayList<>();
+        for (JsonNode item : node) {
+            String clean = item.asText("").trim();
+            if (!clean.isEmpty()) {
+                items.add(clean);
+            }
+            if (items.size() >= 10) {
+                break;
+            }
+        }
+        return List.copyOf(items);
     }
 
     private static Instant parseOptionalInstant(String raw) {

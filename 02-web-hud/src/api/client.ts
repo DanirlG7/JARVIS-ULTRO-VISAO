@@ -313,6 +313,67 @@ export interface WorkerShortcutResult {
   state: string;
 }
 
+export interface ObsidianVaultInfo {
+  name: string;
+  path: string;
+  noteCount: number;
+  isWriteRoot: boolean;
+}
+
+export interface ObsidianCombinedStatus {
+  workerOnline: boolean;
+  workerState: string;
+  writeRoot: string;
+  vaults: ObsidianVaultInfo[];
+  rag: RagStatusSnapshot;
+}
+
+export interface ObsidianNoteMatch {
+  vault: string;
+  title: string;
+  relativePath: string;
+  fullPath: string;
+  tags: string[];
+  wikilinks: string[];
+  snippet: string;
+  modifiedAt: string;
+  score: number;
+}
+
+export interface ObsidianCombinedSearchResult {
+  query: string;
+  workerOnline: boolean;
+  workerError: string | null;
+  totalScanned: number;
+  liveMatches: ObsidianNoteMatch[];
+  vectorUsed: boolean;
+  semanticMatches: RagChunkMatch[];
+}
+
+export interface ObsidianWriteResult {
+  ok: boolean;
+  action: string;
+  relativePath: string;
+  fullPath: string;
+  bytesWritten: number;
+  created: boolean;
+  state: string;
+}
+
+export interface ObsidianReindexResult {
+  taskId: number;
+  taskType: string;
+  status: string;
+  mode: string;
+}
+
+export interface ObsidianBrainSyncResult {
+  preferencesExported: number;
+  compressedMemoriesExported: number;
+  projectReportsExported: number;
+  writtenFiles: string[];
+}
+
 export interface WorkerTaskView {
   id: number;
   taskType: "FILE_JANITOR" | "CODE_FACTORY" | "RAG_INDEX" | string;
@@ -959,5 +1020,55 @@ export const hudApi = {
 
   listProjectReports(signal?: AbortSignal): Promise<ProjectReportView[]> {
     return request<ProjectReportView[]>("/api/projects/reports", { signal });
+  },
+
+  getObsidianStatus(signal?: AbortSignal): Promise<ObsidianCombinedStatus> {
+    return request<ObsidianCombinedStatus>("/api/obsidian/status", { signal });
+  },
+
+  searchObsidian(query: string, limit = 8, vault?: string): Promise<ObsidianCombinedSearchResult> {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    if (vault && vault.trim()) {
+      params.set("vault", vault.trim());
+    }
+    return request<ObsidianCombinedSearchResult>(`/api/obsidian/search?${params.toString()}`);
+  },
+
+  writeObsidianNote(payload: {
+    folder: string;
+    filename: string;
+    title?: string;
+    content: string;
+    tags?: string[];
+    wikilinks?: string[];
+    mode?: string;
+    sectionHeading?: string;
+    source?: string;
+  }): Promise<ObsidianWriteResult> {
+    return request<ObsidianWriteResult>("/api/obsidian/note", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  appendObsidianDaily(payload: {
+    heading?: string;
+    content: string;
+    date?: string;
+    tags?: string[];
+    source?: string;
+  }): Promise<ObsidianWriteResult> {
+    return request<ObsidianWriteResult>("/api/obsidian/daily/append", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  reindexObsidianAll(): Promise<ObsidianReindexResult> {
+    return request<ObsidianReindexResult>("/api/obsidian/reindex", { method: "POST" });
+  },
+
+  syncObsidianBrain(): Promise<ObsidianBrainSyncResult> {
+    return request<ObsidianBrainSyncResult>("/api/obsidian/sync-brain", { method: "POST" });
   },
 };

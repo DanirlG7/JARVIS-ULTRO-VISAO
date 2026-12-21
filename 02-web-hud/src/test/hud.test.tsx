@@ -1012,4 +1012,176 @@ describe("02-web-hud Sprint 5B", () => {
     expect(window.sessionStorage.getItem("ultron_hud_session_v1")).toContain("jwt-session-only");
     expect(window.localStorage.getItem("ultron_hud_session_v1")).toBeNull();
   });
+
+  it("exibe aba Obsidian com busca combinada, captura diaria, sync de memoria e confirmacao no chat", async () => {
+    window.sessionStorage.setItem(
+      "ultron_hud_session_v1",
+      JSON.stringify({ token: "jwt-obs-1", expiresAtMs: Date.now() + 3600_000, username: "daniel" })
+    );
+
+    let savedDailyPayload: Record<string, unknown> | null = null;
+    let savedNotePayload: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "ACTIVE", online: true, lastSeen: "2026-12-21T09:00:00Z" }],
+          serverTimeCuiaba: "2026-12-21T05:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/inbox")) return jsonResponse([]);
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/radar")) {
+        return jsonResponse({
+          generatedAt: "2026-12-21T09:00:00Z",
+          criticalCount: 0,
+          highCount: 0,
+          warningCount: 0,
+          pcOnline: true,
+          pcState: "ACTIVE",
+          alerts: [],
+        });
+      }
+      if (url.endsWith("/api/ask") && init?.method === "POST") {
+        return jsonResponse({
+          conversationId: 91,
+          persona: "JARVIS",
+          provider: "ollama-qwen-7b",
+          reply: "Preparei a nota para sua revisao.",
+          tokensIn: 30,
+          tokensOut: 15,
+          latencyMs: 95,
+          burnRateAlert: false,
+          warning: null,
+          actionsExecuted: [
+            {
+              tool: "write_obsidian_note",
+              status: "CONFIRMATION_REQUIRED",
+              detail: "Confirmacao explicita obrigatoria antes de gravar nota no Obsidian: 06-Projetos/Plano.md",
+              data: {
+                confirmType: "OBSIDIAN_NOTE",
+                folder: "06-Projetos",
+                filename: "Plano.md",
+                title: "Plano",
+                content: "Conectar [[00-Painel-Cerebro]] ao Obsidian.",
+                tags: ["projeto"],
+                wikilinks: ["00-Painel-Cerebro"],
+                mode: "append",
+                source: "jarvis-chat",
+              },
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/obsidian/status")) {
+        return jsonResponse({
+          workerOnline: true,
+          workerState: "ACTIVE",
+          writeRoot: "C:/JARVIS-ULTRO-VISAO/04-knowledge-base",
+          vaults: [
+            {
+              name: "04-knowledge-base",
+              path: "C:/JARVIS-ULTRO-VISAO/04-knowledge-base",
+              noteCount: 7,
+              isWriteRoot: true,
+            },
+          ],
+          rag: {
+            baseDir: "/app/knowledge-base",
+            dirExists: true,
+            postgresVectorEnabled: true,
+            totalChunks: 12,
+            distinctFiles: 4,
+            pillars: ["01-ARQUITETURA"],
+          },
+        });
+      }
+      if (url.includes("/api/obsidian/search")) {
+        return jsonResponse({
+          query: "arquitetura",
+          workerOnline: true,
+          workerError: null,
+          totalScanned: 7,
+          liveMatches: [
+            {
+              vault: "04-knowledge-base",
+              title: "Painel Central",
+              relativePath: "00-Painel-Cerebro.md",
+              fullPath: "C:/JARVIS-ULTRO-VISAO/04-knowledge-base/00-Painel-Cerebro.md",
+              tags: ["moc"],
+              wikilinks: ["JARVIS-ULTRO-VISAO"],
+              snippet: "Mapa central do cerebro conjunto.",
+              modifiedAt: "2026-12-21T09:00:00Z",
+              score: 90,
+            },
+          ],
+          vectorUsed: true,
+          semanticMatches: [],
+        });
+      }
+      if (url.endsWith("/api/obsidian/sync-brain") && init?.method === "POST") {
+        return jsonResponse({
+          preferencesExported: 3,
+          compressedMemoriesExported: 2,
+          projectReportsExported: 1,
+          writtenFiles: ["05-Jarvis-Memoria/Licoes-Aprendidas.md"],
+        });
+      }
+      if (url.endsWith("/api/obsidian/daily/append") && init?.method === "POST") {
+        savedDailyPayload = JSON.parse(String(init.body));
+        return jsonResponse({
+          ok: true,
+          action: "DAILY_APPENDED",
+          relativePath: "00-Entrada-e-Diario/2026-12-21.md",
+          fullPath: "C:/JARVIS-ULTRO-VISAO/04-knowledge-base/00-Entrada-e-Diario/2026-12-21.md",
+          bytesWritten: 220,
+          created: false,
+          state: "ACTIVE",
+        });
+      }
+      if (url.endsWith("/api/obsidian/note") && init?.method === "POST") {
+        savedNotePayload = JSON.parse(String(init.body));
+        return jsonResponse({
+          ok: true,
+          action: "CREATED",
+          relativePath: "06-Projetos/Plano.md",
+          fullPath: "C:/JARVIS-ULTRO-VISAO/04-knowledge-base/06-Projetos/Plano.md",
+          bytesWritten: 180,
+          created: true,
+          state: "ACTIVE",
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(await screen.findByPlaceholderText(/Enviar comando para JARVIS/i), "Salve o plano no Obsidian");
+    await user.click(screen.getByRole("button", { name: /^Enviar$/i }));
+    expect(await screen.findByText(/Conectar \[\[00-Painel-Cerebro\]\] ao Obsidian\./i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Salvar no Obsidian/i }));
+    expect(await screen.findByText(/Nota salva no Obsidian \(CREATED\): 06-Projetos\/Plano\.md/i)).toBeInTheDocument();
+    expect(savedNotePayload).toMatchObject({ folder: "06-Projetos", filename: "Plano.md" });
+
+    await user.click(screen.getByRole("button", { name: /Cerebro Obsidian/i }));
+    expect(await screen.findByText(/Cerebro Conjunto \/\/ Obsidian/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Sincronizar Memoria/i }));
+    expect(await screen.findByText(/3 preferencia\(s\), 2 memoria\(s\)/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Buscar no Obsidian/i), "arquitetura");
+    await user.click(screen.getByRole("button", { name: /Pesquisar/i }));
+    expect(await screen.findByText(/Mapa central do cerebro conjunto\./i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Conteudo Markdown/i), "Revisar grafo do Obsidian");
+    await user.click(screen.getByRole("button", { name: /Adicionar ao Diario/i }));
+    expect(await screen.findByText(/Nota diaria atualizada: 00-Entrada-e-Diario\/2026-12-21\.md/i)).toBeInTheDocument();
+    expect(savedDailyPayload).toMatchObject({ content: "Revisar grafo do Obsidian" });
+  });
 });
