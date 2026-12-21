@@ -19,6 +19,7 @@ $KbVault = Join-Path $RepoRoot "04-knowledge-base"
 $KbVaultPosix = $KbVault -replace "\\", "/"
 $WorkerDir = Join-Path $RepoRoot "03-local-worker"
 $WorkerEnvFile = Join-Path $WorkerDir ".env"
+$RootEnvFile = Join-Path $RepoRoot ".env"
 $ObsidianConfigDir = Join-Path $env:APPDATA "obsidian"
 $ObsidianRegistryPath = Join-Path $ObsidianConfigDir "obsidian.json"
 
@@ -179,11 +180,16 @@ if ($RegisterVault) {
 }
 
 if ($ApplyEnv) {
-    if (-not (Test-Path $WorkerEnvFile)) {
-        throw "Arquivo 03-local-worker/.env nao encontrado. Crie a partir de 03-local-worker/.env.example com sua WORKER_API_KEY antes de usar -ApplyEnv."
+    $TargetEnvFile = if (Test-Path $WorkerEnvFile) {
+        $WorkerEnvFile
+    } elseif (Test-Path $RootEnvFile) {
+        $RootEnvFile
+    } else {
+        throw "Nenhum arquivo .env encontrado em $WorkerEnvFile ou $RootEnvFile. Crie a partir de .env.example antes de usar -ApplyEnv."
     }
+
     $lines = [System.Collections.Generic.List[string]]::new()
-    foreach ($line in (Get-Content -Path $WorkerEnvFile -Encoding UTF8)) {
+    foreach ($line in (Get-Content -Path $TargetEnvFile -Encoding UTF8)) {
         $lines.Add($line)
     }
 
@@ -200,8 +206,8 @@ if ($ApplyEnv) {
     Set-OrMergeEnvValue -Lines $lines -Key "OBSIDIAN_VAULT_PATHS" -Value $mergedVaults
     Set-OrMergeEnvValue -Lines $lines -Key "OBSIDIAN_WRITE_ROOT" -Value $KbVaultPosix
 
-    $lines | Set-Content -Path $WorkerEnvFile -Encoding UTF8
-    Write-Host "[OK] 03-local-worker/.env atualizado (WORKER_ALLOWED_ROOTS, OBSIDIAN_VAULT_PATHS, OBSIDIAN_WRITE_ROOT)."
+    $lines | Set-Content -Path $TargetEnvFile -Encoding UTF8
+    Write-Host "[OK] $TargetEnvFile atualizado (WORKER_ALLOWED_ROOTS, OBSIDIAN_VAULT_PATHS, OBSIDIAN_WRITE_ROOT)."
 }
 
 if ($RestartWorker) {

@@ -149,16 +149,16 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - **Achados e pontos de atencao (Regra 6):**
   - **Vaults existentes detectados em `%APPDATA%\obsidian\obsidian.json`:** `C:\Users\danie\OneDrive\Documentos\Obsidian Vault` e `C:\Users\danie\OneDrive\Documentos\IA memoria geral\Geral IA` (ambos dentro do OneDrive). O `scripts/setup-obsidian.ps1 -ApplyEnv` inclui os três vaults (junto com `04-knowledge-base`) apenas para leitura/RAG em `WORKER_ALLOWED_ROOTS` e `OBSIDIAN_VAULT_PATHS`, mantendo `OBSIDIAN_WRITE_ROOT` fixado em `C:/JARVIS-ULTRO-VISAO/04-knowledge-base`.
   - **`02-web-hud/public/organizador.html` continua untracked e intacto** fora do Git.
+  - Ajustado `scripts/setup-obsidian.ps1 -ApplyEnv` para aplicar `WORKER_ALLOWED_ROOTS`, `OBSIDIAN_VAULT_PATHS` e `OBSIDIAN_WRITE_ROOT` no `.env` da raiz automaticamente quando `03-local-worker/.env` nao existir (alinhado ao `load_dotenv()` do worker).
 - **Proximo passo exato:**
-  1. Rodar `.\scripts\setup-obsidian.ps1 -RegisterVault -ApplyEnv -RestartWorker -OpenObsidian` (como usuário, respeitando Regra 2) para gravar os caminhos no `03-local-worker/.env`, registrar o vault `04-knowledge-base` no Obsidian e reiniciar o `UltronWorker`.
-  2. Rodar `.\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview` para recompilar o `ultron-core` e abrir o HUD atualizado na aba **Cerebro Obsidian**.
+  1. Rodar `.\scripts\setup-obsidian.ps1 -RegisterVault -ApplyEnv -RestartWorker -OpenObsidian` (como usuário, respeitando Regra 2) para gravar os caminhos no `.env`, reiniciar o `UltronWorker` e abrir `00-Painel-Cerebro.md` no Obsidian (o `ultron-core` e o HUD `127.0.0.1:5173` já foram compilados e iniciados com sucesso).
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
   - `.\scripts\setup-obsidian.ps1 -RegisterVault -ApplyEnv -RestartWorker -OpenObsidian`
-  - `.\scripts\modo-jogo.ps1 -Mode Trabalho -Build -WithHudPreview`
+  - `.\scripts\modo-jogo.ps1 -Mode Status`
   - `Push-Location 03-local-worker; .\.venv\Scripts\python.exe -m pytest -v; Pop-Location`
   - `Push-Location 01-cloud-core; .\mvnw.cmd test; Pop-Location`
   - `Push-Location 02-web-hud; npm test -- --run; npm run build; Pop-Location`
 - **Problemas e bloqueios:**
   - Cadastro Oracle Cloud segue bloqueado por CNPJ (Plano B1 ativo); atualização de `.env` local e `git push` ficam com o usuário pela Regra 2.
-- **Ultimo commit:** `98abda1` (`sprint6: corrige VRAM dedicada, CSS offline e scripts do jarvis-pc-monitor`)
+- **Ultimo commit:** `977b970` (`feat(sprint6): integra cerebro conjunto bidirecional com Obsidian (ADR-021)`)
