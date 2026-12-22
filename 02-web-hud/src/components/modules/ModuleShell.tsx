@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw, ShieldAlert, X } from "lucide-react";
 import { HoloCube } from "@/components/cockpit/HoloCube";
+import { ParticleTitle } from "@/components/ui/ParticleTitle";
 import { usePersona } from "@/context/PersonaThemeContext";
 
 interface ModuleShellProps {
@@ -51,7 +52,12 @@ export const ModuleShell: React.FC<ModuleShellProps> = ({
               <span className="hud-eyebrow">{eyebrow || `${theme.shortName} // COCKPIT`}</span>
               {badge}
             </div>
-            <h2 className="hud-heading truncate text-sm font-bold sm:text-base">{title}</h2>
+            <ParticleTitle
+              as="h2"
+              compact
+              text={title}
+              className="hud-heading text-sm font-bold sm:text-base"
+            />
             <p className="truncate font-mono text-[11px] text-[var(--muted-foreground)]">{subtitle}</p>
           </div>
         </div>

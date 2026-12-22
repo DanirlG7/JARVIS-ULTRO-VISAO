@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.15.3] - 2026-12-22
+### Alterado (Sprint 7 — Títulos em Partículas/Moléculas em Todos os Módulos `sprint/7-frontend`)
+- **`ParticleTitle` (`02-web-hud/src/components/ui/ParticleTitle.tsx`):** adicionado suporte a `as="h1" | "h2"` e modo `compact` (amostragem `1px` e padding reduzido) com `opacity: 0` no texto base, mantendo acessibilidade e nitidez nos cabeçalhos de módulo.
+- **Cabeçalhos Unificados (`ModuleShell.tsx`, `JarvisFilesModule.tsx`):** todos os módulos inline — incluindo `Monitor do PC` (`AMD Ryzen 5 5600 · Radeon RX 6600` no HUD 3D), `Organizador de Arquivos`, `JarvisOpsModules`, `UltronModules` e `VisaoModules` — agora usam `ParticleTitle` com a cor da persona ativa.
+- **Verificação:** `tsc -b && vite build` limpo e `9/9` testes Vitest passando.
+
 ## [0.15.2] - 2026-12-22
 ### Alterado (Sprint 7 — Organizador Inteligente 1:1 no módulo inline `sprint/7-frontend`, `ADR-027`)
 - **`Organizador de Arquivos` (`02-web-hud/src/components/modules/JarvisFilesModule.tsx` + `organizer/`):** portado integralmente o design e as funções do `jarvis-organizador` (10 abas, ações Simular/Aplicar/Desfazer/Auto, confirmação obrigatória, donut A-Z, Telemetria SSD 80%, Raio-X C:, Apps, Nuvem/Vigia, Duplicados + Lixeira, Histórico + rollback).
