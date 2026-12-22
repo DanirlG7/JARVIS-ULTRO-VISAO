@@ -1,23 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
-  BookOpen,
-  Code2,
-  Cpu,
   Database,
   FileText,
-  Layers,
   Lock,
   Mic,
   Minimize2,
   PanelLeft,
   Paperclip,
-  Radar,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Square,
-  Terminal,
   WifiOff,
 } from "lucide-react";
 import {
@@ -30,6 +23,12 @@ import {
   type QuotasResponse,
 } from "@/api/client";
 import { type ChatBubble, MessageList } from "@/components/MessageList";
+import { ModuleRouter } from "@/components/modules/ModuleRouter";
+import {
+  isModuleForPersona,
+  type ModuleId,
+  PERSONA_MODULES,
+} from "@/components/modules/moduleRegistry";
 import { SidebarPanel } from "@/components/SidebarPanel";
 import { MoonHorizon } from "@/components/ui/moon-horizon";
 import { ParticleTitle } from "@/components/ui/ParticleTitle";
@@ -45,69 +44,6 @@ const COMPLEXITIES: Array<{ value: ComplexityLevel; label: string }> = [
   { value: "CRITICAL", label: "Critical (Dossiê)" },
 ];
 
-type QuickActionItem = {
-  label: string;
-  prompt: string;
-  persona?: PersonaMode;
-  sensitive?: boolean;
-  useRag?: boolean;
-  icon: React.ReactNode;
-};
-
-const QUICK_ACTION_ROWS: QuickActionItem[][] = [
-  [
-    {
-      label: "Analisar Código",
-      prompt: "Revise e sugira melhorias arquiteturais para ",
-      icon: <Code2 className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-    {
-      label: "Resumo do Dia",
-      prompt: "Me dê um resumo das prioridades, prazos e pendências de hoje.",
-      persona: "JARVIS",
-      icon: <Sparkles className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-    {
-      label: "Auditar FinOps",
-      prompt: "Audite o uso recente de tokens, cotas e eficiência dos modelos.",
-      persona: "ULTRON",
-      icon: <Cpu className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-    {
-      label: "Notas Obsidian",
-      prompt: "Busque nas minhas notas do Obsidian sobre ",
-      sensitive: true,
-      useRag: true,
-      icon: <BookOpen className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-    {
-      label: "Radar de Urgências",
-      prompt: "Quais alertas, faturas ou falhas exigem atenção imediata?",
-      persona: "JARVIS",
-      icon: <Radar className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-  ],
-  [
-    {
-      label: "Síntese e Consenso",
-      prompt: "Compare os dois caminhos mais práticos e enxutos para ",
-      persona: "VISAO",
-      icon: <Layers className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-    {
-      label: "Modo Local Seguro",
-      prompt: "Analise este conteúdo privado estritamente no modelo local: ",
-      sensitive: true,
-      icon: <Lock className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-    {
-      label: "Automação PC",
-      prompt: "Verifique ou organize tarefas locais seguras para ",
-      icon: <Terminal className="h-3.5 w-3.5 text-neutral-400" />,
-    },
-  ],
-];
-
 export default function RuixenMoonChat() {
   const { coreStatus, username, authBlocked, refreshHealth, handleApiError } = useAuth();
   const { persona, setPersona, theme, allThemes } = usePersona();
@@ -115,6 +51,7 @@ export default function RuixenMoonChat() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
+  const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const [heroSessionKey, setHeroSessionKey] = useState(0);
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [quotas, setQuotas] = useState<QuotasResponse | null>(null);
@@ -193,6 +130,7 @@ export default function RuixenMoonChat() {
 
   async function selectConversation(conv: ConversationSummary) {
     setError(null);
+    setActiveModule(null);
     setActiveConversationId(conv.id);
     setPersona(conv.persona);
     if (conv.containsSensitive) {
@@ -226,6 +164,7 @@ export default function RuixenMoonChat() {
   }
 
   function startNewConversation() {
+    setActiveModule(null);
     setActiveConversationId(null);
     setHeroSessionKey((prev) => prev + 1);
     setMessages([]);
@@ -234,11 +173,22 @@ export default function RuixenMoonChat() {
     textareaRef.current?.focus();
   }
 
+  function handleSelectPersona(mode: PersonaMode) {
+    setPersona(mode);
+    setActiveModule((prev) => (prev && !isModuleForPersona(prev, mode) ? null : prev));
+  }
+
+  function toggleModule(id: ModuleId) {
+    setError(null);
+    setActiveModule((prev) => (prev === id ? null : id));
+  }
+
   async function handleSend(e?: React.FormEvent) {
     e?.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || sending) return;
 
+    setActiveModule(null);
     setError(null);
     setSending(true);
     const optimistic: ChatBubble = {
@@ -296,21 +246,6 @@ export default function RuixenMoonChat() {
     } finally {
       setSending(false);
     }
-  }
-
-  function applyQuickAction(action: QuickActionItem) {
-    if (action.persona) {
-      setPersona(action.persona);
-    }
-    if (action.useRag) {
-      setUseRag(true);
-      setSensitive(true);
-      setNotice("RAG Obsidian ativado junto ao modo Local (ADR-011).");
-    } else if (action.sensitive) {
-      setSensitive(true);
-    }
-    setInput(action.prompt);
-    textareaRef.current?.focus();
   }
 
   async function handleAttachFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -528,7 +463,7 @@ export default function RuixenMoonChat() {
     >
       <textarea
         ref={textareaRef}
-        rows={isHeroView ? 2 : 1}
+        rows={isHeroView && activeModule === null ? 2 : 1}
         maxLength={16000}
         value={input}
         onChange={(e) => setInput(e.target.value)}
@@ -673,9 +608,40 @@ export default function RuixenMoonChat() {
     </>
   );
 
+  const personaModules = PERSONA_MODULES[persona];
+  const isCompactBackdrop = !isHeroView || activeModule !== null;
+
+  const moduleChips = (
+    <nav
+      aria-label={`Módulos de ${theme.shortName}`}
+      className="mt-3 flex max-w-4xl flex-wrap items-center justify-center gap-2"
+    >
+      {personaModules.map((mod) => {
+        const isActive = activeModule === mod.id;
+        return (
+          <button
+            key={mod.id}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => toggleModule(mod.id)}
+            title={mod.subtitle}
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs backdrop-blur-md transition ${
+              isActive
+                ? `${theme.accentPill} font-medium shadow-md`
+                : "border-white/10 bg-black/75 text-neutral-300 hover:border-white/25 hover:bg-neutral-900 hover:text-white"
+            }`}
+          >
+            {mod.icon}
+            <span>{mod.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <div className="relative flex w-full flex-1 overflow-hidden bg-black text-white">
-      <MoonHorizon compact={!isHeroView} />
+    <div className="relative flex min-h-0 w-full flex-1 overflow-hidden bg-black text-white">
+      <MoonHorizon compact={isCompactBackdrop} />
 
       <SidebarPanel
         open={sidebarOpen}
@@ -691,7 +657,7 @@ export default function RuixenMoonChat() {
         username={username}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         {/* Barra superior mínima */}
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md">
@@ -727,7 +693,7 @@ export default function RuixenMoonChat() {
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setPersona(mode)}
+                  onClick={() => handleSelectPersona(mode)}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
                     active
                       ? `${pTheme.accentPill} border`
@@ -779,7 +745,7 @@ export default function RuixenMoonChat() {
         </header>
 
         {/* Área central */}
-        <div className="flex flex-1 flex-col px-4 pb-4">
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
           {coreStatus === "offline" && (
             <div
               role="status"
@@ -833,8 +799,29 @@ export default function RuixenMoonChat() {
             </div>
           )}
 
-          {isHeroView ? (
-            <div className="flex flex-1 flex-col items-center justify-between pt-4 pb-2">
+          {activeModule !== null ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-between pt-1 pb-1">
+              <div className="flex min-h-0 w-full flex-1 items-center justify-center py-2">
+                <ModuleRouter
+                  moduleId={activeModule}
+                  onClose={() => setActiveModule(null)}
+                  onQuotasRefresh={() => void loadQuotas()}
+                />
+              </div>
+
+              <div className="flex w-full shrink-0 flex-col items-center pt-1">
+                {statusAlerts}
+                {promptCard}
+                {sensitive && localOnline === false && (
+                  <p className="mt-2 text-xs text-amber-300">
+                    Aviso fail-closed (ADR-011): PC local offline ou em GAMING/ECO — requisições sensíveis retornarão 503.
+                  </p>
+                )}
+                {moduleChips}
+              </div>
+            </div>
+          ) : isHeroView ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-between pt-4 pb-2">
               {/* Título e esfera de células centralizados no meio da tela */}
               <div className="flex w-full flex-1 flex-col items-center justify-center text-center">
                 <ParticleTitle
@@ -844,8 +831,8 @@ export default function RuixenMoonChat() {
                 />
               </div>
 
-              {/* Chat e atalhos posicionados mais embaixo */}
-              <div className="flex w-full flex-col items-center pt-2">
+              {/* Chat e módulos do agente posicionados embaixo */}
+              <div className="flex w-full shrink-0 flex-col items-center pt-2">
                 {statusAlerts}
                 {promptCard}
 
@@ -855,31 +842,14 @@ export default function RuixenMoonChat() {
                   </p>
                 )}
 
-                {/* 2 fileiras de atalhos rápidos no mesmo ritmo visual da referência */}
-                <div className="mt-4 flex max-w-3xl flex-col items-center gap-2">
-                  {QUICK_ACTION_ROWS.map((row, rowIdx) => (
-                    <div key={rowIdx} className="flex flex-wrap items-center justify-center gap-2">
-                      {row.map((item) => (
-                        <button
-                          key={item.label}
-                          type="button"
-                          onClick={() => applyQuickAction(item)}
-                          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/75 px-3.5 py-1.5 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:bg-neutral-900 hover:text-white"
-                        >
-                          {item.icon}
-                          <span>{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                {moduleChips}
               </div>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col">
               {statusAlerts}
 
-              <div className="flex-1 overflow-y-auto px-1">
+              <div className="min-h-0 flex-1 overflow-y-auto px-1">
                 <MessageList
                   messages={messages}
                   loadingMessages={loadingMessages}
@@ -892,13 +862,14 @@ export default function RuixenMoonChat() {
                 />
               </div>
 
-              <div className="sticky bottom-0 flex flex-col items-center pt-3">
+              <div className="sticky bottom-0 flex shrink-0 flex-col items-center pt-2">
                 {promptCard}
                 {sensitive && localOnline === false && (
                   <p className="mt-2 text-[11px] text-amber-300">
                     Modo Local ativo com PC offline/ocupado (retornará 503).
                   </p>
                 )}
+                {moduleChips}
               </div>
             </div>
           )}

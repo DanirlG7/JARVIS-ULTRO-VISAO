@@ -72,8 +72,9 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await waitFor(() => {
       expect(screen.queryByText(/Núcleo inacessível/i)).not.toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: /Analisar Código/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Notas Obsidian/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Monitor do PC/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Organizador de Arquivos/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Radar de Urgências/i })).toBeInTheDocument();
   });
 
   it("informa quando container antigo ainda retorna 401 no backend", async () => {
@@ -91,7 +92,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(screen.getByText(/modo-jogo\.ps1 -Mode Trabalho/i)).toBeInTheDocument();
   });
 
-  it("aplica atalhos rapidos com troca de persona, particulas e ativacao de Local + RAG", async () => {
+  it("atualiza particulas e chips de modulos ao trocar de persona e ativa Local + RAG", async () => {
     const user = userEvent.setup();
 
     installFetchMock((url) => {
@@ -115,15 +116,20 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     const canvas = await screen.findByTestId("persona-particles");
     expect(canvas).toHaveAttribute("data-persona-color", "JARVIS");
     expect(document.querySelector('[data-testid="particle-title-canvas"]')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Monitor do PC/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Auditar FinOps/i }));
+    await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
     expect(screen.getByRole("heading", { name: /^U\.L\.T\.R\.O\.N\.$/i })).toBeInTheDocument();
     expect(canvas).toHaveAttribute("data-persona-color", "ULTRON");
+    expect(screen.getByRole("button", { name: /FinOps & Cotas/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Arena de Debate/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /V\.I\.S\.Ã\.O\./i }));
     expect(canvas).toHaveAttribute("data-persona-color", "VISAO");
+    expect(screen.getByRole("button", { name: /Vaults Obsidian/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Busca RAG/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Notas Obsidian/i }));
+    await user.click(screen.getByRole("button", { name: /^RAG$/i }));
     expect(screen.getByRole("button", { name: /^Local$/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /^RAG$/i })).toHaveAttribute("aria-pressed", "true");
   });
@@ -330,5 +336,224 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await screen.findByRole("alert");
     expect(screen.getByRole("alert")).toHaveTextContent(/Bloqueio fail-closed \(503\)/i);
     expect(screen.getByPlaceholderText(/Digite sua solicitação/i)).toHaveValue("Dados privados da fatura");
+  });
+
+  it("abre Monitor do PC inline sem enviar mensagem ao chat e trata monitor offline", async () => {
+    const user = userEvent.setup();
+    let monitorOnline = true;
+
+    const fetchSpy = installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "ACTIVE", online: true, lastSeen: "2026-12-21T21:00:00Z" }],
+          serverTimeCuiaba: "2026-12-21T21:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.startsWith("/monitor")) {
+        if (!monitorOnline) {
+          return Promise.reject(new Error("ECONNREFUSED"));
+        }
+        if (url === "/monitor/") {
+          return new Response('<html><head><meta name="monitor-token" content="tok-123"></head></html>', {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          });
+        }
+        if (url.startsWith("/monitor/api/status")) {
+          return jsonResponse({
+            timestamp: "2026-12-22T00:00:00Z",
+            uptime_seconds: 3600,
+            cpu: {
+              name: "AMD Ryzen 5 5600X",
+              logical_cores: 12,
+              utilization_pct: 22.5,
+              current_mhz: 4100,
+              max_mhz: 4650,
+              temp_c: 54,
+              temp_source: "LHM",
+              power_watts: 42.1,
+            },
+            gpu: {
+              available: true,
+              source: "LHM",
+              name: "Radeon RX 6600",
+              memory_type: "GDDR6",
+              vram_total_mb: 8192,
+              vram_used_mb: 2048,
+              vram_percent: 25,
+              utilization_pct: 12,
+              memory_activity_pct: 15,
+              temp_edge_c: 49,
+              temp_hotspot_c: 61,
+              fan_rpm: 1100,
+              fan_pct: 32,
+              core_clock_mhz: 900,
+              mem_clock_mhz: 1750,
+              voltage_mv: 850,
+              power_watts: 28,
+            },
+            memory: { total_gb: 32, used_gb: 14.2, available_gb: 17.8, percent: 44.4 },
+            disks: [{ mount: "C:", total_gb: 1000, used_gb: 450, free_gb: 550, percent: 45 }],
+            chassis_fans: [],
+            power_plan: {
+              guid: "p1",
+              name: "Equilibrado",
+              available_plans: [{ guid: "p1", name: "Equilibrado" }],
+            },
+            lhm_connected: true,
+            notes: [],
+          });
+        }
+        if (url.startsWith("/monitor/api/processes")) {
+          return jsonResponse({
+            total_ram_gb: 32,
+            used_ram_gb: 14.2,
+            vram_total_mb: 8192,
+            vram_used_mb: 2048,
+            filtered_ram_mb: 420,
+            filtered_vram_mb: 120,
+            optional_count: 1,
+            optional_ram_mb: 420,
+            items: [
+              {
+                key: "discord",
+                name: "Discord",
+                pids: [1200],
+                process_count: 2,
+                ram_mb: 420,
+                vram_mb: 120,
+                vram_shared_mb: 0,
+                cpu_pct: 1.5,
+                category: "optional",
+                category_reason: "Chat app",
+                can_close: true,
+              },
+            ],
+          });
+        }
+        if (url.startsWith("/monitor/api/events")) return jsonResponse([]);
+        if (url.startsWith("/monitor/api/jarvis/briefing")) {
+          return jsonResponse({
+            slot: "sob_demanda",
+            generated_at: "2026-12-22T00:00:00Z",
+            health_status: "saudavel",
+            headline: "Estação térmica estável",
+            speech_summary: "Temperaturas sob controle.",
+            recommendations: [],
+          });
+        }
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    await screen.findByRole("button", { name: /Monitor do PC/i });
+
+    await user.click(screen.getByRole("button", { name: /Monitor do PC/i }));
+
+    expect(await screen.findByText(/Estação térmica estável/i)).toBeInTheDocument();
+    expect(screen.getByText(/Discord/i)).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(([u]) => String(u).endsWith("/api/ask"))).toBe(false);
+
+    monitorOnline = false;
+    await user.click(screen.getByRole("button", { name: /Atualizar Monitor de Hardware/i }));
+    expect(await screen.findByText(/jarvis-pc-monitor não respondeu em 127\.0\.0\.1:8765/i)).toBeInTheDocument();
+  });
+
+  it("abre Organizador de Arquivos inline, dispara dry_run e fecha modulo ao trocar persona", async () => {
+    const user = userEvent.setup();
+
+    const fetchSpy = installFetchMock((url, init) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: "2026-12-21T21:00:00Z" }],
+          serverTimeCuiaba: "2026-12-21T21:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/obsidian/status")) {
+        return jsonResponse({
+          workerOnline: true,
+          workerState: "IDLE",
+          writeRoot: "C:\\Vault",
+          vaults: [],
+          rag: { baseDir: "", dirExists: false, postgresVectorEnabled: false, totalChunks: 0, distinctFiles: 0, pillars: [] },
+        });
+      }
+      if (url.endsWith("/api/worker/files/list")) {
+        return jsonResponse({
+          path: "C:\\JARVIS-ULTRO-VISAO",
+          entries: [
+            {
+              name: "CONTEXTO_PROJETO.md",
+              path: "C:\\JARVIS-ULTRO-VISAO\\CONTEXTO_PROJETO.md",
+              isDir: false,
+              sizeBytes: 4096,
+              modifiedAt: "2026-12-22T00:00:00Z",
+              ext: ".md",
+            },
+          ],
+          truncated: false,
+          state: "IDLE",
+        });
+      }
+      if (url.endsWith("/api/worker/tasks") && (!init?.method || init.method === "GET")) {
+        return jsonResponse([]);
+      }
+      if (url.endsWith("/api/worker/tasks") && init?.method === "POST") {
+        return jsonResponse({
+          id: 301,
+          taskType: "FILE_JANITOR",
+          payload: { target_dir: "C:\\JARVIS-ULTRO-VISAO", dry_run: true },
+          result: null,
+          status: "PENDING",
+          createdAt: "2026-12-22T00:00:00Z",
+          completedAt: null,
+        });
+      }
+      if (url.endsWith("/api/debate")) {
+        return jsonResponse({
+          optionA: "Manter modular em React.",
+          optionB: "Cuidado com bundle acima de 400 KB.",
+          synthesis: "Seguir modularizacao com code splitting.",
+          callsCount: 3,
+          providersUsed: ["google"],
+          totalTokensIn: 300,
+          totalTokensOut: 150,
+          burnRateAlert: false,
+          warnings: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: /Organizador de Arquivos/i }));
+
+    expect(await screen.findByText("CONTEXTO_PROJETO.md")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Simular faxina \(dry_run\)/i }));
+    expect(await screen.findByText(/Simulação FILE_JANITOR \(dry_run=true\) enfileirada \(#301/i)).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(([u]) => String(u).endsWith("/api/ask"))).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
+    expect(screen.queryByRole("heading", { name: /Organizador de Arquivos/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Arena de Debate/i }));
+    await user.type(screen.getByPlaceholderText(/Descreva a decisão técnica/i), "Separar modulos em pastas");
+    await user.click(screen.getByRole("button", { name: /Iniciar Debate/i }));
+    expect(await screen.findByText(/Seguir modularizacao com code splitting\./i)).toBeInTheDocument();
   });
 });

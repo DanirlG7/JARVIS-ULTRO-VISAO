@@ -160,6 +160,347 @@ export interface ObsidianWriteResult {
   state: string;
 }
 
+export interface RadarAlert {
+  id: string;
+  category: string;
+  severity: "CRITICAL" | "HIGH" | "WARNING";
+  title: string;
+  summary: string;
+  targetRoute: string;
+  resourceId: number | null;
+  dueAt: string | null;
+}
+
+export interface RadarSnapshot {
+  generatedAt: string;
+  criticalCount: number;
+  highCount: number;
+  warningCount: number;
+  pcOnline: boolean;
+  pcState: string;
+  alerts: RadarAlert[];
+}
+
+export interface WorkerFileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  sizeBytes: number;
+  modifiedAt: string;
+  ext: string;
+}
+
+export interface WorkerFileListResult {
+  path: string;
+  entries: WorkerFileEntry[];
+  truncated: boolean;
+  state: string;
+}
+
+export interface WorkerFileReadResult {
+  path: string;
+  name: string;
+  ext: string;
+  sizeBytes: number;
+  truncated: boolean;
+  content: string;
+  state: string;
+}
+
+export interface ProjectReportView {
+  id: number;
+  projectName: string;
+  originalPrompt: string;
+  architectureSummary: string | null;
+  futureImprovements: string | null;
+  createdAt: string;
+}
+
+export interface BriefingView {
+  id: number;
+  type: "MORNING" | "CLOSING";
+  briefingDate: string;
+  catchUp: boolean;
+  summary: string;
+  generatedAt: string;
+  acknowledged: boolean;
+}
+
+export interface BriefingsResponse {
+  briefings: BriefingView[];
+  latest: BriefingView | null;
+  serverTimeCuiaba: string;
+}
+
+export interface InboxItem {
+  id: number;
+  source: string;
+  category: string;
+  summary: string;
+  dueDate: string | null;
+  priority: "LOW" | "NORMAL" | "HIGH";
+  acknowledged: boolean;
+}
+
+export interface CreateInboxItemRequest {
+  category: string;
+  summary: string;
+  priority: "LOW" | "NORMAL" | "HIGH";
+  dueDate?: string | null;
+}
+
+export interface BackupHistoryItem {
+  id: number;
+  backupDate: string;
+  fileName: string;
+  sizeBytes: number;
+  remoteSynced: boolean;
+  verifiedRestore: boolean;
+  status: "SUCCESS" | "LOCAL_ONLY" | "FAILED";
+  details: string | null;
+  createdAt: string;
+}
+
+export type RoutineScheduleType = "DAILY" | "WEEKLY" | "MONTHLY" | "ONCE";
+export type RoutinePriority = "LOW" | "NORMAL" | "HIGH";
+
+export interface DailyRoutine {
+  id: number;
+  title: string;
+  category: string;
+  scheduleType: RoutineScheduleType;
+  daysOfWeek: string | null;
+  dayOfMonth: number | null;
+  targetDate: string | null;
+  targetTime: string | null;
+  priority: RoutinePriority;
+  active: boolean;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveRoutineRequest {
+  title: string;
+  category: string;
+  scheduleType: RoutineScheduleType;
+  daysOfWeek?: string | null;
+  dayOfMonth?: number | null;
+  targetDate?: string | null;
+  targetTime?: string | null;
+  priority: RoutinePriority;
+  active?: boolean;
+  notes?: string | null;
+}
+
+export interface TodayRoutinesResponse {
+  dateCuiaba: string;
+  routines: DailyRoutine[];
+}
+
+export interface GmailStatusSnapshot {
+  enabled: boolean;
+  configured: boolean;
+  query: string;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  lastTriagedCount: number;
+  totalTriaged: number;
+}
+
+export interface GmailTriageRunResult {
+  fetchedCount: number;
+  newlyTriagedCount: number;
+  createdInboxCount: number;
+}
+
+export interface DebateRequest {
+  idea: string;
+  pastOverrides?: string | null;
+  complexity: ComplexityLevel;
+  sensitive: boolean;
+}
+
+export interface DebateResponse {
+  optionA: string;
+  optionB: string;
+  synthesis: string;
+  callsCount: number;
+  providersUsed: string[];
+  totalTokensIn: number;
+  totalTokensOut: number;
+  burnRateAlert: boolean;
+  warnings: string[];
+}
+
+export interface OverrideItem {
+  id: number;
+  topic: string;
+  jarvisAdvice: string | null;
+  ultronWarning: string | null;
+  userChoice: string;
+  failedLater: boolean;
+  createdAt: string;
+}
+
+export interface CreateOverrideRequest {
+  topic: string;
+  jarvisAdvice?: string | null;
+  ultronWarning?: string | null;
+  userChoice: string;
+  failedLater?: boolean;
+}
+
+export interface ObsidianVaultInfo {
+  name: string;
+  path: string;
+  noteCount: number;
+  isWriteRoot: boolean;
+}
+
+export interface RagStatusSnapshot {
+  baseDir: string;
+  dirExists: boolean;
+  postgresVectorEnabled: boolean;
+  totalChunks: number;
+  distinctFiles: number;
+  pillars: string[];
+}
+
+export interface RagChunkMatch {
+  id: number;
+  pillar: string;
+  filePath: string;
+  chunkIndex: number;
+  contentChunk: string;
+  similarity: number;
+}
+
+export interface RagSearchResponse {
+  query: string;
+  vectorUsed: boolean;
+  matches: RagChunkMatch[];
+}
+
+export interface RagIndexResult {
+  scannedFiles: number;
+  indexedChunks: number;
+  skippedUnchangedChunks: number;
+  failedChunks: number;
+  mode: string;
+}
+
+export interface ObsidianCombinedStatus {
+  workerOnline: boolean;
+  workerState: string;
+  writeRoot: string;
+  vaults: ObsidianVaultInfo[];
+  rag: RagStatusSnapshot;
+}
+
+export interface ObsidianNoteMatch {
+  vault: string;
+  title: string;
+  relativePath: string;
+  fullPath: string;
+  tags: string[];
+  wikilinks: string[];
+  snippet: string;
+  modifiedAt: string;
+  score: number;
+}
+
+export interface ObsidianCombinedSearchResult {
+  query: string;
+  workerOnline: boolean;
+  workerError: string | null;
+  totalScanned: number;
+  liveMatches: ObsidianNoteMatch[];
+  vectorUsed: boolean;
+  semanticMatches: RagChunkMatch[];
+}
+
+export interface ObsidianReindexResult {
+  taskId: number;
+  taskType: string;
+  status: string;
+  mode: string;
+}
+
+export interface ObsidianBrainSyncResult {
+  preferencesExported: number;
+  compressedMemoriesExported: number;
+  projectReportsExported: number;
+  writtenFiles: string[];
+}
+
+export interface UserPreferenceItem {
+  id: number;
+  prefKey: string;
+  category: string;
+  prefValue: string;
+  source: "MANUAL" | "LEARNED" | "OVERRIDE" | "INFERRED";
+  confidence: number;
+  reinforcementCount: number;
+  sensitive: boolean;
+  active: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavePreferenceRequest {
+  prefKey: string;
+  category?: string;
+  prefValue: string;
+  source?: "MANUAL" | "LEARNED" | "OVERRIDE" | "INFERRED";
+  confidence?: number;
+  sensitive?: boolean;
+  active?: boolean;
+}
+
+export type AccentTheme = "CYAN" | "CRIMSON" | "AMBER";
+export type VerbosityLevel = "CONCISE" | "BALANCED" | "DETAILED";
+export type SarcasmLevel = "NONE" | "SURGICAL" | "HIGH";
+
+export interface PersonaProfile {
+  id: number;
+  slug: string;
+  personaCode: PersonaMode;
+  displayName: string;
+  subtitle: string;
+  accentTheme: AccentTheme;
+  systemPrompt: string;
+  temperature: number;
+  maxOutputTokens: number;
+  defaultComplexity: ComplexityLevel;
+  sensitiveByDefault: boolean;
+  tone: string;
+  verbosity: VerbosityLevel;
+  sarcasmLevel: SarcasmLevel;
+  addressing: string;
+  userContext: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+export interface UpdatePersonaProfileRequest {
+  displayName: string;
+  subtitle: string;
+  accentTheme: AccentTheme;
+  systemPrompt: string;
+  temperature: number;
+  maxOutputTokens: number;
+  defaultComplexity: ComplexityLevel;
+  sensitiveByDefault: boolean;
+  tone: string;
+  verbosity: VerbosityLevel;
+  sarcasmLevel: SarcasmLevel;
+  addressing: string;
+  userContext: string;
+  active?: boolean;
+}
+
 export class CoreOfflineError extends Error {
   constructor(message = "Núcleo offline: 01-cloud-core inacessível no momento.") {
     super(message);
@@ -417,6 +758,174 @@ export const hudApi = {
     return request<ObsidianWriteResult>("/api/obsidian/daily/append", {
       method: "POST",
       body: payload,
+    });
+  },
+
+  getRadar(signal?: AbortSignal): Promise<RadarSnapshot> {
+    return request<RadarSnapshot>("/api/radar", { signal });
+  },
+
+  listWorkerFiles(path: string, maxEntries = 50): Promise<WorkerFileListResult> {
+    return request<WorkerFileListResult>("/api/worker/files/list", {
+      method: "POST",
+      body: { path, maxEntries },
+    });
+  },
+
+  readWorkerFile(path: string, maxBytes?: number): Promise<WorkerFileReadResult> {
+    return request<WorkerFileReadResult>("/api/worker/files/read", {
+      method: "POST",
+      body: { path, maxBytes },
+    });
+  },
+
+  listWorkerTasks(signal?: AbortSignal): Promise<WorkerTaskView[]> {
+    return request<WorkerTaskView[]>("/api/worker/tasks", { signal });
+  },
+
+  listProjectReports(signal?: AbortSignal): Promise<ProjectReportView[]> {
+    return request<ProjectReportView[]>("/api/projects/reports", { signal });
+  },
+
+  getBriefings(signal?: AbortSignal): Promise<BriefingsResponse> {
+    return request<BriefingsResponse>("/api/briefings", { signal });
+  },
+
+  runBriefing(type: "MORNING" | "CLOSING", force = false): Promise<BriefingView> {
+    return request<BriefingView>("/api/briefings/run", {
+      method: "POST",
+      body: { type, force },
+    });
+  },
+
+  ackBriefing(id: number): Promise<BriefingView> {
+    return request<BriefingView>(`/api/briefings/${id}/ack`, { method: "POST" });
+  },
+
+  listInbox(signal?: AbortSignal): Promise<InboxItem[]> {
+    return request<InboxItem[]>("/api/inbox", { signal });
+  },
+
+  createInboxItem(payload: CreateInboxItemRequest): Promise<InboxItem> {
+    return request<InboxItem>("/api/inbox", { method: "POST", body: payload });
+  },
+
+  ackInboxItem(id: number): Promise<InboxItem> {
+    return request<InboxItem>(`/api/inbox/${id}/ack`, { method: "POST" });
+  },
+
+  listBackups(signal?: AbortSignal): Promise<BackupHistoryItem[]> {
+    return request<BackupHistoryItem[]>("/api/backups", { signal });
+  },
+
+  listRoutines(signal?: AbortSignal): Promise<DailyRoutine[]> {
+    return request<DailyRoutine[]>("/api/routines", { signal });
+  },
+
+  listTodayRoutines(signal?: AbortSignal): Promise<TodayRoutinesResponse> {
+    return request<TodayRoutinesResponse>("/api/routines/today", { signal });
+  },
+
+  createRoutine(payload: SaveRoutineRequest): Promise<DailyRoutine> {
+    return request<DailyRoutine>("/api/routines", { method: "POST", body: payload });
+  },
+
+  deleteRoutine(id: number): Promise<void> {
+    return request<void>(`/api/routines/${id}`, { method: "DELETE", allowEmpty: true });
+  },
+
+  getGmailStatus(signal?: AbortSignal): Promise<GmailStatusSnapshot> {
+    return request<GmailStatusSnapshot>("/api/integrations/gmail/status", { signal });
+  },
+
+  runGmailTriage(maxResults?: number, query?: string): Promise<GmailTriageRunResult> {
+    return request<GmailTriageRunResult>("/api/integrations/gmail/triage", {
+      method: "POST",
+      body: { maxResults, query },
+    });
+  },
+
+  debate(payload: DebateRequest): Promise<DebateResponse> {
+    return request<DebateResponse>("/api/debate", { method: "POST", body: payload });
+  },
+
+  listOverrides(signal?: AbortSignal): Promise<OverrideItem[]> {
+    return request<OverrideItem[]>("/api/overrides", { signal });
+  },
+
+  createOverride(payload: CreateOverrideRequest): Promise<OverrideItem> {
+    return request<OverrideItem>("/api/overrides", { method: "POST", body: payload });
+  },
+
+  markOverrideFailed(id: number): Promise<OverrideItem> {
+    return request<OverrideItem>(`/api/overrides/${id}/failed`, { method: "POST" });
+  },
+
+  getObsidianStatus(signal?: AbortSignal): Promise<ObsidianCombinedStatus> {
+    return request<ObsidianCombinedStatus>("/api/obsidian/status", { signal });
+  },
+
+  searchObsidian(query: string, limit = 8, vault?: string): Promise<ObsidianCombinedSearchResult> {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    if (vault && vault.trim()) {
+      params.set("vault", vault.trim());
+    }
+    return request<ObsidianCombinedSearchResult>(`/api/obsidian/search?${params.toString()}`);
+  },
+
+  reindexObsidianAll(): Promise<ObsidianReindexResult> {
+    return request<ObsidianReindexResult>("/api/obsidian/reindex", { method: "POST" });
+  },
+
+  syncObsidianBrain(): Promise<ObsidianBrainSyncResult> {
+    return request<ObsidianBrainSyncResult>("/api/obsidian/sync-brain", { method: "POST" });
+  },
+
+  getRagStatus(signal?: AbortSignal): Promise<RagStatusSnapshot> {
+    return request<RagStatusSnapshot>("/api/rag/status", { signal });
+  },
+
+  reindexRag(): Promise<RagIndexResult> {
+    return request<RagIndexResult>("/api/rag/index", { method: "POST" });
+  },
+
+  searchRag(query: string, topK = 5): Promise<RagSearchResponse> {
+    return request<RagSearchResponse>(`/api/rag/search?q=${encodeURIComponent(query)}&topK=${topK}`);
+  },
+
+  listPreferences(signal?: AbortSignal): Promise<UserPreferenceItem[]> {
+    return request<UserPreferenceItem[]>("/api/preferences", { signal });
+  },
+
+  savePreference(payload: SavePreferenceRequest): Promise<UserPreferenceItem> {
+    return request<UserPreferenceItem>("/api/preferences", { method: "POST", body: payload });
+  },
+
+  togglePreference(id: number, active: boolean): Promise<UserPreferenceItem> {
+    return request<UserPreferenceItem>(`/api/preferences/${id}/active`, {
+      method: "PATCH",
+      body: { active },
+    });
+  },
+
+  deletePreference(id: number): Promise<void> {
+    return request<void>(`/api/preferences/${id}`, { method: "DELETE", allowEmpty: true });
+  },
+
+  listPersonas(signal?: AbortSignal): Promise<PersonaProfile[]> {
+    return request<PersonaProfile[]>("/api/personas", { signal });
+  },
+
+  updatePersona(slug: string, payload: UpdatePersonaProfileRequest): Promise<PersonaProfile> {
+    return request<PersonaProfile>(`/api/personas/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      body: payload,
+    });
+  },
+
+  resetPersona(slug: string): Promise<PersonaProfile> {
+    return request<PersonaProfile>(`/api/personas/${encodeURIComponent(slug)}/reset`, {
+      method: "POST",
     });
   },
 };

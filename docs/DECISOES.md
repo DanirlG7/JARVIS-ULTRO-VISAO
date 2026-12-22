@@ -390,3 +390,16 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - Rotas internas `/api/internal/**` permanecem estritamente protegidas por `X-API-Key` (`ApiKeyFilter`), tráfego público com cabeçalho `Tailscale-Funnel-Request` nunca recebe bypass automático (retorna `401`), e o hardening `404` uniforme para rotas inexistentes/bloqueadas (`/actuator`, `/.env`) permanece ativo.
      - Caso o usuário exponha o núcleo na Oracle (`docker-compose.cloud.yml`) ou ative Tailscale Funnel público, `HUD_AUTH_ENABLED` deve ser mantido como `true`.
 - **Motivo:** Eliminar atrito desnecessário de login com usuário e senha no uso pessoal exclusivamente local (`127.0.0.1:5173` -> `127.0.0.1:8080`) sem enfraquecer a arquitetura de segurança para cenários expostos (Funnel/Oracle) nem quebrar as rotas internas do worker.
+
+---
+
+### ADR-026: Módulos Inline por Persona e Proxy Local `/monitor` no `02-web-hud/` (Sprint 7)
+- **Data:** 22/12/2026
+- **Status:** Aprovado (solicitado pelo usuário em 22/12/2026)
+- **Decisão:**
+  1. **Substituição dos atalhos fixos de prompt por módulos funcionais por persona:**
+     - Em vez de preencher o *prompt* do chat com textos fixos ou abrir páginas laterais/gavetas externas, cada persona (`J.A.R.V.I.S.`, `U.L.T.R.O.N.` e `V.I.S.Ã.O.`) expõe seus módulos operacionais dedicados como chips abaixo da caixa de entrada e abre a ferramenta escolhida em um painel **inline centralizado no palco principal** (`ModuleShell` + `ModuleRouter`, com scroll interno preservando `100vh` sem barra vertical em `1440x820`).
+     - Mapeamento: `J.A.R.V.I.S.` (`Monitor do PC`, `Organizador de Arquivos`, `Radar de Urgências`, `Briefings & Inbox`, `Rotinas & Gmail`); `U.L.T.R.O.N.` (`FinOps & Cotas`, `Arena de Debate`, `Overrides & Cobranças`, `Fábrica de Código`); `V.I.S.Ã.O.` (`Vaults Obsidian`, `Busca RAG`, `Lições & Preferências`, `Perfis & Memória`).
+  2. **Proxy local `/monitor` e cliente tipado `monitorApi` sem alterar `jarvis-pc-monitor/` (`Regra 3`):**
+     - Adicionada rota `/monitor` em `02-web-hud/vite.config.ts` (`VITE_MONITOR_TARGET`, padrão `http://127.0.0.1:8765`) reutilizando remoção do header `origin` (`ADR-016`), acompanhada de `02-web-hud/src/api/monitor.ts` que extrai `<meta name="monitor-token">` de `/monitor/` sob demanda (renovando automaticamente em `401` ou queda de conexão) e trata estado offline via `MonitorOfflineError` sem dados fictícios.
+- **Motivo:** Transformar cada agente em um workspace operacional real direto na tela central do `RuixenMoonChat`, consumindo os endpoints já existentes do `01-cloud-core` e do `jarvis-pc-monitor` sem reintroduzir rotas paralelas ou alterar os serviços de backend/worker.

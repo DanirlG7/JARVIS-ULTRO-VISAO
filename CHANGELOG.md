@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.15.0] - 2026-12-22
+### Adicionado (Sprint 7 — Módulos Inline por Persona no `RuixenMoonChat` `sprint/7-frontend`, `ADR-026`)
+- **Módulos Funcionais por Agente (`02-web-hud/src/components/modules/` & `ruixen-moon-chat.tsx`):**
+  - Substituídos os chips fixos de preenchimento de *prompt* por chips dinâmicos da persona selecionada abaixo do compositor, abrindo módulos operacionais diretamente **inline no centro da tela** (`ModuleShell` com scroll interno e zero barra de rolagem vertical em `1440x820`, via `App.tsx`) sem disparar mensagens para `/api/ask` e fechando automaticamente ao trocar para uma persona incompatível ou iniciar conversa/envio.
+  - **`J.A.R.V.I.S.`:** `Monitor do PC` (`JarvisMonitorModule` com telemetria ao vivo CPU/GPU RX 6600, Edge/Hotspot, RAM, discos, planos de energia, alertas e encerramento seguro de processos opcionais via `jarvis-pc-monitor`), `Organizador de Arquivos` (`JarvisFilesModule` com descoberta automática da primeira raiz permitida em `WORKER_ALLOWED_ROOTS`, navegação, preview, atalho Windows Explorer e faxina `FILE_JANITOR` em simulação `dry_run=true` com segunda confirmação para quarentena real) e `JarvisOpsModules` (`Radar de Urgências`, `Briefings & Inbox` + Backups, `Rotinas & Gmail`).
+  - **`U.L.T.R.O.N.` (`UltronModules`):** `FinOps & Cotas`, `Arena de Debate`, `Overrides & Cobranças` e `Fábrica de Código` (`CODE_FACTORY` + relatórios).
+  - **`V.I.S.Ã.O.` (`VisaoModules`):** `Vaults Obsidian`, `Busca RAG`, `Lições & Preferências` e `Perfis & Memória`.
+- **Integrações & Proxy (`02-web-hud/vite.config.ts`, `.env.example`, `src/api/client.ts`, `src/api/monitor.ts`):**
+  - Adicionado proxy `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`, removendo `Origin`) e cliente tipado `monitorApi` com leitura automática de `<meta name="monitor-token">` e estado gracioso `MonitorOfflineError`.
+  - Expandido `hudApi` em `src/api/client.ts` para todos os endpoints REST do `01-cloud-core` usados pelos novos módulos.
+- **Verificação:** `02-web-hud` (**`8/8` testes Vitest**, `tsc -b && vite build` limpo em `4s` e inspeção visual ao vivo em `http://127.0.0.1:5173/` nas 3 personas + abertura direta do `Organizador de Arquivos` em `04-knowledge-base` com HTTP 200 OK).
+
 ## [0.14.6] - 2026-12-22
 ### Ajustado (Sprint 7 — Layout Centralizado de Partículas e Chat Abaixado `sprint/7-frontend`)
 - **Composição da Tela Hero (`02-web-hud/src/components/ui/ruixen-moon-chat.tsx`, `particle-sphere.tsx`, `moon-horizon.tsx`, `PersonaThemeContext.tsx`, `index.html`):**

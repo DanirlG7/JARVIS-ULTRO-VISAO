@@ -6,8 +6,8 @@ export function App() {
   return (
     <PersonaProvider>
       <AuthProvider>
-        <main className="flex min-h-screen w-full flex-col bg-black text-white">
-          <section className="flex w-full flex-1">
+        <main className="flex min-h-screen w-full flex-col bg-black text-white sm:h-screen sm:overflow-hidden">
+          <section className="flex min-h-0 w-full flex-1">
             <RuixenMoonChat />
           </section>
 
