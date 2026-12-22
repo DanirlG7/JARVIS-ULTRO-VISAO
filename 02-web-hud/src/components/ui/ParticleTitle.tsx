@@ -109,6 +109,11 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
       o.textAlign = "center";
       o.textBaseline = "middle";
       o.fillStyle = "#ffffff";
+      if (compact) {
+        o.lineWidth = 0.9;
+        o.strokeStyle = "#ffffff";
+        o.strokeText(text, w / 2, h / 2);
+      }
       o.fillText(text, w / 2, h / 2);
 
       const data = o.getImageData(0, 0, w, h).data;
@@ -144,7 +149,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
             ty: y,
             delay: (x / w) * 0.28 + rand() * 0.14,
             phase: rand() * Math.PI * 2,
-            size: compact ? 0.72 + rand() * 0.38 : 1.05 + rand() * 0.75,
+            size: compact ? 1.35 + rand() * 0.55 : 1.05 + rand() * 0.75,
             toneMix: rand(),
             highlightBias: rand() > 0.35 ? 0.55 + rand() * 0.45 : 0.25,
             offsetX: 0,
@@ -197,7 +202,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
         let y = d.sy + (d.ty - d.sy) * p - swirlArc * 0.35;
 
         // micro-vibração nanorrobô contínua, bem contida quando formado para manter nitidez
-        const jitterAmp = isSettled ? 0.42 : 0.85;
+        const jitterAmp = isSettled ? (compact ? 0.24 : 0.42) : 0.85;
         const jx = Math.sin(elapsed * 9 + d.phase * 7) * jitterAmp;
         const jy = Math.cos(elapsed * 11 + d.phase * 5) * jitterAmp;
 
@@ -232,7 +237,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
 
         const alpha = Math.min(
           0.98,
-          (isSettled ? 0.72 + waveGlow * 0.26 : 0.65) * globalAlpha
+          (isSettled ? (compact ? 0.88 : 0.72) + waveGlow * 0.26 : 0.65) * globalAlpha
         );
 
         const s = d.size * (1 + waveGlow * 0.25);
