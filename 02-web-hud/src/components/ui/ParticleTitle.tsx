@@ -1,46 +1,50 @@
 import React, { useEffect, useRef } from "react";
+import { lerpChannel, lerpRgb, seededRandom } from "@/components/ui/particle-utils";
 import { usePersona } from "@/context/PersonaThemeContext";
 
 interface ParticleTitleProps {
   text: string;
-  className?: string; // as mesmas classes do h1 atual
+  className?: string;
 }
 
-// folga do canvas em volta do título, para as partículas voarem
-const PAD_X = 120;
-const PAD_Y = 140;
+const PAD_X = 110;
+const PAD_Y = 90;
 
-// tempos em segundos (aumente para ficar mais lento)
-const REWIND = 1.2; // desfaz o nome anterior ao trocar de agente
-const FORM = 2.8; // partículas formam o nome
-const SOLIDIFY = 2.4; // viram metal líquido e endurecem
-const SHINE = 2.5; // passagem do brilho com o nome parado
-const SHINE_EVERY = 12; // intervalo entre um brilho e outro
+const REWIND = 0.75; // dispersa o nome anterior ao trocar de agente
+const FORM = 2.0; // enxame converge formando o novo título
+const WAVE_EVERY = 9; // onda sutil de energia atravessa as letras
 
-interface Dot {
+interface TitleDot {
   sx: number;
   sy: number;
   tx: number;
   ty: number;
   delay: number;
+  phase: number;
+  size: number;
+  toneMix: number;
+  highlightBias: number;
+  offsetX: number;
+  offsetY: number;
 }
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (v: number) => v * v * (3 - 2 * v);
+const easeOutCubic = (v: number) => 1 - Math.pow(1 - v, 3);
 
 export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = "" }) => {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const previousDots = useRef<Dot[]>([]);
+  const previousDots = useRef<TitleDot[]>([]);
   const { persona, theme } = usePersona();
-  const colorRef = useRef(theme.particleColors.highlight);
-  colorRef.current = theme.particleColors.highlight;
+  const targetColorsRef = useRef(theme.particleColors);
+  targetColorsRef.current = theme.particleColors;
 
   useEffect(() => {
     const title = titleRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!title || !canvas || !ctx) return;
+
     if (
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -48,36 +52,34 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
       return;
     }
 
-    const metal = document.createElement("canvas");
-    const m = metal.getContext("2d");
-    if (!m) return;
+    const initial = targetColorsRef.current;
+    const activePrimary: [number, number, number] = [...initial.primary];
+    const activeSecondary: [number, number, number] = [...initial.secondary];
+    const activeHighlight: [number, number, number] = [...initial.highlight];
 
-    let dots: Dot[] = [];
+    const pointer = {
+      x: -9999,
+      y: -9999,
+      active: false,
+    };
+
+    let dots: TitleDot[] = [];
     let w = 0;
     let h = 0;
     let dpr = 1;
     let raf = 0;
-    let timer = 0;
+    let start = 0;
+    let phase: "rewinding" | "forming" | "settled" = "forming";
     let cancelled = false;
     let formed = false;
-
-    const setFont = (c: CanvasRenderingContext2D) => {
-      const cs = getComputedStyle(title);
-      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if ("letterSpacing" in c && cs.letterSpacing !== "normal") {
-        (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing;
-      }
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-    };
 
     const build = () => {
       if (title.offsetWidth <= 0 || title.offsetHeight <= 0) return;
       w = title.offsetWidth + PAD_X * 2;
       h = title.offsetHeight + PAD_Y * 2;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = metal.width = w * dpr;
-      canvas.height = metal.height = h * dpr;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -87,130 +89,188 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
       off.height = h;
       const o = off.getContext("2d");
       if (!o) return;
-      setFont(o);
+
+      const cs = getComputedStyle(title);
+      o.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if ("letterSpacing" in o && cs.letterSpacing !== "normal") {
+        (o as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing;
+      }
+      o.textAlign = "center";
+      o.textBaseline = "middle";
       o.fillStyle = "#ffffff";
       o.fillText(text, w / 2, h / 2);
+
       const data = o.getImageData(0, 0, w, h).data;
+      const rand = seededRandom(20261221 + text.length * 97);
+      const clusters = Array.from({ length: 14 }, () => {
+        const a = rand() * Math.PI * 2;
+        const r = 0.65 + rand() * 0.45;
+        return {
+          x: w / 2 + Math.cos(a) * (w * 0.46) * r,
+          y: h / 2 + Math.sin(a) * (h * 0.46) * r,
+        };
+      });
 
       dots = [];
       for (let y = 0; y < h; y += 2) {
         for (let x = 0; x < w; x += 2) {
           if (data[(y * w + x) * 4 + 3] < 128) continue;
-          const angle = Math.random() * Math.PI * 2;
-          const dist = 0.7 + Math.random() * 0.3;
+          const cluster = clusters[Math.floor(rand() * clusters.length)];
+          const inSwarm = rand() < 0.72;
+          const angle = rand() * Math.PI * 2;
+          const dist = 0.55 + rand() * 0.45;
           dots.push({
-            sx: w / 2 + Math.cos(angle) * (w / 2) * dist,
-            sy: h / 2 + Math.sin(angle) * (h / 2) * dist,
+            sx: inSwarm
+              ? cluster.x + (rand() - 0.5) * 44
+              : w / 2 + Math.cos(angle) * (w * 0.48) * dist,
+            sy: inSwarm
+              ? cluster.y + (rand() - 0.5) * 32
+              : h / 2 + Math.sin(angle) * (h * 0.48) * dist,
             tx: x,
             ty: y,
-            delay: (x / w) * 0.3 + Math.random() * 0.1,
+            delay: (x / w) * 0.28 + rand() * 0.14,
+            phase: rand() * Math.PI * 2,
+            size: 1.05 + rand() * 0.75,
+            toneMix: rand(),
+            highlightBias: rand() > 0.35 ? 0.55 + rand() * 0.45 : 0.25,
+            offsetX: 0,
+            offsetY: 0,
           });
         }
       }
     };
 
-    const drawDots = (list: Dot[], progress: number, alpha: number) => {
-      const [r, g, b] = colorRef.current;
-      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-      ctx.globalAlpha = alpha;
-      for (const d of list) {
-        const p = ease(clamp((progress - d.delay) / 0.6));
-        ctx.fillRect(d.sx + (d.tx - d.sx) * p, d.sy + (d.ty - d.sy) * p, 1.6, 1.6);
-      }
-      ctx.globalAlpha = 1;
+    const handlePointerMove = (ev: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ev.clientX - rect.left;
+      pointer.y = ev.clientY - rect.top;
+      pointer.active =
+        pointer.x >= 0 && pointer.x <= w && pointer.y >= 0 && pointer.y <= h;
     };
 
-    // liquid: 1 = ondulando, 0 = sólido | shine: posição do brilho (0 a 1) ou -1
-    const drawMetal = (alpha: number, liquid: number, time: number, shine: number) => {
+    const handlePointerLeave = () => {
+      pointer.active = false;
+    };
+
+    const renderList = (
+      list: TitleDot[],
+      progress: number,
+      elapsed: number,
+      globalAlpha: number,
+      isSettled: boolean
+    ) => {
       if (w <= 0 || h <= 0) return;
-      const [r, g, b] = colorRef.current;
-      const size = parseFloat(getComputedStyle(title).fontSize) || 48;
 
-      m.setTransform(dpr, 0, 0, dpr, 0, 0);
-      m.globalCompositeOperation = "source-over";
-      m.clearRect(0, 0, w, h);
-      setFont(m);
+      const target = targetColorsRef.current;
+      lerpRgb(activePrimary, target.primary, 0.08);
+      lerpRgb(activeSecondary, target.secondary, 0.08);
+      lerpRgb(activeHighlight, target.highlight, 0.08);
 
-      // cromado: faixas claras e escuras, com um leve reflexo da cor do agente
-      const chrome = m.createLinearGradient(0, h / 2 - size / 2, 0, h / 2 + size / 2);
-      chrome.addColorStop(0, "#ffffff");
-      chrome.addColorStop(0.3, "#c9d1dc");
-      chrome.addColorStop(0.5, "#6b7585");
-      chrome.addColorStop(0.56, "#f4f7fb");
-      chrome.addColorStop(0.8, `rgb(${r}, ${g}, ${b})`);
-      chrome.addColorStop(1, "#e6eaf0");
-      m.fillStyle = chrome;
-      m.fillText(text, w / 2, h / 2);
+      // mesmo rastro suave e brilho aditivo da esfera de fundo
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = `rgba(0, 0, 0, ${isSettled ? 0.46 : 0.34})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "lighter";
 
-      if (shine >= 0) {
-        m.globalCompositeOperation = "source-atop";
-        const x = PAD_X - 80 + shine * (w - PAD_X * 2 + 160);
-        const light = m.createLinearGradient(x - 50, 0, x + 50, 30);
-        light.addColorStop(0, "rgba(255,255,255,0)");
-        light.addColorStop(0.5, "rgba(255,255,255,0.95)");
-        light.addColorStop(1, "rgba(255,255,255,0)");
-        m.fillStyle = light;
-        m.fillRect(0, 0, w, h);
+      const waveProgress = (elapsed % WAVE_EVERY) / 1.4;
+      const waveX = waveProgress <= 1 ? PAD_X - 40 + waveProgress * (w - PAD_X * 2 + 80) : -999;
+      const repelRadius = 54;
+
+      for (const d of list) {
+        const p = easeOutCubic(clamp((progress - d.delay) / 0.62));
+        const swirlArc = (1 - p) * Math.sin(p * Math.PI * 1.5 + d.phase) * 18;
+        let x = d.sx + (d.tx - d.sx) * p + swirlArc * 0.45;
+        let y = d.sy + (d.ty - d.sy) * p - swirlArc * 0.35;
+
+        // micro-vibração nanorrobô contínua, bem contida quando formado para manter nitidez
+        const jitterAmp = isSettled ? 0.42 : 0.85;
+        const jx = Math.sin(elapsed * 9 + d.phase * 7) * jitterAmp;
+        const jy = Math.cos(elapsed * 11 + d.phase * 5) * jitterAmp;
+
+        if (isSettled && pointer.active) {
+          const dx = x - pointer.x;
+          const dy = y - pointer.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > 0.5 && distSq < repelRadius * repelRadius) {
+            const dist = Math.sqrt(distSq);
+            const force = (1 - dist / repelRadius) * 14;
+            d.offsetX += (dx / dist) * force * 0.25;
+            d.offsetY += (dy / dist) * force * 0.25;
+          }
+        }
+
+        d.offsetX *= 0.84;
+        d.offsetY *= 0.84;
+        x += jx + d.offsetX;
+        y += jy + d.offsetY;
+
+        const waveGlow =
+          waveX > 0 ? Math.max(0, 1 - Math.abs(x - waveX) / 46) : 0;
+
+        let rCol = lerpChannel(activePrimary[0], activeSecondary[0], d.toneMix);
+        let gCol = lerpChannel(activePrimary[1], activeSecondary[1], d.toneMix);
+        let bCol = lerpChannel(activePrimary[2], activeSecondary[2], d.toneMix);
+
+        const hiMix = Math.min(1, d.highlightBias + waveGlow * 0.55);
+        rCol = lerpChannel(rCol, activeHighlight[0], hiMix);
+        gCol = lerpChannel(gCol, activeHighlight[1], hiMix);
+        bCol = lerpChannel(bCol, activeHighlight[2], hiMix);
+
+        const alpha = Math.min(
+          0.98,
+          (isSettled ? 0.72 + waveGlow * 0.26 : 0.65) * globalAlpha
+        );
+
+        const s = d.size * (1 + waveGlow * 0.25);
+        ctx.fillStyle = `rgba(${Math.round(rCol)}, ${Math.round(gCol)}, ${Math.round(bCol)}, ${alpha.toFixed(3)})`;
+        ctx.fillRect(x - s / 2, y - s / 2, s, s);
+
+        // cintilação em cruz igual aos nanorrobôs do fundo
+        if (
+          isSettled &&
+          d.highlightBias > 0.72 &&
+          Math.sin(elapsed * 4.5 + d.phase * 11) > 0.96
+        ) {
+          ctx.fillRect(x - s * 1.9, y - 0.25, s * 3.8, 0.5);
+          ctx.fillRect(x - 0.25, y - s * 1.9, 0.5, s * 3.8);
+        }
       }
-
-      // copia em fatias verticais para criar a ondulação líquida
-      ctx.globalAlpha = alpha;
-      const step = 2;
-      for (let x = 0; x < w; x += step) {
-        const sliceW = Math.min(step, w - x);
-        const dy = Math.sin(x * 0.07 + time * 4) * 5 * liquid;
-        ctx.drawImage(metal, x * dpr, 0, sliceW * dpr, h * dpr, x, dy, sliceW, h);
-      }
-      ctx.globalAlpha = 1;
     };
 
-    // roda uma animação uma única vez e para
-    const play = (seconds: number, draw: (t: number) => void, done: () => void) => {
-      let start = 0;
-      const frame = (now: number) => {
-        if (!start) start = now;
-        const t = Math.min(seconds, (now - start) / 1000);
-        ctx.clearRect(0, 0, w, h);
-        draw(t);
-        if (t < seconds) raf = requestAnimationFrame(frame);
-        else done();
-      };
-      raf = requestAnimationFrame(frame);
-    };
+    const tick = (now: number) => {
+      if (!start) start = now;
+      const elapsed = (now - start) / 1000;
 
-    // parado: só um brilho lento de vez em quando
-    const rest = () => {
-      timer = window.setTimeout(() => {
-        play(SHINE, (t) => drawMetal(1, 0, 0, t / SHINE), rest);
-      }, SHINE_EVERY * 1000);
-    };
-
-    const form = () => {
-      build();
-      play(
-        FORM + SOLIDIFY,
-        (t) => {
-          const s = clamp((t - FORM) / SOLIDIFY);
-          const fade = ease(clamp(s * 2));
-          if (fade < 1) drawDots(dots, t / FORM, 1 - fade);
-          if (s > 0) drawMetal(fade, 1 - ease(s), t, s);
-        },
-        () => {
+      if (phase === "rewinding") {
+        const t = clamp(elapsed / REWIND);
+        renderList(previousDots.current, 1 - t, elapsed, 1 - t * 0.45, false);
+        if (t >= 1) {
+          phase = "forming";
+          start = now;
+        }
+      } else if (phase === "forming") {
+        const t = clamp(elapsed / FORM);
+        renderList(dots, t, elapsed, Math.min(1, 0.35 + t * 0.65), false);
+        if (t >= 1) {
+          phase = "settled";
           formed = true;
           previousDots.current = dots;
-          drawMetal(1, 0, 0, -1);
-          rest();
         }
-      );
+      } else {
+        renderList(dots, 1, elapsed, 1, true);
+      }
+
+      raf = requestAnimationFrame(tick);
     };
 
     const handleResize = () => {
       cancelAnimationFrame(raf);
-      clearTimeout(timer);
       build();
+      phase = "settled";
       formed = true;
-      drawMetal(1, 0, 0, -1); // redimensionar não repete a animação
-      rest();
+      previousDots.current = dots;
+      start = performance.now();
+      raf = requestAnimationFrame(tick);
     };
 
     title.style.color = "transparent";
@@ -218,19 +278,21 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
     fontsReady.then(() => {
       if (cancelled) return;
-      window.addEventListener("resize", handleResize);
-      const old = previousDots.current;
-      if (!old.length) return form();
-      // trocou de agente: rebobina o nome anterior e forma o novo
       build();
-      play(REWIND, (t) => drawDots(old, 1 - t / REWIND, 1 - ease(t / REWIND) * 0.6), form);
+      window.addEventListener("resize", handleResize);
+      window.addEventListener("pointermove", handlePointerMove, { passive: true });
+      window.addEventListener("pointerleave", handlePointerLeave);
+      phase = previousDots.current.length ? "rewinding" : "forming";
+      start = 0;
+      raf = requestAnimationFrame(tick);
     });
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
-      clearTimeout(timer);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerleave", handlePointerLeave);
       if (formed) previousDots.current = dots;
       title.style.color = "";
     };

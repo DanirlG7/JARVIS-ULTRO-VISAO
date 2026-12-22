@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { type RgbTuple, usePersona } from "@/context/PersonaThemeContext";
+import { lerpChannel, lerpRgb, seededRandom } from "@/components/ui/particle-utils";
+import { usePersona } from "@/context/PersonaThemeContext";
 
 interface ParticleSphereProps {
   compact?: boolean;
@@ -21,14 +22,6 @@ interface SphereParticle {
 
 const DESKTOP_PARTICLE_COUNT = 3500;
 const MOBILE_PARTICLE_COUNT = 2000;
-
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
 
 function createParticles(count: number): SphereParticle[] {
   const rand = seededRandom(20261221);
@@ -70,16 +63,6 @@ function createParticles(count: number): SphereParticle[] {
   }
 
   return items;
-}
-
-function lerpChannel(from: number, to: number, factor: number): number {
-  return from + (to - from) * factor;
-}
-
-function lerpRgb(current: [number, number, number], target: RgbTuple, factor: number): void {
-  current[0] = lerpChannel(current[0], target[0], factor);
-  current[1] = lerpChannel(current[1], target[1], factor);
-  current[2] = lerpChannel(current[2], target[2], factor);
 }
 
 export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false }) => {

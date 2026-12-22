@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.5] - 2026-12-21
+### Otimizado (Sprint 7 — Título Unificado ao Enxame Nanorrobô `sprint/7-frontend`)
+- **Coesão Visual (`02-web-hud/src/components/ui/ParticleTitle.tsx`, `particle-sphere.tsx`, `particle-utils.ts`):**
+  - Unificado `ParticleTitle` ao mesmo material, paleta de 3 tons por persona, composição aditiva (`lighter`), rastro suave (`destination-out`), micro-vibração nanorrobô, cintilação metálica em cruz e interação com o cursor do `ParticleSphere`.
+  - Extraídos os utilitários compartilhados (`seededRandom`, `lerpChannel`, `lerpRgb`) para `02-web-hud/src/components/ui/particle-utils.ts`.
+- **Verificação:** `02-web-hud` (`6/6` testes Vitest, `tsc -b && vite build` e inspeção visual ao vivo em `http://127.0.0.1:5173/` com mouse sweep e troca nas 3 personas).
+
 ## [0.14.4] - 2026-12-21
 ### Otimizado (Sprint 7 — Título em Metal Líquido Cromado `ParticleTitle` `sprint/7-frontend`)
 - **Animação Cromada (`02-web-hud/src/components/ui/ParticleTitle.tsx` & `ruixen-moon-chat.tsx`):**
