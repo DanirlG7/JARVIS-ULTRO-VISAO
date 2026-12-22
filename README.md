@@ -7,7 +7,7 @@ Guia Mestre v5 — Assistente Pessoal Distribuído Multi-IA com Tríade de Perso
 ## 📌 Visão Geral
 Sistema de produtividade e orquestração pessoal distribuído em três camadas:
 1. **Núcleo Cloud 24/7 (`01-cloud-core/`):** Oracle Cloud Always Free (ARM, 2 OCPUs, 12 GB RAM) ou Plano B1 provisório no PC via Docker rodando Spring Boot 3, PostgreSQL com `pgvector`, Flyway e Caddy com HTTPS automático.
-2. **Clientes Nativos (Etapa 3):** App PC em segundo plano e App Celular consumindo diretamente as APIs REST do núcleo *(rota Web HUD / PWA / Vercel cancelada pela ADR-022)*.
+2. **Interface Conversacional (`02-web-hud/` — `ADR-024`) & Clientes Nativos (Etapa 3):** frontend local leve em Vite + React 18 + TypeScript + Tailwind CSS (base visual `RuixenMoonChat` em `127.0.0.1:5173`, sem Vercel) consumindo as APIs REST do núcleo, em paralelo ao futuro App PC em segundo plano e App Celular.
 3. **Nó Operário Local (`03-local-worker/`):** PC Windows 11 com AMD Radeon RX 6600 (8 GB VRAM), FastAPI, Ollama nativo para processamento em períodos ociosos e ponte/auto-sync bidirecional com Obsidian (`04-knowledge-base/`).
 
 A comunicação interna é 100% isolada via rede Mesh VPN **Tailscale**.
@@ -26,7 +26,8 @@ A comunicação interna é 100% isolada via rede Mesh VPN **Tailscale**.
 - [x] **Sprint 6 — Etapa 1: Módulo J.A.R.V.I.S. Completo (`sprint/6-jarvis-core`, `ADR-017`):** Flyway (`V1` baseline + `V2` + `V3` livre sem TRAEL), `persona_profiles`, `daily_routines`, `backup_history`, memória conversacional multi-turno + `PersonaContextBuilder` blindado e `BriefingService` sem corte de 6 linhas.
 - [x] **Sprint 6 — Etapas 2 & 2B (`sprint/6-autonomia-apis` / `ADR-018`, `ADR-019`, `ADR-020`):** `OpenAiCompatibleClient` (Groq + Whisper STT), Gmail *read-only* no Ollama local, autonomia segura (`WORKER_ALLOWED_ROOTS`, `/files/*`, `/shortcuts/run`, `CODE_FACTORY`, `RAG_INDEX`), `Flyway V4`/`V5`, `ControlledToolExecutor`, `UserPreferenceService`, Radar de urgência, tuning de RAM Plano B1, governador adaptativo, `scripts/modo-jogo.ps1` e `jarvis-pc-monitor/`.
 - [x] **Sprint 6 — Etapa 2C & Cancelamento da Web (`sprint/6-obsidian-brain`, `ADR-021`, `ADR-022`):** Vault `04-knowledge-base/` bidirecional com `ObsidianBridgeService`, auto-sync silencioso no worker (`ObsidianAutoSyncWatcher`), `scripts/setup-obsidian.ps1`, e **remoção integral de `02-web-hud/` e referências à Vercel (`ADR-022`)**.
-- [ ] **Próxima etapa — Etapa 3:** **App PC em segundo plano + App Celular** consumindo diretamente as APIs do `01-cloud-core` (e telemetria do `jarvis-pc-monitor/`).
+- [x] **Sprint 7 — Base do Frontend Conversacional (`sprint/7-frontend`, `ADR-024`):** retomada estritamente local do `02-web-hud/` (Vite + React 18 + Tailwind CSS, sem Vercel) com base `RuixenMoonChat`, Login JWT, barra lateral de conversas, painel de PC/cotas e suporte a modo `Local`/RAG/`CONFIRMATION_REQUIRED`.
+- [ ] **Próxima etapa — Expansão do Frontend + Etapa 3:** evoluir módulos sobre o `RuixenMoonChat` (Arena, Radar, Briefings, Obsidian) e clientes dedicados (App PC em 2º plano + App Celular).
 
 ---
 

@@ -355,3 +355,20 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
      - **Não** foram importadas nesta branch as alterações de Render Free, Neon (`-pooler`/Flyway `baseline-on-migrate: false`), `cron-job.org`, `ProblemDetails`, `WORKER_INBOUND_TOKEN`, `Dockerfile` ou `docker-compose.cloud.yml` da PR #1, nem foram alteradas rotas existentes em `03-local-worker/app/main.py`, `poller.py`, `resource_governor.py`, `SecurityConfig`, `UniformErrorHandler` ou `jarvis-pc-monitor/`.
      - A remoção da branch remota `feat/travas-render-neon` ou de clones externos fora do workspace (ex.: `D:\`, `Desktop`, `Documents`) permanece sob decisão explícita do usuário.
 - **Motivo:** Embutir a base determinística de extração e deduplicação de vagas de forma limpa, testável em paridade Java/Python e com risco zero de regressão nas funções existentes do J.A.R.V.I.S. (Plano B1, Obsidian, FinOps e Personas).
+
+---
+
+### ADR-024: Retomada Local do Frontend (`02-web-hud/`) em Vite + React + Tailwind com Base Visual Ruixen Moon Chat (Sprint 7)
+- **Data:** 21/12/2026
+- **Status:** Aprovado (decisão explícita do usuário em 21/12/2026)
+- **Decisão:**
+  1. **Reintrodução estritamente local do `02-web-hud/` (sem Vercel):**
+     - Em evolução à `ADR-022`, é reintroduzida a interface web leve em `02-web-hud/` usando **Vite + React 18 + TypeScript + Tailwind CSS** (SPA local em `127.0.0.1:5173` com proxy Vite removendo `Origin` para `http://127.0.0.1:8080`, preservando o modelo *same-origin* da `ADR-016`), **sem** reativar hospedagem na Vercel nem abrir CORS no `01-cloud-core`.
+  2. **Base visual Ruixen Moon Chat e escopo da entrega inicial:**
+     - O componente principal (`@/components/ui/ruixen-moon-chat`) adota fundo escuro `#000000`, horizonte lunar luminoso adaptativo por persona (`JARVIS`, `ULTRON`, `VISAO`), caixa de prompt flutuante com *textarea* auto-expansível, atalhos rápidos de prompt e integração incremental com as APIs do `01-cloud-core`:
+       - Autenticação JWT (`POST /api/auth/login`, `GET /api/auth/me`, `GET /api/health`) com estado gracioso de `Núcleo offline`;
+       - Barra lateral de conversas (`/api/conversations`, `/api/conversations/{id}/messages`, `/api/conversations/{id}/compress`) e painel compacto de status do PC local + cotas (`/api/quotas`);
+       - Chat `/api/ask` com seletor de persona e complexidade, toggle `Dado sensível (somente local)` *fail-closed* (`ADR-011`), toggle `RAG Obsidian`, gravação de voz (`POST /api/audio/transcribe` bloqueado quando `sensitive=true`) e cartões de confirmação humana `CONFIRMATION_REQUIRED` (`ADR-019` / `ADR-021`).
+  3. **Preservação de outros módulos (`Regra 3`):**
+     - `01-cloud-core/`, `03-local-worker/`, `jarvis-pc-monitor/`, `scripts/modo-jogo.ps1` e `docker-compose.*.yml` permanecem intactos; o frontend roda sob demanda localmente (`npm run dev` / `npm run preview`).
+- **Motivo:** Iniciar o novo frontend do ecossistema pela interface conversacional Ruixen Moon Chat de forma leve, local e extensível sem alterar o backend validado.

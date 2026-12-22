@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.0] - 2026-12-21
+### Adicionado (Sprint 7 — Base do Frontend Conversacional `sprint/7-frontend`, `ADR-024`)
+- **Frontend Local `02-web-hud/` (Vite 5 + React 18 + TypeScript + Tailwind CSS, sem Vercel):**
+  - Registrada `ADR-024` em [docs/DECISOES.md](docs/DECISOES.md) retomando o módulo `02-web-hud/` estritamente local (`127.0.0.1:5173`) com proxy Vite removendo `Origin` para `http://127.0.0.1:8080` (`ADR-016`) e alias `@/*`.
+  - Base visual **Ruixen Moon Chat** (`src/components/ui/ruixen-moon-chat.tsx` + `moon-horizon.tsx`): fundo `#000000`, horizonte lunar luminoso adaptativo por persona (`JARVIS`, `ULTRON`, `VISAO`), caixa de prompt flutuante auto-expansível, anexo local de arquivo texto, ditado por voz (`Whisper` bloqueado com modo `Local` ativo) e 2 fileiras de atalhos rápidos.
+  - Autenticação JWT (`src/pages/LoginPage.tsx` + `AuthContext.tsx`) com estado gracioso de `Núcleo offline`, barra lateral retrátil (`src/components/SidebarPanel.tsx`) exibindo conversas (`/api/conversations`) e status em tempo real do PC + cotas (`/api/quotas`), além de renderização de mensagens (`src/components/MessageList.tsx`) com suporte a `manual-handoff`, compressão de memória e cartões `CONFIRMATION_REQUIRED`.
+- **Verificação:** `02-web-hud` (`npm test` com **`6/6` testes Vitest** + `tsc -b && vite build`).
+
 ## [0.12.3] - 2026-12-13
 ### Otimizado / Adicionado (Desempenho Adaptativo B1 e Modo Jogo — `sprint/6-jarvis-brain-v5`, `ADR-020`)
 - **Memória e VM (`C:\Users\danie\.wslconfig`, `.wslconfig.template`, `docker-compose.pc.yml`, `application.yml`):**
