@@ -459,11 +459,15 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await user.click(screen.getByRole("button", { name: /Monitor do PC/i }));
 
     expect(await screen.findByText(/Estação térmica estável/i)).toBeInTheDocument();
-    expect(screen.getByText(/Discord/i)).toBeInTheDocument();
+    expect(screen.getByText(/Curva Holográfica Ao Vivo/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Filtro RAM & VRAM/i }));
+    expect(await screen.findByText(/Discord/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Sensores & Palco 3D/i }));
+    expect(await screen.findByText(/Placa-Mãe B450M/i)).toBeInTheDocument();
     expect(fetchSpy.mock.calls.some(([u]) => String(u).endsWith("/api/ask"))).toBe(false);
 
     monitorOnline = false;
-    await user.click(screen.getByRole("button", { name: /Atualizar Monitor de Hardware/i }));
+    await user.click(screen.getByRole("button", { name: /^Atualizar/i }));
     expect(await screen.findByText(/jarvis-pc-monitor não respondeu em 127\.0\.0\.1:8765/i)).toBeInTheDocument();
   });
 
@@ -552,8 +556,10 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(screen.queryByRole("heading", { name: /Organizador de Arquivos/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Arena de Debate/i }));
-    await user.type(screen.getByPlaceholderText(/Descreva a decisão técnica/i), "Separar modulos em pastas");
+    await user.type(screen.getByPlaceholderText(/Migrar backup/i), "Separar modulos em pastas");
     await user.click(screen.getByRole("button", { name: /Iniciar Debate/i }));
     expect(await screen.findByText(/Seguir modularizacao com code splitting\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Opção A \/\/ J\.A\.R\.V\.I\.S\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Opção B \/\/ U\.L\.T\.R\.O\.N\./i)).toBeInTheDocument();
   });
 });

@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.15.1] - 2026-12-22
+### Alterado (Sprint 7 — Restauração dos Designs Originais 3D & Cockpit nos Módulos Inline `sprint/7-frontend`)
+- **Design System & Componentes Compartilhados (`02-web-hud/index.html`, `src/index.css`, `src/context/PersonaThemeContext.tsx`, `src/components/cockpit/`):**
+  - Restauradas as 4 fontes originais (`Orbitron`, `Oxanium`, `Plus Jakarta Sans`, `JetBrains Mono`), tokens CSS por persona (`--primary` em `JARVIS`/`ULTRON`/`VISAO`, `--card`, `--content`, `--chart-1..6`), classes `.hud-heading`, `.hud-eyebrow`, `.hud-card-title`, `.tilt-surface`, `.flow-card`, `.gauge-arc`, `.storage-beam`, `.pulse-dot`, além dos componentes `HoloCube`, `GyroReactor` e `StatusPill`.
+- **`Monitor do PC` (`02-web-hud/src/components/modules/JarvisMonitorModule.tsx` & `monitorData.ts`):**
+  - Portado fielmente o HUD 3D de telemetria de `jarvis-pc-monitor/static/` (`GyroReactor`, 5 abas `HUD Geral 3D`, `Sensores & Palco 3D` com placa-mãe isométrica e 2 Flip Cards 3D, `Filtro RAM & VRAM`, `Vigia 3x/Dia` e `Mini Overlay 3D` flutuante), canvas 60fps `Curva Holográfica Ao Vivo`, equalizador de 12 threads, leitura por voz (`speechSynthesis`), presets `Repouso`/`Em Jogo`/`Estresse 100W`/`Alerta`, `Simulador de Carga` e aviso explícito quando `:8765` está offline (`PREVIEW · :8765 OFFLINE`).
+- **Módulos Cockpit (`JarvisFilesModule`, `JarvisOpsModules`, `UltronModules`, `VisaoModules` & `api/client.ts` / `api/monitor.ts`):**
+  - Portados integralmente os layouts, KPI strips e fluxos originais da Sprint 6 (`f26ddee` / `6ddecac~1`): gauge semicircular `TETO BURN RATE 80%` + Telemetria Telegram/Cotas em `FinOps & Cotas`, cards 3 colunas da `Arena de Debate`, `Briefings (06:30 / 22:30 Cuiabá) & Inbox`, `Rotina Fixa (Cuiabá)`, `Cérebro Conjunto // Obsidian & pgvector`, `Perfil Operacional & Cérebro` e `Organizador de Arquivos`.
+- **Verificação:** `02-web-hud` (**`8/8` testes Vitest**, `tsc -b && vite build` limpo em `3.59s`, e inspeção visual ao vivo em `http://127.0.0.1:5173/` em `1440x820` sem barra vertical e sem erros de console JS).
+
 ## [0.15.0] - 2026-12-22
 ### Adicionado (Sprint 7 — Módulos Inline por Persona no `RuixenMoonChat` `sprint/7-frontend`, `ADR-026`)
 - **Módulos Funcionais por Agente (`02-web-hud/src/components/modules/` & `ruixen-moon-chat.tsx`):**

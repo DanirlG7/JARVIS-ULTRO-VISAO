@@ -298,6 +298,15 @@ export interface TodayRoutinesResponse {
   routines: DailyRoutine[];
 }
 
+export interface TelegramStatusSnapshot {
+  enabled: boolean;
+  configured: boolean;
+  pollingEnabled: boolean;
+  pollingActive: boolean;
+  lastPollSuccessAt: string | null;
+  lastError: string | null;
+}
+
 export interface GmailStatusSnapshot {
   enabled: boolean;
   configured: boolean;
@@ -830,8 +839,16 @@ export const hudApi = {
     return request<DailyRoutine>("/api/routines", { method: "POST", body: payload });
   },
 
+  updateRoutine(id: number, payload: SaveRoutineRequest): Promise<DailyRoutine> {
+    return request<DailyRoutine>(`/api/routines/${id}`, { method: "PUT", body: payload });
+  },
+
   deleteRoutine(id: number): Promise<void> {
     return request<void>(`/api/routines/${id}`, { method: "DELETE", allowEmpty: true });
+  },
+
+  getTelegramStatus(signal?: AbortSignal): Promise<TelegramStatusSnapshot> {
+    return request<TelegramStatusSnapshot>("/api/integrations/telegram/status", { signal });
   },
 
   getGmailStatus(signal?: AbortSignal): Promise<GmailStatusSnapshot> {

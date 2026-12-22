@@ -1,222 +1,537 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import {
+  CalendarPlus,
+  Database,
+  ExternalLink,
+  FilePlus2,
+  FolderGit2,
+  Lock,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import {
+  type AccentTheme,
+  type ComplexityLevel,
   hudApi,
   type ObsidianCombinedSearchResult,
   type ObsidianCombinedStatus,
   type PersonaProfile,
-  type RagSearchResponse,
+  type RagChunkMatch,
   type RagStatusSnapshot,
+  type SarcasmLevel,
   type UserPreferenceItem,
+  type VerbosityLevel,
 } from "@/api/client";
-import { extractErrorMessage, MetricTile, ModuleShell } from "@/components/modules/ModuleShell";
-import { getModuleMeta } from "@/components/modules/moduleRegistry";
+import { StatusPill } from "@/components/cockpit/StatusPill";
+import { extractErrorMessage, ModuleShell } from "@/components/modules/ModuleShell";
 import { useAuth } from "@/context/AuthContext";
+import { usePersona } from "@/context/PersonaThemeContext";
 
 interface VisaoModuleProps {
   onClose: () => void;
 }
 
+const VAULT_FOLDERS = [
+  "00-Entrada-e-Diario",
+  "01-arquitetura",
+  "02-gestao-pcp",
+  "03-marketing",
+  "04-financas",
+  "05-Jarvis-Memoria",
+  "06-Projetos",
+];
+
+function splitCsv(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export const VisaoObsidianModule: React.FC<VisaoModuleProps> = ({ onClose }) => {
-  const meta = getModuleMeta("visao:obsidian");
   const { handleApiError } = useAuth();
+  const { theme } = usePersona();
 
   const [status, setStatus] = useState<ObsidianCombinedStatus | null>(null);
-  const [query, setQuery] = useState("");
-  const [searchRes, setSearchRes] = useState<ObsidianCombinedSearchResult | null>(null);
-  const [dailyNoteText, setDailyNoteText] = useState("");
-
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [vaultFilter, setVaultFilter] = useState("");
+  const [searchResult, setSearchResult] = useState<ObsidianCombinedSearchResult | null>(null);
+
+  const [dailyHeading, setDailyHeading] = useState("Captura Rápida HUD");
+  const [dailyContent, setDailyContent] = useState("");
+  const [dailyTags, setDailyTags] = useState("diario, jarvis");
+
+  const [noteFolder, setNoteFolder] = useState("06-Projetos");
+  const [noteFilename, setNoteFilename] = useState("");
+  const [noteMode, setNoteMode] = useState<"append" | "create_or_replace" | "upsert_section">("append");
+  const [noteContent, setNoteContent] = useState("");
+  const [noteTags, setNoteTags] = useState("projeto");
+  const [noteLinks, setNoteLinks] = useState("00-Painel-Cerebro");
+
+  const loadStatus = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       setStatus(await hudApi.getObsidianStatus());
     } catch (err) {
       handleApiError(err);
-      setError(extractErrorMessage(err, "Erro ao consultar vaults do Obsidian."));
+      setError(extractErrorMessage(err, "Erro ao carregar status do Obsidian."));
     } finally {
       setLoading(false);
     }
   }, [handleApiError]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadStatus();
+  }, [loadStatus]);
+
+  async function handleOpenInObsidian(targetPath: string) {
+    setBusyAction(`open:${targetPath}`);
+    setError(null);
+    try {
+      const res = await hudApi.runWorkerShortcut("OPEN_OBSIDIAN_NOTE", targetPath);
+      setNotice(`${res.detail}: ${res.target}`);
+    } catch (err) {
+      handleApiError(err);
+      setError(extractErrorMessage(err, "Falha ao abrir nota no Obsidian."));
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleReindexAll() {
+    setBusyAction("reindex");
+    setError(null);
+    try {
+      const res = await hudApi.reindexObsidianAll();
+      setNotice(`Indexação Obsidian (${res.mode}) enfileirada (#${res.taskId} · ${res.status}).`);
+    } catch (err) {
+      handleApiError(err);
+      setError(extractErrorMessage(err, "Falha ao enfileirar indexação."));
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSyncBrain() {
+    setBusyAction("sync-brain");
+    setError(null);
+    try {
+      const res = await hudApi.syncObsidianBrain();
+      setNotice(
+        `Cérebro sincronizado: ${res.preferencesExported} pref(s), ${res.compressedMemoriesExported} memória(s), ${res.projectReportsExported} relatório(s).`
+      );
+      await loadStatus();
+    } catch (err) {
+      handleApiError(err);
+      setError(extractErrorMessage(err, "Falha ao sincronizar memória."));
+    } finally {
+      setBusyAction(null);
+    }
+  }
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    if (!query.trim()) return;
-    setBusy(true);
+    if (!searchQuery.trim()) return;
+    setBusyAction("search");
     setError(null);
     try {
-      setSearchRes(await hudApi.searchObsidian(query.trim(), 8));
+      setSearchResult(await hudApi.searchObsidian(searchQuery.trim(), 8, vaultFilter || undefined));
     } catch (err) {
       handleApiError(err);
-      setError(extractErrorMessage(err, "Falha na busca híbrida do Obsidian."));
+      setError(extractErrorMessage(err, "Erro ao buscar nos vaults Obsidian."));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
-  async function handleAppendDaily(e: React.FormEvent) {
+  async function handleDailyAppend(e: React.FormEvent) {
     e.preventDefault();
-    if (!dailyNoteText.trim()) return;
-    setBusy(true);
+    if (!dailyContent.trim()) return;
+    setBusyAction("daily");
     setError(null);
     try {
       const res = await hudApi.appendObsidianDaily({
-        heading: "Captura HUD · V.I.S.Ã.O.",
-        content: dailyNoteText.trim(),
-        source: "hud-visao",
+        heading: dailyHeading.trim() || "Captura Rápida HUD",
+        content: dailyContent.trim(),
+        tags: splitCsv(dailyTags),
+        source: "hud-manual",
       });
-      setDailyNoteText("");
-      setNotice(`Salvo na Nota Diária: ${res.relativePath}`);
+      setDailyContent("");
+      setNotice(`Nota diária atualizada: ${res.relativePath}`);
+      await loadStatus();
     } catch (err) {
       handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao gravar na Nota Diária."));
+      setError(extractErrorMessage(err, "Falha ao registrar na Nota Diária."));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
-  async function handleSyncAction(kind: "reindex" | "brain") {
-    setBusy(true);
+  async function handleWriteNote(e: React.FormEvent) {
+    e.preventDefault();
+    if (!noteFilename.trim() || !noteContent.trim()) return;
+    setBusyAction("note");
     setError(null);
     try {
-      if (kind === "reindex") {
-        const res = await hudApi.reindexObsidianAll();
-        setNotice(`Reindexação ALL_VAULTS enfileirada (#${res.taskId} · ${res.status}).`);
-      } else {
-        const res = await hudApi.syncObsidianBrain();
-        setNotice(
-          `Sync Cérebro OK: ${res.preferencesExported} prefs, ${res.compressedMemoriesExported} memórias, ${res.projectReportsExported} relatórios.`
-        );
-      }
+      const res = await hudApi.writeObsidianNote({
+        folder: noteFolder,
+        filename: noteFilename.trim(),
+        title: noteFilename.trim().replace(/\.md$/i, ""),
+        content: noteContent.trim(),
+        tags: splitCsv(noteTags),
+        wikilinks: splitCsv(noteLinks),
+        mode: noteMode,
+        source: "hud-manual",
+      });
+      setNoteContent("");
+      setNotice(`Nota salva (${res.action}): ${res.relativePath}`);
+      await loadStatus();
     } catch (err) {
       handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao sincronizar Obsidian."));
+      setError(extractErrorMessage(err, "Falha ao salvar nota no Obsidian."));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
+
+  const writeRoot = status?.writeRoot || "";
+  const painelPath = writeRoot ? `${writeRoot.replace(/[/\\]+$/, "")}/00-Painel-Cerebro.md` : "";
 
   return (
     <ModuleShell
-      title={meta.title}
-      subtitle={meta.subtitle}
-      icon={meta.icon}
+      title="Cérebro Conjunto // Obsidian & pgvector"
+      subtitle={`Leitura multi-vault isolada no Ollama local (ADR-011) · escrita em ${writeRoot || "04-knowledge-base"}`}
+      eyebrow="V.I.S.Ã.O. // MEMÓRIA OBSIDIAN"
       loading={loading}
       error={error}
       notice={notice}
-      onRefresh={() => void load()}
+      onRefresh={() => void loadStatus()}
       onClose={onClose}
-    >
-      {status && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className={status.workerOnline ? "text-emerald-300" : "text-amber-300"}>
-              Worker: {status.workerOnline ? status.workerState : "OFFLINE"}
-            </span>
-            {status.vaults.map((v) => (
-              <span key={v.path} className="rounded bg-black/40 px-2 py-0.5 text-neutral-300">
-                {v.name}: {v.noteCount} notas
-              </span>
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
+      headerExtra={
+        <div className="flex flex-wrap items-center gap-1.5">
+          {painelPath && (
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void handleSyncAction("reindex")}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1 text-[11px] text-amber-200 disabled:opacity-50"
+              disabled={busyAction !== null}
+              onClick={() => void handleOpenInObsidian(painelPath)}
+              className="font-hud inline-flex items-center gap-1 rounded-xl border border-[var(--primary)]/50 bg-[var(--primary)]/12 px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)]"
             >
-              <RefreshCw className="h-3 w-3" />
-              Reindexar Vaults
+              <ExternalLink className="h-3.5 w-3.5" />
+              Abrir no Obsidian
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleSyncAction("brain")}
-              className="rounded-lg border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] text-neutral-200 disabled:opacity-50"
-            >
-              Sync Cérebro
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleSyncBrain()}
+            className="font-hud inline-flex items-center gap-1 rounded-xl border border-[var(--success)]/50 bg-[var(--success)]/12 px-2.5 py-1.5 text-xs font-semibold text-[var(--success)]"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Sincronizar Memória
+          </button>
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleReindexAll()}
+            className={`font-hud inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${theme.buttonBg}`}
+          >
+            <Database className="h-3.5 w-3.5" />
+            Reindexar Vaults
+          </button>
         </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar notas nos vaults..."
-            className="flex-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
-          />
-          <button
-            type="submit"
-            disabled={busy || !query.trim()}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs text-amber-200 disabled:opacity-50"
+      }
+    >
+      {/* KPI Strip idêntica à Sprint 6 */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
+            Ponte Obsidian Worker
+          </div>
+          <div
+            className={`font-display mt-1 text-xl font-extrabold ${
+              status?.workerOnline ? "text-[var(--success)]" : "text-[var(--warning)]"
+            }`}
           >
-            <Search className="h-3.5 w-3.5" />
-            Buscar
-          </button>
-        </form>
+            {status?.workerOnline ? status.workerState : status?.workerState || "OFFLINE"}
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-[var(--muted-foreground)]">
+            {status?.vaults.length ?? 0} vault(s) autorizado(s)
+          </p>
+        </div>
 
-        <form onSubmit={handleAppendDaily} className="flex gap-2">
-          <input
-            type="text"
-            value={dailyNoteText}
-            onChange={(e) => setDailyNoteText(e.target.value)}
-            placeholder="Anotação rápida na Nota Diária..."
-            className="flex-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
-          />
-          <button
-            type="submit"
-            disabled={busy || !dailyNoteText.trim()}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs text-neutral-200 disabled:opacity-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Anotar
-          </button>
-        </form>
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
+            Chunks Vetoriais
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold tabular-nums text-[var(--primary)]">
+            {status?.rag.totalChunks ?? 0}
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-[var(--muted-foreground)]">
+            {status?.rag.postgresVectorEnabled ? "pgvector HNSW" : "H2/Lexical"}
+          </p>
+        </div>
+
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
+            Notas Indexadas
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold tabular-nums">
+            {status?.rag.distinctFiles ?? 0}
+          </div>
+          <p className="mt-1 truncate font-mono text-[11px] text-[var(--muted-foreground)]">
+            {status?.rag.pillars.length ?? 0} pilar(es) ativo(s)
+          </p>
+        </div>
+
+        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
+            Vault Principal Escrita
+          </div>
+          <div className="mt-1 truncate font-mono text-xs font-bold text-[var(--foreground)]">
+            {writeRoot || "Não configurado"}
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-[var(--muted-foreground)]">Fora do OneDrive · .gitignore ativo</p>
+        </div>
       </div>
 
-      {searchRes && (
-        <div className="space-y-1.5">
-          <div className="text-[11px] text-neutral-400">
-            {searchRes.liveMatches.length} nota(s) ao vivo · {searchRes.semanticMatches.length} chunk(s) semânticos
+      {/* Vaults Conectados */}
+      {status && status.vaults.length > 0 && (
+        <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+            <h3 className="hud-card-title flex items-center gap-2">
+              <FolderGit2 className="h-4 w-4 text-[var(--warning)]" />
+              Vaults Conectados (`OBSIDIAN_VAULT_PATHS` / `WORKER_ALLOWED_ROOTS`)
+            </h3>
+            <span className="font-mono text-[11px] text-[var(--muted-foreground)]">{status.vaults.length} conectado(s)</span>
           </div>
-          {searchRes.liveMatches.slice(0, 5).map((m) => (
-            <div key={m.fullPath} className="rounded-xl border border-white/10 bg-black/40 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-amber-200">{m.title}</span>
-                <span className="font-mono text-[10px] text-neutral-400">{m.vault}</span>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+            {status.vaults.map((v) => (
+              <div key={v.path} className="flow-card rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-xs font-bold text-[var(--foreground)]">{v.name}</span>
+                  <div className="flex items-center gap-1">
+                    {v.isWriteRoot && <StatusPill label="ESCRITA" tone="emerald" />}
+                    <StatusPill label={`${v.noteCount} notas`} tone="cyan" />
+                  </div>
+                </div>
+                <p className="mt-1.5 truncate font-mono text-[10px] text-[var(--muted-foreground)]">{v.path}</p>
               </div>
-              <p className="mt-1 line-clamp-2 text-[11px] text-neutral-300">{m.snippet}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </section>
       )}
+
+      {/* Busca Unificada */}
+      <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+          <h3 className="hud-card-title">Busca Unificada no Cérebro Conjunto</h3>
+          <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+            Notas ao vivo + similaridade vetorial `nomic-embed-text`
+          </span>
+        </div>
+
+        <form onSubmit={handleSearch} className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar notas, #tags, [[wikilinks]] ou conceitos..."
+            className={`min-w-[220px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
+          />
+          {status && status.vaults.length > 1 && (
+            <select
+              value={vaultFilter}
+              onChange={(e) => setVaultFilter(e.target.value)}
+              className="rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-2 font-mono text-xs text-[var(--foreground)]"
+            >
+              <option value="">Todos os vaults</option>
+              {status.vaults.map((v) => (
+                <option key={v.path} value={v.name}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="submit"
+            disabled={busyAction !== null || !searchQuery.trim()}
+            className={`font-hud inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${theme.buttonBg}`}
+          >
+            <Search className="h-3.5 w-3.5" />
+            Pesquisar
+          </button>
+        </form>
+
+        {searchResult && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              <div className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                Notas no Disco ({searchResult.liveMatches.length})
+              </div>
+              {searchResult.liveMatches.map((m) => (
+                <div key={m.fullPath} className="flow-card rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--foreground)]">{m.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenInObsidian(m.fullPath)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--primary)]/40 bg-[var(--card)] px-2 py-0.5 font-mono text-[10px] text-[var(--primary)]"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Abrir
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11.5px] text-[var(--foreground)]/90">{m.snippet}</p>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <div className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                RAG Semântico ({searchResult.semanticMatches.length})
+              </div>
+              {searchResult.semanticMatches.map((m) => (
+                <div key={`${m.id}-${m.chunkIndex}`} className="flow-card rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3 text-xs">
+                  <div className="flex justify-between font-mono text-[10px] text-[var(--warning)]">
+                    <span>
+                      [{m.pillar}] {m.filePath}
+                    </span>
+                    <span>sim={m.similarity.toFixed(2)}</span>
+                  </div>
+                  <p className="mt-1 text-[11.5px] text-[var(--foreground)]">{m.contentChunk}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Nota Diária + Nova Nota */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <form onSubmit={handleDailyAppend} className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <h3 className="hud-card-title flex items-center gap-2">
+            <CalendarPlus className="h-4 w-4 text-[var(--success)]" />
+            Captura na Nota Diária (`00-Entrada-e-Diario`)
+          </h3>
+          <input
+            type="text"
+            value={dailyHeading}
+            onChange={(e) => setDailyHeading(e.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+          />
+          <textarea
+            rows={3}
+            placeholder="Ideia, tarefa, insight ou registro de hoje..."
+            value={dailyContent}
+            onChange={(e) => setDailyContent(e.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-2 text-xs text-[var(--foreground)]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={dailyTags}
+              onChange={(e) => setDailyTags(e.target.value)}
+              className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            />
+            <button
+              type="submit"
+              disabled={busyAction !== null || !dailyContent.trim()}
+              className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--success)]/50 bg-[var(--success)]/15 px-4 py-1.5 text-xs font-semibold text-[var(--success)]"
+            >
+              <CalendarPlus className="h-3.5 w-3.5" />
+              Adicionar ao Diário
+            </button>
+          </div>
+        </form>
+
+        <form onSubmit={handleWriteNote} className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <h3 className="hud-card-title flex items-center gap-2">
+            <FilePlus2 className="h-4 w-4 text-[var(--primary)]" />
+            Criar ou Atualizar Nota no Vault
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <select
+              value={noteFolder}
+              onChange={(e) => setNoteFolder(e.target.value)}
+              className="rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            >
+              {VAULT_FOLDERS.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              placeholder="ex: Plano-Estudos.md"
+              value={noteFilename}
+              onChange={(e) => setNoteFilename(e.target.value)}
+              className="rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            />
+            <select
+              value={noteMode}
+              onChange={(e) => setNoteMode(e.target.value as typeof noteMode)}
+              className="rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            >
+              <option value="append">Anexar (append)</option>
+              <option value="create_or_replace">Criar / Substituir</option>
+              <option value="upsert_section">Atualizar Seção</option>
+            </select>
+          </div>
+          <textarea
+            rows={2}
+            placeholder="Conteúdo Markdown (use #tags e [[wikilinks]])..."
+            value={noteContent}
+            onChange={(e) => setNoteContent(e.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-2 text-xs text-[var(--foreground)]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              placeholder="Tags"
+              value={noteTags}
+              onChange={(e) => setNoteTags(e.target.value)}
+              className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            />
+            <input
+              type="text"
+              placeholder="Wikilinks"
+              value={noteLinks}
+              onChange={(e) => setNoteLinks(e.target.value)}
+              className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            />
+            <button
+              type="submit"
+              disabled={busyAction !== null || !noteFilename.trim() || !noteContent.trim()}
+              className={`font-hud inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold ${theme.buttonBg}`}
+            >
+              <FilePlus2 className="h-3.5 w-3.5" />
+              Gravar Nota
+            </button>
+          </div>
+        </form>
+      </section>
     </ModuleShell>
   );
 };
 
 export const VisaoRagModule: React.FC<VisaoModuleProps> = ({ onClose }) => {
-  const meta = getModuleMeta("visao:rag");
   const { handleApiError } = useAuth();
-
-  const [status, setStatus] = useState<RagStatusSnapshot | null>(null);
-  const [query, setQuery] = useState("");
-  const [res, setRes] = useState<RagSearchResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [ragStatus, setRagStatus] = useState<RagStatusSnapshot | null>(null);
+  const [ragQuery, setRagQuery] = useState("");
+  const [ragMatches, setRagMatches] = useState<RagChunkMatch[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -224,10 +539,10 @@ export const VisaoRagModule: React.FC<VisaoModuleProps> = ({ onClose }) => {
     setLoading(true);
     setError(null);
     try {
-      setStatus(await hudApi.getRagStatus());
+      setRagStatus(await hudApi.getRagStatus());
     } catch (err) {
       handleApiError(err);
-      setError(extractErrorMessage(err, "Erro ao consultar status do índice RAG."));
+      setError(extractErrorMessage(err, "Erro ao consultar base RAG."));
     } finally {
       setLoading(false);
     }
@@ -237,132 +552,128 @@ export const VisaoRagModule: React.FC<VisaoModuleProps> = ({ onClose }) => {
     void load();
   }, [load]);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setRes(await hudApi.searchRag(query.trim(), 6));
-    } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Falha na consulta RAG."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleReindex() {
-    setBusy(true);
-    setError(null);
-    try {
-      const idx = await hudApi.reindexRag();
-      setNotice(
-        `Indexação (${idx.mode}): ${idx.scannedFiles} arquivos, ${idx.indexedChunks} novos chunks, ${idx.skippedUnchangedChunks} inalterados.`
-      );
-      await load();
-    } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao reindexar RAG."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <ModuleShell
-      title={meta.title}
-      subtitle={meta.subtitle}
-      icon={meta.icon}
+      title="Base RAG `pgvector` (`04-knowledge-base`)"
+      subtitle="Consulta semântica local sobre os chunks indexados com fallback lexical."
+      eyebrow="V.I.S.Ã.O. // BUSCA SEMÂNTICA RAG"
       loading={loading}
       error={error}
       notice={notice}
       onRefresh={() => void load()}
       onClose={onClose}
+      headerExtra={
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const res = await hudApi.reindexRag();
+              setNotice(`RAG indexado (${res.mode}): ${res.indexedChunks} novos chunks, ${res.skippedUnchangedChunks} inalterados.`);
+              await load();
+            } catch (err) {
+              handleApiError(err);
+              setError(extractErrorMessage(err, "Erro ao indexar RAG."));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="font-hud inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--warning)] hover:text-[var(--warning)]"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+          Reindexar Base
+        </button>
+      }
     >
-      {status && (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <MetricTile label="Chunks indexados" value={String(status.totalChunks)} />
-          <MetricTile label="Arquivos distintos" value={String(status.distinctFiles)} />
-          <MetricTile
-            label="pgvector"
-            value={status.postgresVectorEnabled ? "ATIVO" : "FALLBACK"}
-            tone={status.postgresVectorEnabled ? "good" : "warn"}
-          />
-          <div className="flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] p-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleReindex()}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs text-amber-200 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-              Reindexar KB
-            </button>
+      {ragStatus && (
+        <div className="grid grid-cols-3 gap-3">
+          <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <div className="font-hud text-[10px] uppercase text-[var(--muted-foreground)]">Chunks</div>
+            <div className="font-display mt-1 text-2xl font-bold text-[var(--primary)]">{ragStatus.totalChunks}</div>
+          </div>
+          <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <div className="font-hud text-[10px] uppercase text-[var(--muted-foreground)]">Arquivos</div>
+            <div className="font-display mt-1 text-2xl font-bold text-[var(--foreground)]">{ragStatus.distinctFiles}</div>
+          </div>
+          <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <div className="font-hud text-[10px] uppercase text-[var(--muted-foreground)]">Backend</div>
+            <div className="mt-1 truncate font-mono text-sm font-bold text-[var(--success)]">
+              {ragStatus.postgresVectorEnabled ? "pgvector HNSW" : "H2/Fallback"}
+            </div>
           </div>
         </div>
       )}
 
-      <form onSubmit={handleSearch} className="flex gap-2">
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!ragQuery.trim()) return;
+          setBusy(true);
+          try {
+            const res = await hudApi.searchRag(ragQuery.trim(), 6);
+            setRagMatches(res.matches);
+          } catch (err) {
+            handleApiError(err);
+            setError(extractErrorMessage(err, "Erro ao buscar no RAG."));
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="flex gap-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"
+      >
         <input
           type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Consultar conhecimento indexado no RAG..."
-          className="flex-1 rounded-lg border border-white/10 bg-black/50 px-3 py-1.5 text-xs text-white"
+          placeholder="Buscar conhecimento em 04-knowledge-base..."
+          value={ragQuery}
+          onChange={(e) => setRagQuery(e.target.value)}
+          className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-2 text-xs text-[var(--foreground)] focus:border-[var(--warning)] focus:outline-none"
         />
         <button
           type="submit"
-          disabled={busy || !query.trim()}
-          className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs text-amber-200 disabled:opacity-50"
+          disabled={busy || !ragQuery.trim()}
+          className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/15 px-4 py-2 text-xs font-semibold text-[var(--warning)]"
         >
           <Search className="h-3.5 w-3.5" />
-          Consultar
+          Buscar
         </button>
       </form>
 
-      {res && (
-        <div className="space-y-1.5">
-          {res.matches.length === 0 ? (
-            <p className="text-[11px] text-neutral-400">Nenhum fragmento correspondente encontrado.</p>
-          ) : (
-            res.matches.map((m) => (
-              <div key={m.id} className="rounded-xl border border-white/10 bg-black/40 p-2.5">
-                <div className="flex items-center justify-between gap-2 text-[10px]">
-                  <span className="font-mono text-amber-200">
-                    [{m.pillar}] {m.filePath} #{m.chunkIndex}
-                  </span>
-                  <span className="font-mono text-neutral-400">{(m.similarity * 100).toFixed(0)}%</span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-neutral-200">
-                  {m.contentChunk}
-                </p>
+      {ragMatches.length > 0 && (
+        <ul className="space-y-2">
+          {ragMatches.map((m) => (
+            <li key={`${m.id}-${m.chunkIndex}`} className="flow-card rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 text-xs">
+              <div className="flex items-center justify-between font-mono text-[10px] text-[var(--warning)]">
+                <span>
+                  [{m.pillar}] {m.filePath}#{m.chunkIndex}
+                </span>
+                <span>sim={m.similarity.toFixed(2)}</span>
               </div>
-            ))
-          )}
-        </div>
+              <p className="mt-1.5 whitespace-pre-wrap text-[var(--foreground)]">{m.contentChunk}</p>
+            </li>
+          ))}
+        </ul>
       )}
     </ModuleShell>
   );
 };
 
 export const VisaoPreferencesModule: React.FC<VisaoModuleProps> = ({ onClose }) => {
-  const meta = getModuleMeta("visao:preferences");
   const { handleApiError } = useAuth();
-
-  const [prefs, setPrefs] = useState<UserPreferenceItem[]>([]);
-  const [prefKey, setPrefKey] = useState("");
-  const [prefValue, setPrefValue] = useState("");
-  const [category, setCategory] = useState("ESTILO");
+  const { theme } = usePersona();
+  const [preferences, setPreferences] = useState<UserPreferenceItem[]>([]);
+  const [newPrefKey, setNewPrefKey] = useState("");
+  const [newPrefCategory, setNewPrefCategory] = useState("OPERACIONAL");
+  const [newPrefValue, setNewPrefValue] = useState("");
+  const [newPrefSensitive, setNewPrefSensitive] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setPrefs(await hudApi.listPreferences());
+      setPreferences(await hudApi.listPreferences());
     } catch (err) {
       handleApiError(err);
       setError(extractErrorMessage(err, "Erro ao carregar preferências."));
@@ -375,318 +686,451 @@ export const VisaoPreferencesModule: React.FC<VisaoModuleProps> = ({ onClose }) 
     void load();
   }, [load]);
 
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    if (!prefKey.trim() || !prefValue.trim()) return;
-    setBusy(true);
-    try {
-      await hudApi.savePreference({
-        prefKey: prefKey.trim(),
-        category,
-        prefValue: prefValue.trim(),
-        source: "MANUAL",
-        active: true,
-      });
-      setPrefKey("");
-      setPrefValue("");
-      await load();
-    } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao salvar preferência."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleToggle(item: UserPreferenceItem) {
-    setBusy(true);
-    try {
-      await hudApi.togglePreference(item.id, !item.active);
-      await load();
-    } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao alternar preferência."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleDelete(id: number) {
-    setBusy(true);
-    try {
-      await hudApi.deletePreference(id);
-      await load();
-    } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao remover preferência."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <ModuleShell
-      title={meta.title}
-      subtitle={meta.subtitle}
-      icon={meta.icon}
+      title="Aprendizado Contínuo (`user_preferences`)"
+      subtitle="Lições aprendidas e diretrizes explícitas injetadas no contexto isolado."
+      eyebrow="V.I.S.Ã.O. // PREFERÊNCIAS & REFORÇO"
       loading={loading}
       error={error}
       onRefresh={() => void load()}
       onClose={onClose}
+      badge={<StatusPill label={`${preferences.length} regra(s)`} tone="amber" />}
     >
-      <form onSubmit={handleAdd} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-        <input
-          type="text"
-          value={prefKey}
-          onChange={(e) => setPrefKey(e.target.value)}
-          placeholder="Chave (ex: idioma_respostas)"
-          className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
-        />
-        <input
-          type="text"
-          value={prefValue}
-          onChange={(e) => setPrefValue(e.target.value)}
-          placeholder="Valor / regra aprendida"
-          className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white sm:col-span-2"
-        />
-        <div className="flex gap-1.5">
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!newPrefKey.trim() || !newPrefValue.trim()) return;
+          setError(null);
+          try {
+            await hudApi.savePreference({
+              prefKey: newPrefKey.trim(),
+              category: newPrefCategory.trim() || "OPERACIONAL",
+              prefValue: newPrefValue.trim(),
+              source: "MANUAL",
+              sensitive: newPrefSensitive,
+            });
+            setNewPrefKey("");
+            setNewPrefValue("");
+            await load();
+          } catch (err) {
+            handleApiError(err);
+            setError(extractErrorMessage(err, "Erro ao salvar preferência."));
+          }
+        }}
+        className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"
+      >
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <input
             type="text"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-20 rounded-lg border border-white/10 bg-black/50 px-2 py-1.5 text-xs text-white"
+            placeholder="ex: horario_foco"
+            value={newPrefKey}
+            onChange={(e) => setNewPrefKey(e.target.value)}
+            className="rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
           />
+          <input
+            type="text"
+            placeholder="ESTILO | OPERACIONAL"
+            value={newPrefCategory}
+            onChange={(e) => setNewPrefCategory(e.target.value)}
+            className="rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+          />
+        </div>
+        <input
+          type="text"
+          placeholder="Prefere alertas de prazo pela manhã e respostas diretas"
+          value={newPrefValue}
+          onChange={(e) => setNewPrefValue(e.target.value)}
+          className="w-full rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
+            <input
+              type="checkbox"
+              checked={newPrefSensitive}
+              onChange={(e) => setNewPrefSensitive(e.target.checked)}
+              className="accent-[var(--success)]"
+            />
+            <span>Sensível (somente local)</span>
+          </label>
           <button
             type="submit"
-            disabled={busy || !prefKey.trim() || !prefValue.trim()}
-            className="flex-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1.5 text-xs text-amber-200 disabled:opacity-50"
+            className={`font-hud inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold ${theme.buttonBg}`}
           >
-            Salvar
+            <Plus className="h-3.5 w-3.5" />
+            Salvar Preferência
           </button>
         </div>
       </form>
 
-      <div className="space-y-1.5">
-        {prefs.map((item) => (
-          <div
-            key={item.id}
-            className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2"
+      <ul className="space-y-2">
+        {preferences.map((pref) => (
+          <li
+            key={pref.id}
+            className="flow-card flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3 text-xs"
           >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-amber-200">{item.prefKey}</span>
-                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-neutral-300">{item.source}</span>
-                <span className="text-[10px] text-neutral-400">conf {(item.confidence * 100).toFixed(0)}%</span>
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[var(--muted-foreground)]">
+                <span className="font-bold text-[var(--foreground)]">{pref.prefKey}</span>
+                <span>[{pref.category}]</span>
+                <span>{pref.source}</span>
+                <span>conf={pref.confidence.toFixed(2)}</span>
+                <span>x{pref.reinforcementCount}</span>
+                {pref.sensitive && <StatusPill label="SENSITIVE" tone="amber" />}
               </div>
-              <p className="mt-0.5 truncate text-[11px] text-neutral-200">{item.prefValue}</p>
+              <p className={pref.active ? "text-[var(--foreground)]" : "line-through text-[var(--muted-foreground)]"}>
+                {pref.prefValue}
+              </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void handleToggle(item)}
-                className={`rounded-md border px-2 py-0.5 text-[10px] ${
-                  item.active
-                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
-                    : "border-white/15 text-neutral-400"
-                }`}
+                onClick={async () => {
+                  await hudApi.togglePreference(pref.id, !pref.active);
+                  await load();
+                }}
+                className="font-hud rounded-lg border border-[var(--border)] bg-[var(--content)] px-2.5 py-1 text-[10px] font-semibold"
               >
-                {item.active ? "Ativa" : "Inativa"}
+                {pref.active ? "Ativa" : "Inativa"}
               </button>
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void handleDelete(item.id)}
-                aria-label={`Remover ${item.prefKey}`}
-                className="text-neutral-500 hover:text-red-300"
+                onClick={async () => {
+                  await hudApi.deletePreference(pref.id);
+                  await load();
+                }}
+                aria-label={`Excluir preferencia ${pref.prefKey}`}
+                className="rounded-lg border border-[var(--error)]/35 p-1 text-[var(--error)] hover:bg-[var(--error)]/15"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </ModuleShell>
   );
 };
 
 export const VisaoProfilesModule: React.FC<VisaoModuleProps> = ({ onClose }) => {
-  const meta = getModuleMeta("visao:profiles");
   const { handleApiError } = useAuth();
+  const { theme } = usePersona();
 
   const [profiles, setProfiles] = useState<PersonaProfile[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string>("");
-  const [draft, setDraft] = useState<PersonaProfile | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState("jarvis");
+  const [displayName, setDisplayName] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [accentTheme, setAccentTheme] = useState<AccentTheme>("CYAN");
+  const [systemPrompt, setSystemPrompt] = useState("");
+  const [temperature, setTemperature] = useState(0.3);
+  const [maxOutputTokens, setMaxOutputTokens] = useState(1024);
+  const [defaultComplexity, setDefaultComplexity] = useState<ComplexityLevel>("NORMAL");
+  const [sensitiveByDefault, setSensitiveByDefault] = useState(false);
+  const [tone, setTone] = useState("");
+  const [verbosity, setVerbosity] = useState<VerbosityLevel>("CONCISE");
+  const [sarcasmLevel, setSarcasmLevel] = useState<SarcasmLevel>("SURGICAL");
+  const [addressing, setAddressing] = useState("");
+  const [userContext, setUserContext] = useState("");
+
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const list = await hudApi.listPersonas();
-      setProfiles(list);
-      const active = list.find((p) => p.slug === selectedSlug) || list[0] || null;
-      if (active) {
-        setSelectedSlug(active.slug);
-        setDraft(active);
+  function hydrateForm(p: PersonaProfile) {
+    setDisplayName(p.displayName);
+    setSubtitle(p.subtitle);
+    setAccentTheme(p.accentTheme);
+    setSystemPrompt(p.systemPrompt);
+    setTemperature(Number(p.temperature));
+    setMaxOutputTokens(p.maxOutputTokens);
+    setDefaultComplexity(p.defaultComplexity);
+    setSensitiveByDefault(p.sensitiveByDefault);
+    setTone(p.tone);
+    setVerbosity(p.verbosity);
+    setSarcasmLevel(p.sarcasmLevel);
+    setAddressing(p.addressing);
+    setUserContext(p.userContext);
+  }
+
+  const loadProfiles = useCallback(
+    async (slug: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const list = await hudApi.listPersonas();
+        setProfiles(list);
+        const match = list.find((p) => p.slug === slug) || list[0];
+        if (match) {
+          setSelectedSlug(match.slug);
+          hydrateForm(match);
+        }
+      } catch (err) {
+        handleApiError(err);
+        setError(extractErrorMessage(err, "Erro ao carregar perfis."));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Erro ao carregar perfis das personas."));
-    } finally {
-      setLoading(false);
-    }
-  }, [handleApiError, selectedSlug]);
+    },
+    [handleApiError]
+  );
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  function selectProfile(p: PersonaProfile) {
-    setSelectedSlug(p.slug);
-    setDraft({ ...p });
-    setNotice(null);
-  }
+    void loadProfiles("jarvis");
+  }, [loadProfiles]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft) return;
-    setBusy(true);
+    setSaving(true);
     setError(null);
+    setNotice(null);
     try {
-      const updated = await hudApi.updatePersona(draft.slug, {
-        displayName: draft.displayName,
-        subtitle: draft.subtitle,
-        accentTheme: draft.accentTheme,
-        systemPrompt: draft.systemPrompt,
-        temperature: draft.temperature,
-        maxOutputTokens: draft.maxOutputTokens,
-        defaultComplexity: draft.defaultComplexity,
-        sensitiveByDefault: draft.sensitiveByDefault,
-        tone: draft.tone,
-        verbosity: draft.verbosity,
-        sarcasmLevel: draft.sarcasmLevel,
-        addressing: draft.addressing,
-        userContext: draft.userContext,
-        active: draft.active,
+      const updated = await hudApi.updatePersona(selectedSlug, {
+        displayName: displayName.trim(),
+        subtitle: subtitle.trim(),
+        accentTheme,
+        systemPrompt: systemPrompt.trim(),
+        temperature: Number(temperature),
+        maxOutputTokens: Number(maxOutputTokens),
+        defaultComplexity,
+        sensitiveByDefault,
+        tone: tone.trim(),
+        verbosity,
+        sarcasmLevel,
+        addressing: addressing.trim(),
+        userContext: userContext.trim(),
+        active: true,
       });
-      setDraft(updated);
-      setNotice(`Perfil ${updated.displayName} atualizado.`);
-      await load();
+      setProfiles((prev) => prev.map((p) => (p.slug === updated.slug ? updated : p)));
+      hydrateForm(updated);
+      setNotice(`Perfil ${updated.displayName} salvo no Postgres.`);
     } catch (err) {
       handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao atualizar perfil."));
+      setError(extractErrorMessage(err, "Falha ao salvar perfil."));
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
   async function handleReset() {
-    if (!draft) return;
-    setBusy(true);
+    setResetting(true);
     setError(null);
     try {
-      const reset = await hudApi.resetPersona(draft.slug);
-      setDraft(reset);
-      setNotice(`Perfil ${reset.displayName} restaurado ao padrão.`);
-      await load();
+      const restored = await hudApi.resetPersona(selectedSlug);
+      setProfiles((prev) => prev.map((p) => (p.slug === restored.slug ? restored : p)));
+      hydrateForm(restored);
+      setNotice(`Perfil ${restored.displayName} restaurado ao padrão original.`);
     } catch (err) {
       handleApiError(err);
       setError(extractErrorMessage(err, "Falha ao restaurar perfil."));
     } finally {
-      setBusy(false);
+      setResetting(false);
     }
   }
 
   return (
     <ModuleShell
-      title={meta.title}
-      subtitle={meta.subtitle}
-      icon={meta.icon}
+      title={`Perfil Operacional & Cérebro (${selectedSlug.toUpperCase()})`}
+      subtitle="Personalize prompt, temperatura, tom e ficha livre de contexto (fuso America/Cuiaba)."
+      eyebrow="V.I.S.Ã.O. // CALIBRAÇÃO DE PERSONAS"
       loading={loading}
       error={error}
       notice={notice}
-      onRefresh={() => void load()}
+      onRefresh={() => void loadProfiles(selectedSlug)}
       onClose={onClose}
+      headerExtra={
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-1">
+          {profiles.map((p) => (
+            <button
+              key={p.slug}
+              type="button"
+              onClick={() => {
+                setSelectedSlug(p.slug);
+                hydrateForm(p);
+                setNotice(null);
+              }}
+              className={`font-hud rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+                selectedSlug === p.slug
+                  ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+                  : "border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              {p.personaCode}
+            </button>
+          ))}
+        </div>
+      }
     >
-      <div className="flex flex-wrap gap-1.5">
-        {profiles.map((p) => (
-          <button
-            key={p.slug}
-            type="button"
-            onClick={() => selectProfile(p)}
-            className={`rounded-lg border px-2.5 py-1 text-xs transition ${
-              draft?.slug === p.slug
-                ? "border-amber-500/45 bg-amber-500/20 text-amber-100"
-                : "border-white/10 bg-white/[0.03] text-neutral-300 hover:text-white"
-            }`}
-          >
-            {p.displayName}
-          </button>
-        ))}
-      </div>
-
-      {draft && (
-        <form onSubmit={handleSave} className="space-y-2">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Nome de Exibição
+            </label>
             <input
               type="text"
-              value={draft.tone}
-              onChange={(e) => setDraft({ ...draft, tone: e.target.value })}
-              placeholder="Tom"
-              className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
+              required
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
             />
-            <select
-              value={draft.verbosity}
-              onChange={(e) => setDraft({ ...draft, verbosity: e.target.value as PersonaProfile["verbosity"] })}
-              className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
-            >
-              <option value="CONCISE">CONCISE</option>
-              <option value="BALANCED">BALANCED</option>
-              <option value="DETAILED">DETAILED</option>
-            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Subtítulo / Papel
+            </label>
+            <input
+              type="text"
+              required
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              System Prompt (Editável)
+            </label>
+            <textarea
+              rows={5}
+              required
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              className={`w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs leading-relaxed text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5 md:grid-cols-4">
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Temperatura ({temperature.toFixed(2)})
+            </label>
             <input
               type="number"
-              step="0.1"
-              min="0"
-              max="2"
-              value={draft.temperature}
-              onChange={(e) => setDraft({ ...draft, temperature: Number(e.target.value) })}
-              className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
+              step="0.05"
+              min={0}
+              max={2}
+              value={temperature}
+              onChange={(e) => setTemperature(Number(e.target.value))}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
             />
           </div>
-
-          <textarea
-            rows={4}
-            value={draft.systemPrompt}
-            onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
-            className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-[11px] leading-relaxed text-neutral-100"
-          />
-
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleReset()}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/10"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restaurar padrão
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              Salvar perfil
-            </button>
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Max Output Tokens
+            </label>
+            <input
+              type="number"
+              min={64}
+              max={8192}
+              value={maxOutputTokens}
+              onChange={(e) => setMaxOutputTokens(Number(e.target.value))}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            />
           </div>
-        </form>
-      )}
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Complexidade Padrão
+            </label>
+            <select
+              value={defaultComplexity}
+              onChange={(e) => setDefaultComplexity(e.target.value as ComplexityLevel)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            >
+              <option value="LOW">LOW</option>
+              <option value="NORMAL">NORMAL</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="CRITICAL">CRITICAL</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            <label className="inline-flex w-full cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs">
+              <input
+                type="checkbox"
+                checked={sensitiveByDefault}
+                onChange={(e) => setSensitiveByDefault(e.target.checked)}
+                className="h-4 w-4 accent-[var(--success)]"
+              />
+              <Lock className="h-3.5 w-3.5 text-[var(--success)]" />
+              <span>Sensível padrão</span>
+            </label>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Tom / Estilo
+            </label>
+            <input
+              type="text"
+              value={tone}
+              onChange={(e) => setTone(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Verbosidade
+            </label>
+            <select
+              value={verbosity}
+              onChange={(e) => setVerbosity(e.target.value as VerbosityLevel)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            >
+              <option value="CONCISE">Conciso</option>
+              <option value="BALANCED">Equilibrado</option>
+              <option value="DETAILED">Detalhado</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Sarcasmo
+            </label>
+            <select
+              value={sarcasmLevel}
+              onChange={(e) => setSarcasmLevel(e.target.value as SarcasmLevel)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)]"
+            >
+              <option value="NONE">Nenhum</option>
+              <option value="SURGICAL">Cirúrgico</option>
+              <option value="HIGH">Alto</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3.5">
+          <label className="mb-1 block font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Ficha de Contexto (Atuação Livre / Oportunidades / Cuidados / America/Cuiaba)
+          </label>
+          <textarea
+            rows={3}
+            value={userContext}
+            onChange={(e) => setUserContext(e.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono text-xs leading-relaxed text-[var(--foreground)]"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--card-border)] pt-3">
+          <button
+            type="button"
+            onClick={() => void handleReset()}
+            disabled={resetting || saving}
+            className="font-hud inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] px-4 py-2 text-xs font-semibold text-[var(--muted-foreground)] hover:border-[var(--primary)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Restaurar Padrão
+          </button>
+          <button
+            type="submit"
+            disabled={saving || resetting}
+            className={`font-hud inline-flex items-center gap-2 rounded-xl px-5 py-2 text-xs font-bold transition disabled:opacity-50 ${theme.buttonBg}`}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving ? "Salvando..." : "Salvar Perfil"}
+          </button>
+        </div>
+      </form>
     </ModuleShell>
   );
 };

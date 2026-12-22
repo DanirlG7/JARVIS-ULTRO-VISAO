@@ -50,6 +50,15 @@ export interface MonitorPowerPlanInfo {
   available_plans: Array<{ guid: string; name: string }>;
 }
 
+export interface MonitorRawProcess {
+  pid: number;
+  name: string;
+  ram_mb: number;
+  vram_mb: number;
+  vram_shared_mb: number;
+  cpu_pct: number;
+}
+
 export interface MonitorTelemetrySnapshot {
   timestamp: string;
   uptime_seconds: number;
@@ -59,6 +68,7 @@ export interface MonitorTelemetrySnapshot {
   disks: MonitorDiskMetrics[];
   chassis_fans: Array<{ name: string; rpm: number }>;
   power_plan: MonitorPowerPlanInfo;
+  top_processes?: MonitorRawProcess[];
   lhm_connected: boolean;
   notes: string[];
 }
@@ -211,22 +221,34 @@ export const monitorApi = {
     return monitorRequest<MonitorTelemetrySnapshot>("/api/status");
   },
 
-  getProcesses(resource: "all" | "ram" | "vram" | "optional" = "all", sortBy: "ram" | "vram" | "cpu" = "ram"): Promise<MonitorProcessesResponse> {
+  getHistory(minutes = 5): Promise<MonitorTelemetrySnapshot[]> {
+    return monitorRequest<MonitorTelemetrySnapshot[]>(`/api/history?minutes=${minutes}`);
+  },
+
+  getProcesses(
+    resource: "all" | "ram" | "vram" | "optional" = "all",
+    sortBy: "ram" | "vram" | "cpu" | "total" = "ram",
+    limit = 60
+  ): Promise<MonitorProcessesResponse> {
     return monitorRequest<MonitorProcessesResponse>(
-      `/api/processes?resource=${resource}&sort_by=${sortBy}&limit=25`
+      `/api/processes?resource=${resource}&sort_by=${sortBy}&limit=${limit}`
     );
   },
 
   getEvents(): Promise<MonitorWatcherAlert[]> {
-    return monitorRequest<MonitorWatcherAlert[]>("/api/events?limit=15");
+    return monitorRequest<MonitorWatcherAlert[]>("/api/events?limit=25");
   },
 
   ackEvents(): Promise<{ acknowledged: number }> {
     return monitorRequest<{ acknowledged: number }>("/api/events/ack", { method: "POST" });
   },
 
-  getBriefing(): Promise<MonitorBriefing> {
-    return monitorRequest<MonitorBriefing>("/api/jarvis/briefing?slot=sob_demanda");
+  getBriefing(slot: "sob_demanda" | "manha" | "tarde" | "noite" = "sob_demanda"): Promise<MonitorBriefing> {
+    return monitorRequest<MonitorBriefing>(`/api/jarvis/briefing?slot=${slot}`);
+  },
+
+  simulateCheck(slot: "manha" | "tarde" | "noite"): Promise<MonitorBriefing> {
+    return monitorRequest<MonitorBriefing>(`/api/jarvis/simulate-check/${slot}`, { method: "POST" });
   },
 
   closeApp(appName: string): Promise<MonitorCloseResult> {

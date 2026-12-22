@@ -4,13 +4,41 @@
 
 :root {
   color-scheme: dark;
+  --background: #09090b;
+  --content: #0e0e12;
+  --card: #121217;
+  --card-border: #23232b;
+  --border: #27272f;
+  --foreground: #f4f4f5;
+  --muted-foreground: #a1a1aa;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --success: #22c55e;
+  --warning: #eab308;
+  --error: #ef4444;
+  --chart-1: #60a5fa;
+  --chart-2: #f59e0b;
+  --chart-3: #22d3ee;
+  --chart-4: #34d399;
+  --chart-5: #ec4899;
+  --chart-6: #06b6d4;
+  --font-display: "Orbitron", "Oxanium", system-ui, sans-serif;
+  --font-hud: "Oxanium", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-ui: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
   --moon-rim-bright: rgba(214, 220, 255, 0.85);
   --moon-rim-mid: rgba(114, 96, 255, 0.72);
   --moon-rim-outer: rgba(79, 70, 229, 0.42);
   --moon-core-tint: rgba(99, 102, 241, 0.22);
 }
 
+[data-persona="JARVIS"] {
+  --primary: #3b82f6;
+}
+
 [data-persona="ULTRON"] {
+  --primary: #ef4444;
   --moon-rim-bright: rgba(254, 215, 215, 0.82);
   --moon-rim-mid: rgba(239, 68, 68, 0.65);
   --moon-rim-outer: rgba(153, 27, 27, 0.4);
@@ -18,6 +46,7 @@
 }
 
 [data-persona="VISAO"] {
+  --primary: #f59e0b;
   --moon-rim-bright: rgba(254, 243, 199, 0.82);
   --moon-rim-mid: rgba(245, 158, 11, 0.65);
   --moon-rim-outer: rgba(180, 83, 9, 0.38);
@@ -30,6 +59,7 @@ body,
   min-height: 100%;
   background-color: #000000;
   color: #f8fafc;
+  font-family: var(--font-ui);
 }
 
 .ruixen-moon-sphere {
@@ -49,13 +79,392 @@ body,
   transition: box-shadow 400ms ease, background 400ms ease, transform 500ms ease, opacity 400ms ease;
 }
 
+/* Cockpit Design System (Sprint 6 / Organizador + J.A.R.V.I.S. 3D Telemetry) */
+.font-display,
+.f-display {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-hud,
+.f-hud {
+  font-family: var(--font-hud);
+}
+
+.f-ui {
+  font-family: var(--font-ui);
+}
+
+.font-mono,
+.f-mono {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-heading {
+  font-family: var(--font-hud);
+  letter-spacing: 0.03em;
+  background: linear-gradient(92deg, var(--foreground) 15%, var(--primary) 72%, var(--success) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hud-eyebrow {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-eyebrow::before {
+  content: "";
+  width: 14px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--primary), var(--success));
+}
+
+.hud-card-title {
+  font-family: var(--font-hud);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--foreground);
+  padding-left: 10px;
+  border-left: 3px solid var(--primary);
+}
+
+.hud-grid-bg {
+  background-image:
+    radial-gradient(circle at 85% 6%, color-mix(in srgb, var(--chart-1) 9%, transparent), transparent 36%),
+    radial-gradient(circle at 12% 14%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 38%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px, 28px 28px;
+}
+
+/* 3D HoloCube & Gyro Reactor */
+.holo-stage {
+  perspective: 260px;
+}
+
+.holo-cube {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  transform-style: preserve-3d;
+  animation: orbitCube 9s linear infinite;
+}
+
+.holo-cube.sm-gyro {
+  width: 14px;
+  height: 14px;
+  animation-duration: 8.5s;
+}
+
+.holo-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  border: 1.5px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.holo-front { transform: translateZ(9px); }
+.holo-back { transform: rotateY(180deg) translateZ(9px); border-color: var(--success); }
+.holo-right { transform: rotateY(90deg) translateZ(9px); }
+.holo-left { transform: rotateY(-90deg) translateZ(9px); }
+.holo-top { transform: rotateX(90deg) translateZ(9px); border-color: var(--chart-3); }
+.holo-bottom { transform: rotateX(-90deg) translateZ(9px); }
+
+.hf { transform: translateZ(7px); }
+.hb { transform: rotateY(180deg) translateZ(7px); border-color: var(--chart-1); }
+.hr { transform: rotateY(90deg) translateZ(7px); }
+.hl { transform: rotateY(-90deg) translateZ(7px); }
+.ht { transform: rotateX(90deg) translateZ(7px); border-color: var(--chart-4); }
+.hbt { transform: rotateX(-90deg) translateZ(7px); }
+
+.gyro-3d {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+  perspective: 280px;
+}
+
+.gyro-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--primary);
+  opacity: 0.85;
+}
+
+.ring-x { animation: spinGyroX 5.5s linear infinite; }
+.ring-y { border-color: var(--chart-1); animation: spinGyroY 7.5s linear infinite; }
+.ring-z { inset: 3px; border-style: dashed; border-color: var(--chart-4); animation: spinGyroZ 11s linear infinite; }
+
+@keyframes spinGyroX { from { transform: rotateX(68deg) rotateZ(0deg); } to { transform: rotateX(68deg) rotateZ(360deg); } }
+@keyframes spinGyroY { from { transform: rotateY(68deg) rotateZ(0deg); } to { transform: rotateY(68deg) rotateZ(-360deg); } }
+@keyframes spinGyroZ { from { transform: rotateZ(0deg); } to { transform: rotateZ(360deg); } }
+@keyframes orbitCube {
+  0% { transform: rotateX(22deg) rotateY(0deg) rotateZ(0deg); }
+  50% { transform: rotateX(-18deg) rotateY(180deg) rotateZ(12deg); }
+  100% { transform: rotateX(22deg) rotateY(360deg) rotateZ(0deg); }
+}
+
+.pulse-dot {
+  position: relative;
+}
+
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  animation: pulseRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.8); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.tilt-surface {
+  position: relative;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.tilt-surface:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.depth-pop {
+  transform: translateZ(14px);
+}
+
+.flow-card {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.flow-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+}
+
+@keyframes riseIn3d {
+  from { opacity: 0; transform: perspective(900px) translateY(10px) rotateX(4deg) scale(0.99); }
+  to { opacity: 1; transform: perspective(900px) translateY(0) rotateX(0deg) scale(1); }
+}
+
+.tab-panel-anim > *,
+.anim-enter > * {
+  animation: riseIn3d 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-enter > *:nth-child(2) { animation-delay: 55ms; }
+.anim-enter > *:nth-child(3) { animation-delay: 110ms; }
+.anim-enter > *:nth-child(4) { animation-delay: 165ms; }
+
+.reveal-row {
+  animation: riseIn3d 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes beamSweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(260%); }
+}
+
+.storage-beam {
+  position: relative;
+  overflow: hidden;
+}
+
+.storage-beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: beamSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes gaugeBreathe {
+  0%, 100% { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 45%, transparent)); }
+  50% { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--success) 75%, transparent)); }
+}
+
+.gauge-arc {
+  transition: stroke-dasharray 0.85s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+  animation: gaugeBreathe 3.2s ease-in-out infinite;
+}
+
+@keyframes markerPulse {
+  0%, 100% { opacity: 0.7; transform: scaleY(1); }
+  50% { opacity: 1; transform: scaleY(1.1); }
+}
+
+.marker-live {
+  animation: markerPulse 2s ease-in-out infinite;
+}
+
+/* 3D Fan Rotors & Orbital Rings */
+.fan-3d {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  perspective: 240px;
+}
+
+.fan-rotor {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  transform: rotateX(20deg);
+  animation: spinFan var(--fan-dur, 1.2s) linear infinite;
+}
+
+.fan-rotor.sm {
+  width: 30px;
+  height: 30px;
+}
+
+@keyframes spinFan {
+  from { transform: rotateX(20deg) rotateZ(0deg); }
+  to { transform: rotateX(20deg) rotateZ(360deg); }
+}
+
+.blade {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 17px;
+  height: 6px;
+  margin: -3px 0 0 -8.5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--chart-2), var(--chart-1));
+}
+
+.fan-rotor.sm .blade {
+  width: 12px;
+  height: 4.5px;
+  margin: -2.25px 0 0 -6px;
+}
+
+.b1 { transform: rotate(0deg) translateX(8px); }
+.b2 { transform: rotate(120deg) translateX(8px); }
+.b3 { transform: rotate(240deg) translateX(8px); }
+.fan-rotor.sm .b1 { transform: rotate(0deg) translateX(5.5px); }
+.fan-rotor.sm .b2 { transform: rotate(120deg) translateX(5.5px); }
+.fan-rotor.sm .b3 { transform: rotate(240deg) translateX(5.5px); }
+
+.orbit-ring {
+  animation: spinGyroZ 14s linear infinite;
+  transform-origin: center;
+}
+
+/* 3D Hardware Board & Flip Cards */
+.iso-stage { perspective: 1100px; }
+.iso-board {
+  transform: rotateX(6deg);
+  transform-style: preserve-3d;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  box-shadow: 0 18px 32px -12px rgba(0, 0, 0, 0.55);
+}
+.iso-board.iso-angled {
+  transform: rotateX(18deg) rotateY(-8deg);
+}
+.iso-layer {
+  transform: translateZ(16px);
+  transform-style: preserve-3d;
+  box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.5);
+}
+
+.flip-scene { perspective: 1200px; min-height: 295px; cursor: pointer; }
+.flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 295px;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.flip-scene:hover .flip-card:not(.flipped) { transform: rotateY(4deg) rotateX(2deg); }
+.flip-card.flipped { transform: rotateY(180deg); }
+.flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+
+.float-hud-3d {
+  animation: floatHud3d 5.2s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+@keyframes floatHud3d {
+  0%, 100% { transform: perspective(950px) rotateX(7deg) rotateY(-5deg) translateY(0px); }
+  50% { transform: perspective(950px) rotateX(-4deg) rotateY(5deg) translateY(-8px); }
+}
+
+.core-cell { animation: corePulse 2s ease-in-out infinite; }
+.core-cell:nth-child(2n) { animation-delay: 0.3s; }
+.core-cell:nth-child(3n) { animation-delay: 0.6s; }
+@keyframes corePulse {
+  0%, 100% { opacity: 0.42; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+.thread-bar {
+  transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ruixen-moon-sphere {
-    transition: none;
+  .ruixen-moon-sphere,
+  .tilt-surface,
+  .flow-card,
+  .flip-card,
+  .iso-board {
+    transition: none !important;
+  }
+  .holo-cube,
+  .gyro-ring,
+  .orbit-ring,
+  .fan-rotor,
+  .core-cell,
+  .float-hud-3d,
+  .pulse-dot::after,
+  .tab-panel-anim > *,
+  .anim-enter > *,
+  .reveal-row,
+  .storage-beam::after,
+  .gauge-arc,
+  .marker-live {
+    animation: none !important;
   }
 }
 
-/* Scrollbar sutil alinhada ao fundo escuro */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -66,10 +475,10 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.26);
 }

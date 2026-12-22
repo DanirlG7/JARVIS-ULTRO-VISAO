@@ -13,6 +13,8 @@ export type PersonaTheme = {
   accentPill: string;
   activeButton: string;
   ringFocus: string;
+  ring: string;
+  buttonBg: string;
   dotColor: string;
   particleColors: {
     primary: RgbTuple;
@@ -31,6 +33,8 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
     accentPill: "border-indigo-400/40 bg-indigo-500/15 text-indigo-200",
     activeButton: "bg-indigo-500 hover:bg-indigo-400 text-white",
     ringFocus: "focus-within:border-indigo-400/50 focus-within:ring-indigo-500/20",
+    ring: "focus:ring-blue-500/40 focus:border-blue-500",
+    buttonBg: "bg-blue-600 hover:bg-blue-500 text-white",
     dotColor: "bg-indigo-400",
     particleColors: {
       primary: [99, 102, 241],
@@ -47,6 +51,8 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
     accentPill: "border-red-400/40 bg-red-500/15 text-red-200",
     activeButton: "bg-red-500 hover:bg-red-400 text-white",
     ringFocus: "focus-within:border-red-400/50 focus-within:ring-red-500/20",
+    ring: "focus:ring-red-500/40 focus:border-red-500",
+    buttonBg: "bg-red-600 hover:bg-red-500 text-white",
     dotColor: "bg-red-400",
     particleColors: {
       primary: [239, 68, 68],
@@ -63,6 +69,8 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
     accentPill: "border-amber-400/40 bg-amber-500/15 text-amber-200",
     activeButton: "bg-amber-400 hover:bg-amber-300 text-neutral-950",
     ringFocus: "focus-within:border-amber-400/50 focus-within:ring-amber-500/20",
+    ring: "focus:ring-amber-500/40 focus:border-amber-500",
+    buttonBg: "bg-amber-500 hover:bg-amber-400 text-zinc-950",
     dotColor: "bg-amber-400",
     particleColors: {
       primary: [245, 158, 11],
