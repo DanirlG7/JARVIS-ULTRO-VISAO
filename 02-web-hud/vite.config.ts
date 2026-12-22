@@ -21,10 +21,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
   const proxyTarget = env.VITE_PROXY_TARGET || "http://127.0.0.1:8080";
   const monitorTarget = env.VITE_MONITOR_TARGET || "http://127.0.0.1:8765";
+  const organizerTarget = env.VITE_ORGANIZER_TARGET || "http://127.0.0.1:8775";
 
   const apiProxyConfig: Record<string, string | ProxyOptions> = {
     "/api": createLocalProxy(proxyTarget),
     "/monitor": createLocalProxy(monitorTarget, /^\/monitor/),
+    "/organizer": createLocalProxy(organizerTarget, /^\/organizer/),
   };
 
   return {

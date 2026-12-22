@@ -1,450 +1,739 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Folder, X } from "lucide-react";
 import {
-  ArrowUp,
-  ExternalLink,
-  Eye,
-  FileText,
-  Folder,
-  FolderOpen,
-  Play,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+  organizerApi,
+  OrganizerGovernorError,
+  OrganizerOfflineError,
+  type OrganizerActionPayload,
+  type OrganizerAppsResponse,
+  type OrganizerConfig,
+  type OrganizerDiskTelemetry,
+  type OrganizerEnvAudit,
+  type OrganizerHistoryBatch,
+  type OrganizerPreviewResult,
+  type OrganizerWatcherStatus,
+  type OrganizerXrayResponse,
+} from "@/api/organizer";
+import { HoloCube } from "@/components/cockpit/HoloCube";
 import {
-  hudApi,
-  type ObsidianVaultInfo,
-  type WorkerFileEntry,
-  type WorkerFileReadResult,
-  type WorkerTaskView,
-} from "@/api/client";
-import { StatusPill } from "@/components/cockpit/StatusPill";
-import { extractErrorMessage, formatBytes, ModuleShell } from "@/components/modules/ModuleShell";
-import { getModuleMeta } from "@/components/modules/moduleRegistry";
-import { useAuth } from "@/context/AuthContext";
-import { usePersona } from "@/context/PersonaThemeContext";
+  TAB_TITLES,
+  formatBytes,
+  type OrganizerTabId,
+} from "./organizer/organizerHelpers";
+import { OrganizerOverviewTab } from "./organizer/OrganizerOverviewTab";
+import {
+  OrganizerAppsTab,
+  OrganizerCompareTab,
+  OrganizerDiskTab,
+  OrganizerDuplicatesTab,
+  OrganizerExplorerTab,
+  OrganizerHistoryTab,
+  OrganizerJarvisBridgeTab,
+  OrganizerWatcherTab,
+} from "./organizer/OrganizerTabsSecondary";
 
 interface JarvisFilesModuleProps {
   onClose: () => void;
 }
 
-const DEFAULT_PATH = "C:\\JARVIS-ULTRO-VISAO";
-
-function parentPathOf(rawPath: string): string | null {
-  const normalized = rawPath.replace(/[\\/]+$/, "");
-  const sepIdx = Math.max(normalized.lastIndexOf("\\"), normalized.lastIndexOf("/"));
-  if (sepIdx <= 2) return null;
-  return normalized.slice(0, sepIdx);
+interface BannerState {
+  message: string;
+  tone: "info" | "success" | "warning" | "error";
 }
 
+interface ConfirmDialogState {
+  title: string;
+  description: string;
+  action: () => Promise<void>;
+}
+
+const NAV_TABS: Array<{ id: OrganizerTabId; label: string }> = [
+  { id: "overview", label: "Resumo" },
+  { id: "compare", label: "Antes × Depois" },
+  { id: "explorer", label: "Pastas" },
+  { id: "dups", label: "Duplicados" },
+  { id: "watcher", label: "Nuvem" },
+  { id: "apps", label: "Apps" },
+  { id: "disk", label: "Disco C:" },
+  { id: "jarvis", label: "J.A.R.V.I.S." },
+  { id: "history", label: "Historico" },
+  { id: "all", label: "Tudo" },
+];
+
 export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose }) => {
-  const meta = getModuleMeta("jarvis:files");
-  const { handleApiError } = useAuth();
-  const { theme } = usePersona();
+  const [activeTab, setActiveTab] = useState<OrganizerTabId>("overview");
+  const [showRootsConfig, setShowRootsConfig] = useState(false);
 
-  const [pathInput, setPathInput] = useState(DEFAULT_PATH);
-  const [currentPath, setCurrentPath] = useState(DEFAULT_PATH);
-  const [entries, setEntries] = useState<WorkerFileEntry[]>([]);
-  const [vaults, setVaults] = useState<ObsidianVaultInfo[]>([]);
-  const [tasks, setTasks] = useState<WorkerTaskView[]>([]);
-  const [preview, setPreview] = useState<WorkerFileReadResult | null>(null);
-  const [confirmRealClean, setConfirmRealClean] = useState(false);
+  const [config, setConfig] = useState<OrganizerConfig | null>(null);
+  const [preview, setPreview] = useState<OrganizerPreviewResult | null>(null);
+  const [disk, setDisk] = useState<OrganizerDiskTelemetry | null>(null);
+  const [xray, setXray] = useState<OrganizerXrayResponse | null>(null);
+  const [apps, setApps] = useState<OrganizerAppsResponse | null>(null);
+  const [envAudit, setEnvAudit] = useState<OrganizerEnvAudit | null>(null);
+  const [watcher, setWatcher] = useState<OrganizerWatcherStatus | null>(null);
+  const [history, setHistory] = useState<OrganizerHistoryBatch[]>([]);
 
-  const [loading, setLoading] = useState(false);
-  const [submittingTask, setSubmittingTask] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [pathsInput, setPathsInput] = useState("");
+  const [inPlaceOneDrive, setInPlaceOneDrive] = useState(true);
+  const [includeEmpty, setIncludeEmpty] = useState(false);
+  const [cloudMode, setCloudMode] = useState<"in_place" | "protect_skip">("in_place");
 
-  const loadDirectory = useCallback(
-    async (targetPath: string) => {
-      const cleaned = targetPath.trim();
-      if (!cleaned) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await hudApi.listWorkerFiles(cleaned, 80);
-        setCurrentPath(res.path);
-        setPathInput(res.path);
-        setEntries(res.entries);
-      } catch (err) {
-        handleApiError(err);
-        setError(extractErrorMessage(err, "Falha ao listar diretório no worker local."));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [handleApiError]
+  const [simDedup, setSimDedup] = useState(false);
+  const [catFilter, setCatFilter] = useState("");
+  const [activeGroupName, setActiveGroupName] = useState<string | null>(null);
+
+  const [offline, setOffline] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<BannerState | null>(null);
+  const [confirmBox, setConfirmBox] = useState<ConfirmDialogState | null>(null);
+
+  const xrayPollRef = useRef<number | null>(null);
+
+  const selectedPaths = pathsInput
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const buildPayload = useCallback(
+    (overridePaths?: string[]): OrganizerActionPayload => ({
+      paths: overridePaths ?? selectedPaths,
+      in_place_onedrive: inPlaceOneDrive,
+      cloud_mode: cloudMode,
+      include_empty: includeEmpty,
+    }),
+    [selectedPaths, inPlaceOneDrive, cloudMode, includeEmpty],
   );
 
-  const loadTasksAndRoots = useCallback(async (): Promise<string> => {
-    try {
-      const [taskList, obs] = await Promise.all([
-        hudApi.listWorkerTasks().catch(() => []),
-        hudApi.getObsidianStatus().catch(() => null),
-      ]);
-      setTasks(taskList.filter((t) => t.taskType === "FILE_JANITOR").slice(0, 6));
-      if (obs?.vaults?.length) {
-        setVaults(obs.vaults);
-        return obs.vaults[0].path;
-      }
-      if (obs?.writeRoot) {
-        return obs.writeRoot;
-      }
-    } catch {
-      // descoberta best-effort
+  const handleError = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof OrganizerOfflineError) {
+      setOffline(true);
+      setBanner({ message: err.message, tone: "warning" });
+      return;
     }
-    return DEFAULT_PATH;
+    if (err instanceof OrganizerGovernorError) {
+      setBanner({ message: err.message, tone: "warning" });
+      return;
+    }
+    setBanner({
+      message: err instanceof Error ? err.message : fallback,
+      tone: "error",
+    });
   }, []);
+
+  const runPreview = useCallback(
+    async (silent = false, overridePaths?: string[]) => {
+      try {
+        const res = await organizerApi.preview(buildPayload(overridePaths));
+        setPreview(res);
+        setOffline(false);
+        if (!silent) {
+          setBanner({
+            message: `Simulacao concluida: ${res.summary.organizable_count ?? 0} organizaveis, ${res.summary.duplicate_count ?? 0} duplicados SHA-256, ${res.summary.protected_count ?? 0} protegidos.`,
+            tone: "success",
+          });
+        }
+      } catch (err) {
+        if (!silent) handleError(err, "Falha ao simular organizacao");
+      }
+    },
+    [buildPayload, handleError],
+  );
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await organizerApi.getHistory(25);
+      setHistory(res.batches || []);
+    } catch {
+      // Silencioso no bootstrap
+    }
+  }, []);
+
+  const loadDisk = useCallback(async () => {
+    try {
+      const res = await organizerApi.getDisk();
+      setDisk(res);
+    } catch {
+      // Silencioso no bootstrap
+    }
+  }, []);
+
+  const loadApps = useCallback(async () => {
+    try {
+      const res = await organizerApi.getApps(200);
+      setApps(res);
+    } catch {
+      // Silencioso no bootstrap
+    }
+  }, []);
+
+  const loadEnvAndWatcher = useCallback(async () => {
+    try {
+      const [envRes, watcherRes] = await Promise.all([
+        organizerApi.getEnvironment(),
+        organizerApi.getWatcherStatus(),
+      ]);
+      setEnvAudit(envRes);
+      setWatcher(watcherRes);
+    } catch {
+      // Silencioso no bootstrap
+    }
+  }, []);
+
+  const startXrayPolling = useCallback(() => {
+    if (xrayPollRef.current !== null) return;
+    let polls = 0;
+    xrayPollRef.current = window.setInterval(async () => {
+      polls += 1;
+      try {
+        const cur = await organizerApi.getDiskXray();
+        setXray(cur);
+        if ((!cur.scanning || polls >= 80) && xrayPollRef.current !== null) {
+          window.clearInterval(xrayPollRef.current);
+          xrayPollRef.current = null;
+        }
+      } catch {
+        if (xrayPollRef.current !== null) {
+          window.clearInterval(xrayPollRef.current);
+          xrayPollRef.current = null;
+        }
+      }
+    }, 1500);
+  }, []);
+
+  const loadDiskXray = useCallback(
+    async (autoStartIfEmpty = false) => {
+      try {
+        const data = await organizerApi.getDiskXray();
+        setXray(data);
+        if (autoStartIfEmpty && data.needs_scan && !data.scanning) {
+          await organizerApi.scanDiskXray();
+          const refreshed = await organizerApi.getDiskXray();
+          setXray(refreshed);
+          if (refreshed.scanning) startXrayPolling();
+          return;
+        }
+        if (data.scanning) startXrayPolling();
+      } catch {
+        // Silencioso no bootstrap
+      }
+    },
+    [startXrayPolling],
+  );
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    void (async () => {
-      const initialPath = await loadTasksAndRoots();
-      if (!active) return;
-      await loadDirectory(initialPath);
-    })();
+    async function bootstrap() {
+      try {
+        const cfg = await organizerApi.getConfig();
+        if (!active) return;
+        setConfig(cfg);
+        setOffline(false);
+        if (cfg.cloud_mode === "protect_skip" || cfg.cloud_mode === "in_place") {
+          setCloudMode(cfg.cloud_mode);
+        }
+        setInPlaceOneDrive(Boolean(cfg.in_place_onedrive));
+        const initialPaths = Array.isArray(cfg.allowed_roots) ? cfg.allowed_roots : [];
+        if (initialPaths.length > 0) {
+          setPathsInput(initialPaths.join(";"));
+        }
+
+        await Promise.all([
+          loadDisk(),
+          loadDiskXray(true),
+          loadApps(),
+          loadHistory(),
+          loadEnvAndWatcher(),
+        ]);
+
+        if (active && initialPaths.length > 0) {
+          await runPreview(true, initialPaths);
+        }
+      } catch (err) {
+        if (!active) return;
+        handleError(err, "Organizador local (127.0.0.1:8775) inacessivel.");
+      }
+    }
+    void bootstrap();
+
     return () => {
       active = false;
+      if (xrayPollRef.current !== null) {
+        window.clearInterval(xrayPollRef.current);
+        xrayPollRef.current = null;
+      }
     };
-  }, [loadDirectory, loadTasksAndRoots]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  async function handleReadFile(filePath: string) {
-    setError(null);
+  async function executeApply() {
+    setBusy(true);
     try {
-      const file = await hudApi.readWorkerFile(filePath, 24_576);
-      setPreview(file);
+      const res = await organizerApi.apply(buildPayload());
+      setBanner({
+        message: `Lote ${res.batch_id} aplicado: ${res.moved_count} arquivo(s) movidos (${formatBytes(res.total_bytes_moved)}).`,
+        tone: "success",
+      });
+      await Promise.all([loadHistory(), loadDisk(), runPreview(true)]);
     } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Não foi possível ler este arquivo no worker."));
+      handleError(err, "Falha ao aplicar movimentos");
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function handleOpenExplorer(action: "OPEN_ALLOWED_DIR" | "OPEN_ALLOWED_FILE", target: string) {
-    setError(null);
+  async function executeUndo(batchId: string | null) {
+    setBusy(true);
     try {
-      const res = await hudApi.runWorkerShortcut(action, target);
-      setNotice(`${res.detail}: ${res.target}`);
+      const res = await organizerApi.undo(batchId);
+      setBanner({
+        message: `Rollback concluido (${res.batch_id || "nenhum"}): ${res.reverted_count} arquivo(s) restaurados.`,
+        tone: "success",
+      });
+      await Promise.all([loadHistory(), loadDisk(), runPreview(true)]);
     } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Falha ao abrir caminho no Windows."));
+      handleError(err, "Falha no rollback");
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function handleRunJanitor(dryRun: boolean) {
-    const targetDir = currentPath.trim() || pathInput.trim();
-    if (!targetDir) {
-      setError("Informe uma pasta válida dentro de WORKER_ALLOWED_ROOTS.");
+  async function executeTrash(paths: string[]) {
+    setBusy(true);
+    try {
+      const res = await organizerApi.trash(paths);
+      setBanner({
+        message: `Lixeira Segura: ${res.trashed_count} arquivo(s) movidos para a Lixeira.`,
+        tone: "success",
+      });
+      await Promise.all([loadHistory(), loadDisk(), runPreview(true)]);
+    } catch (err) {
+      handleError(err, "Falha ao enviar para Lixeira");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleCloudMode() {
+    const cur = envAudit?.cloud_mode || config?.cloud_mode || cloudMode;
+    const next: "in_place" | "protect_skip" = cur === "in_place" ? "protect_skip" : "in_place";
+    try {
+      const res = await organizerApi.setCloudMode(next);
+      setEnvAudit(res.env_audit);
+      setCloudMode(next);
+      setInPlaceOneDrive(next === "in_place");
+      await runPreview(false);
+    } catch (err) {
+      handleError(err, "Falha ao alternar modo nuvem");
+    }
+  }
+
+  async function handleToggleWatcher() {
+    if (watcher?.running) {
+      try {
+        const res = await organizerApi.stopWatcher();
+        setWatcher(res);
+        setBanner({ message: "Vigia automatica pausada.", tone: "info" });
+      } catch (err) {
+        handleError(err, "Falha ao pausar vigia");
+      }
       return;
     }
-    setSubmittingTask(true);
-    setError(null);
-    setNotice(null);
+
+    setConfirmBox({
+      title: "Confirmar Vigia Automatica 24/7",
+      description: `Monitorar ${selectedPaths.length} raiz(es) permitida(s) e organizar novos arquivos estaveis com undo_log.jsonl? (Pausa automaticamente em GAMING/ECO)`,
+      action: async () => {
+        try {
+          const res = await organizerApi.startWatcher(buildPayload());
+          setWatcher(res);
+          setBanner({
+            message: "Vigia automatica ativada (pausa em GAMING/ECO).",
+            tone: "success",
+          });
+        } catch (err) {
+          handleError(err, "Falha ao ativar vigia");
+        }
+      },
+    });
+  }
+
+  async function handleRunXrayScan() {
     try {
-      const task = await hudApi.enqueueWorkerTask("FILE_JANITOR", {
-        target_dir: targetDir,
-        dry_run: dryRun,
+      await organizerApi.scanDiskXray();
+      await loadDiskXray(false);
+      setBanner({
+        message: "Raio-X somente-leitura do Disco C:\\ iniciado em segundo plano.",
+        tone: "success",
       });
-      setConfirmRealClean(false);
-      setNotice(
-        `${dryRun ? "Simulação FILE_JANITOR (dry_run=true)" : "Quarentena real FILE_JANITOR"} enfileirada (#${task.id} · ${task.status}).`
-      );
-      await loadTasksAndRoots();
     } catch (err) {
-      handleApiError(err);
-      setError(extractErrorMessage(err, "Erro ao enfileirar tarefa FILE_JANITOR."));
-    } finally {
-      setSubmittingTask(false);
+      handleError(err, "Falha ao iniciar Raio-X");
     }
   }
 
-  const parentDir = parentPathOf(currentPath);
-  const dirCount = entries.filter((e) => e.isDir).length;
-  const fileCount = entries.length - dirCount;
+  const govState = (preview?.state || config?.state || "ACTIVE").toUpperCase();
+  const govPaused = govState === "GAMING" || govState === "ECO" || govState === "UNKNOWN";
+  const dupBadgeCount =
+    (preview?.summary?.duplicate_count ?? 0) + (preview?.summary?.empty_count ?? 0);
+  const appsNavCount = apps?.total_count ?? 0;
+  const watcherRunning = Boolean(watcher?.running);
+  const watcherGovPaused = watcher?.paused_by_governor;
+  const showAll = activeTab === "all";
 
   return (
-    <ModuleShell
-      title={meta.title}
-      subtitle={meta.subtitle}
-      eyebrow="ORGANIZADOR LOCAL // WORKER_ALLOWED_ROOTS"
-      loading={loading}
-      error={error}
-      notice={notice}
-      onRefresh={() => {
-        void loadDirectory(currentPath);
-        void loadTasksAndRoots();
-      }}
-      onClose={onClose}
-      badge={<StatusPill label="WORKER_ALLOWED_ROOTS" tone="emerald" pulse />}
+    <section
+      aria-label="Organizador Inteligente de Arquivos"
+      className="org-hud flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-[18px] border border-[#23232b] bg-[#09090b]/95 p-3 shadow-[0_24px_80px_rgba(0,0,0,0.85)] backdrop-blur-xl"
     >
-      {/* KPI Strip no padrão Cockpit / Organizador */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
-          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
-            Pastas Visíveis
-          </div>
-          <div className="font-display mt-1 text-2xl font-extrabold text-[var(--primary)]">{dirCount}</div>
-        </div>
-        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
-          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
-            Arquivos
-          </div>
-          <div className="font-display mt-1 text-2xl font-extrabold text-[var(--foreground)]">{fileCount}</div>
-        </div>
-        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
-          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
-            Raízes Descobertas
-          </div>
-          <div className="font-display mt-1 text-2xl font-extrabold text-[var(--success)]">{vaults.length}</div>
-        </div>
-        <div className="tilt-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5">
-          <div className="font-hud text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
-            Faxinas Recentes
-          </div>
-          <div className="font-display mt-1 text-2xl font-extrabold text-[var(--warning)]">{tasks.length}</div>
-        </div>
-      </div>
-
-      {/* Barra de caminho + atalhos de raízes */}
-      <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
-          <h3 className="hud-card-title flex items-center gap-2">
-            <FolderOpen className="h-4 w-4 text-[var(--primary)]" />
-            Explorador Autorizado &amp; Faxina `FILE_JANITOR`
-          </h3>
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--success)]">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Trava ADR-019 (dry_run padrão)
-          </span>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void loadDirectory(pathInput);
-          }}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {parentDir && (
-            <button
-              type="button"
-              onClick={() => void loadDirectory(parentDir)}
-              title="Voltar um nível"
-              className="font-hud inline-flex h-8 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 text-xs font-semibold text-[var(--foreground)] hover:border-[var(--primary)]"
-            >
-              <ArrowUp className="h-3.5 w-3.5" />
-              Acima
-            </button>
-          )}
-          <input
-            type="text"
-            value={pathInput}
-            onChange={(e) => setPathInput(e.target.value)}
-            placeholder="Caminho absoluto permitido (ex: C:\JARVIS-ULTRO-VISAO\04-knowledge-base)"
-            className={`min-w-[220px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 ${theme.ring}`}
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className={`font-hud h-8 rounded-xl px-3.5 text-xs font-bold transition disabled:opacity-50 ${theme.buttonBg}`}
-          >
-            Abrir pasta
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleOpenExplorer("OPEN_ALLOWED_DIR", currentPath)}
-            title="Abrir pasta atual no Windows Explorer"
-            className="font-hud inline-flex h-8 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 text-xs font-semibold text-[var(--foreground)] hover:border-[var(--primary)]"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Explorer
-          </button>
-        </form>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--content)] px-3 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-hud text-[10.5px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
-              Raízes permitidas:
-            </span>
-            {vaults.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => void loadDirectory(DEFAULT_PATH)}
-                className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 font-mono text-[11px] text-[var(--foreground)]"
-              >
-                Pasta padrão
-              </button>
-            ) : (
-              vaults.map((v) => (
-                <button
-                  key={v.path}
-                  type="button"
-                  onClick={() => void loadDirectory(v.path)}
-                  className={`rounded-lg border px-2 py-0.5 font-mono text-[11px] transition ${
-                    currentPath.toLowerCase().startsWith(v.path.toLowerCase())
-                      ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
-                      : "border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                  }`}
-                >
-                  {v.name} ({v.noteCount})
-                </button>
-              ))
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              disabled={submittingTask}
-              onClick={() => void handleRunJanitor(true)}
-              className="font-hud inline-flex items-center gap-1 rounded-xl border border-[var(--primary)]/50 bg-[var(--primary)]/15 px-3 py-1 text-[11px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/25 disabled:opacity-50"
-            >
-              <Sparkles className="h-3 w-3" />
-              Simular faxina (dry_run)
-            </button>
-
-            {confirmRealClean ? (
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={submittingTask}
-                  onClick={() => void handleRunJanitor(false)}
-                  className="font-hud inline-flex items-center gap-1 rounded-xl bg-[var(--error)] px-2.5 py-1 text-[11px] font-bold text-white"
-                >
-                  <Play className="h-3 w-3" />
-                  Confirmar quarentena real
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmRealClean(false)}
-                  className="font-hud rounded-xl border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-[11px] text-[var(--muted-foreground)]"
-                >
-                  Cancelar
-                </button>
+      <div className="shrink-0 space-y-2.5">
+        {/* TOPBAR */}
+        <header className="org-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <HoloCube />
+            <div className="min-w-0">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-blue-400">
+                — ORGANIZADOR DE ARQUIVOS // J.A.R.V.I.S.
               </div>
-            ) : (
-              <button
-                type="button"
-                disabled={submittingTask}
-                onClick={() => setConfirmRealClean(true)}
-                className="font-hud rounded-xl border border-[var(--warning)]/45 bg-[var(--warning)]/12 px-3 py-1 text-[11px] font-semibold text-[var(--warning)] hover:bg-[var(--warning)]/20"
-              >
-                Mover duplicados p/ quarentena
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Grade: lista de arquivos + painel direito (preview ou histórico FILE_JANITOR) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] lg:col-span-7">
-          <div className="border-b border-[var(--card-border)] px-3.5 py-2 font-mono text-[11px] text-[var(--muted-foreground)]">
-            {currentPath} · {entries.length} item(ns)
-          </div>
-          <div className="max-h-60 divide-y divide-[var(--card-border)] overflow-y-auto">
-            {entries.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-[var(--muted-foreground)]">
-                {loading ? "Lendo diretório no worker..." : "Nenhum item visível ou pasta fora da allowlist."}
+              <h2 className="font-display m-0 truncate text-[16px] font-bold tracking-wide">
+                {TAB_TITLES[activeTab]}
+              </h2>
+              <p className="font-mono m-0 text-[11px] text-zinc-400">
+                {preview
+                  ? `OneDrive + Local · Ordem A-Z · ${preview.summary.organizable_count ?? 0} arqs`
+                  : offline
+                    ? "Servico local 127.0.0.1:8775 offline — somente leitura indisponivel"
+                    : "OneDrive + Local · Ordem A-Z · Undo atomico"}
               </p>
-            ) : (
-              entries.map((entry) => (
-                <div
-                  key={entry.path}
-                  className="flow-card flex items-center justify-between gap-2 px-3.5 py-2"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      entry.isDir ? void loadDirectory(entry.path) : void handleReadFile(entry.path)
-                    }
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  >
-                    {entry.isDir ? (
-                      <Folder className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                    ) : (
-                      <FileText className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />
-                    )}
-                    <span className="truncate font-mono text-xs text-[var(--foreground)]">{entry.name}</span>
-                  </button>
-                  <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-[var(--muted-foreground)]">
-                    {!entry.isDir && <span>{formatBytes(entry.sizeBytes)}</span>}
-                    {!entry.isDir && (
-                      <button
-                        type="button"
-                        onClick={() => void handleReadFile(entry.path)}
-                        title="Visualizar arquivo"
-                        className="rounded-lg border border-[var(--border)] bg-[var(--content)] p-1 hover:border-[var(--primary)] hover:text-[var(--foreground)]"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
+            </div>
           </div>
-        </div>
 
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 lg:col-span-5">
-          {preview ? (
-            <>
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
-                <span className="truncate font-mono text-xs font-bold text-[var(--primary)]">{preview.name}</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenExplorer("OPEN_ALLOWED_FILE", preview.path)}
-                    className="font-hud rounded-lg border border-[var(--border)] bg-[var(--content)] px-2 py-0.5 text-[10px] font-semibold"
-                  >
-                    Abrir app
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreview(null)}
-                    className="font-hud rounded-lg border border-[var(--border)] bg-[var(--content)] px-2 py-0.5 text-[10px]"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              </div>
-              <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-3 font-mono text-[11px] leading-relaxed text-[var(--foreground)]">
-                {preview.content || "(Arquivo vazio)"}
-              </pre>
-            </>
-          ) : (
-            <>
-              <h3 className="hud-card-title">Últimas tarefas `FILE_JANITOR`</h3>
-              {tasks.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[var(--card-border)] bg-[var(--content)] p-4 text-xs text-[var(--muted-foreground)]">
-                  Nenhuma faxina registrada ainda. Use &ldquo;Simular faxina (dry_run)&rdquo; para inspecionar duplicados sem mover arquivos.
-                </p>
-              ) : (
-                <ul className="max-h-52 space-y-2 overflow-y-auto">
-                  {tasks.map((t) => (
-                    <li
-                      key={t.id}
-                      className="flow-card rounded-xl border border-[var(--card-border)] bg-[var(--content)] p-2.5 font-mono text-[11px]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[var(--foreground)]">#{t.id} · FILE_JANITOR</span>
-                        <StatusPill
-                          label={t.payload?.dry_run === false ? `${t.status} (real)` : `${t.status} (dry_run)`}
-                          tone={t.status === "DONE" ? "emerald" : t.status === "FAILED" ? "red" : "amber"}
-                        />
-                      </div>
-                      {t.result && (
-                        <div className="mt-1 truncate text-[10px] text-[var(--muted-foreground)]">
-                          {JSON.stringify(t.result)}
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </div>
+          <div className="flex items-center gap-2">
+            <div
+              className={`org-status-pill ${offline || govPaused ? "paused" : ""}`}
+              title="Estado em tempo real do governador e servico local"
+            >
+              <span className={`org-pulse-dot ${offline || govPaused ? "paused" : ""}`} />
+              <span className={offline || govPaused ? "text-amber-400" : "text-emerald-400"}>
+                {offline ? "OFFLINE (8775)" : govPaused ? `PAUSADO (${govState})` : govState}
+              </span>
+              <span className="text-zinc-500">·</span>
+              <span className="text-zinc-400">OneDrive + Local</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar modulo"
+              className="org-btn inline-flex items-center gap-1"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Fechar</span>
+            </button>
+          </div>
+        </header>
+
+        {/* NAV STRIP + ACOES */}
+        <nav aria-label="Navegacao Organizador" className="org-nav-strip">
+          <div className="org-nav-tabs">
+            {NAV_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`org-nav-btn ${activeTab === tab.id ? "active" : ""}`}
+              >
+                <span>{tab.label}</span>
+                {tab.id === "dups" && (
+                  <span className="org-badge-count">{dupBadgeCount}</span>
+                )}
+                {tab.id === "watcher" && (
+                  <span
+                    className={`inline-block h-1.5 w-1.5 rounded-full ${
+                      watcherRunning ? "bg-emerald-500" : "bg-zinc-500"
+                    }`}
+                  />
+                )}
+                {tab.id === "apps" && (
+                  <span className="font-mono text-[10px] text-zinc-400">{appsNavCount}</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <div className="org-nav-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void runPreview(false)}
+              className="org-btn"
+            >
+              Simular
+            </button>
+            <button
+              type="button"
+              disabled={busy || !preview || (preview.planned_moves?.length ?? 0) === 0}
+              onClick={() =>
+                setConfirmBox({
+                  title: "Confirmar Aplicacao de Movimentos",
+                  description: `Executar ${preview?.planned_moves?.length ?? 0} movimento(s) reais com registro atomico em undo_log.jsonl?`,
+                  action: executeApply,
+                })
+              }
+              className="org-btn org-btn-primary"
+            >
+              Aplicar
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                setConfirmBox({
+                  title: "Confirmar Rollback do Ultimo Lote",
+                  description:
+                    "Restaurar todos os arquivos do lote mais recente pendente no undo_log.jsonl?",
+                  action: () => executeUndo(null),
+                })
+              }
+              className="org-btn org-btn-warning"
+            >
+              Desfazer
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleToggleWatcher()}
+              className={`org-btn ${
+                watcherRunning
+                  ? watcherGovPaused
+                    ? "org-btn-warning"
+                    : "org-btn-success"
+                  : ""
+              }`}
+              title="Vigia automatica cooperativa (pausa em GAMING/ECO)"
+            >
+              {watcherGovPaused
+                ? `Auto: PAUSA (${watcherGovPaused})`
+                : watcherRunning
+                  ? "Auto: ON"
+                  : "Auto: OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRootsConfig((prev) => !prev)}
+              aria-label="Configurar pastas alvo"
+              title="Configurar pastas alvo (ALLOWED_ROOTS)"
+              className="org-btn inline-flex items-center justify-center px-2"
+            >
+              <Folder className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </nav>
       </div>
-    </ModuleShell>
+
+      <div
+        data-testid="organizer-scroll-body"
+        className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1"
+      >
+        {/* CONFIGURACAO DE PASTAS ALVO */}
+        {showRootsConfig && (
+          <div className="org-card space-y-2.5">
+            <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-12">
+              <div className="md:col-span-7">
+                <label className="font-hud mb-1 block text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  Pastas Alvo (separadas por ;)
+                </label>
+                <input
+                  type="text"
+                  value={pathsInput}
+                  onChange={(e) => setPathsInput(e.target.value)}
+                  placeholder="C:\Users\...\Desktop;C:\Users\...\Downloads"
+                  className="w-full rounded-xl border border-zinc-700 bg-[#0e0e12] px-3.5 py-2 text-[12px] text-zinc-100 outline-none focus:border-blue-500"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[12px] text-zinc-400 md:col-span-5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={inPlaceOneDrive}
+                    onChange={(e) => {
+                      setInPlaceOneDrive(e.target.checked);
+                      setCloudMode(e.target.checked ? "in_place" : "protect_skip");
+                    }}
+                    className="accent-blue-500"
+                  />
+                  <span>OneDrive Organizado_Nuvem</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={includeEmpty}
+                    onChange={(e) => setIncludeEmpty(e.target.checked)}
+                    className="accent-blue-500"
+                  />
+                  <span>Isolar 0 B</span>
+                </label>
+                <select
+                  aria-label="Modo nuvem"
+                  value={cloudMode}
+                  onChange={(e) => {
+                    const mode = e.target.value as "in_place" | "protect_skip";
+                    setCloudMode(mode);
+                    setInPlaceOneDrive(mode === "in_place");
+                  }}
+                  className="w-auto rounded-xl border border-zinc-700 bg-[#0e0e12] px-2.5 py-1.5 text-[11.5px] text-zinc-100 outline-none focus:border-blue-500"
+                >
+                  <option value="in_place">Nuvem: Organizado_Nuvem</option>
+                  <option value="protect_skip">Nuvem: Somente Proteger</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(config?.allowed_roots ?? []).length === 0 ? (
+                <span className="rounded-full border border-zinc-700 px-2.5 py-0.5 font-mono text-[10.5px] text-amber-400">
+                  ALLOWED_ROOTS vazio ou servico :8775 offline
+                </span>
+              ) : (
+                (config?.allowed_roots ?? []).map((root) => (
+                  <button
+                    key={root}
+                    type="button"
+                    onClick={() => setPathsInput(root)}
+                    className="rounded-full border border-zinc-700 bg-[#0e0e12] px-2.5 py-0.5 font-mono text-[11px] text-zinc-400 hover:border-blue-500 hover:text-zinc-100"
+                  >
+                    {root}
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* STATUS BANNER */}
+        {banner && (
+          <div
+            role="status"
+            className={`rounded-xl border px-3.5 py-2.5 font-mono text-[12px] ${
+              banner.tone === "success"
+                ? "border-emerald-500/60 bg-[#121217] text-emerald-400"
+                : banner.tone === "warning"
+                  ? "border-amber-500/60 bg-[#121217] text-amber-300"
+                  : banner.tone === "error"
+                    ? "border-red-500/60 bg-[#121217] text-red-400"
+                    : "border-blue-500/60 bg-[#121217] text-blue-300"
+            }`}
+          >
+            {banner.message}
+          </div>
+        )}
+
+        {/* CONFIRM BOX (ADR-019) */}
+        {confirmBox && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-amber-500/80 bg-amber-500/10 px-4 py-3">
+            <div>
+              <div className="font-hud text-[12px] font-bold uppercase tracking-wider text-amber-400">
+                Confirmacao Obrigatoria · {confirmBox.title}
+              </div>
+              <div className="mt-0.5 text-[12px] text-zinc-200">{confirmBox.description}</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setConfirmBox(null)} className="org-btn">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = confirmBox.action;
+                  setConfirmBox(null);
+                  void fn();
+                }}
+                className="org-btn org-btn-danger"
+              >
+                Confirmar Acao Real
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CONTEUDO DAS 10 ABAS */}
+        {(showAll || activeTab === "overview") && (
+          <OrganizerOverviewTab
+            preview={preview}
+            disk={disk}
+            simDedup={simDedup}
+            onToggleSimDedup={() => setSimDedup((prev) => !prev)}
+            onRunPreview={() => void runPreview(false)}
+            onJumpTab={setActiveTab}
+            onSelectCategory={(cat) => {
+              setCatFilter(cat);
+              setActiveTab("explorer");
+            }}
+            onSelectGroup={(groupName) => {
+              setActiveGroupName(groupName);
+              setActiveTab("explorer");
+            }}
+          />
+        )}
+
+        {(showAll || activeTab === "compare") && <OrganizerCompareTab preview={preview} />}
+
+        {(showAll || activeTab === "explorer") && (
+          <OrganizerExplorerTab
+            preview={preview}
+            catFilter={catFilter}
+            onCatFilterChange={setCatFilter}
+            activeGroupName={activeGroupName}
+            onSelectGroupName={setActiveGroupName}
+          />
+        )}
+
+        {(showAll || activeTab === "dups") && (
+          <OrganizerDuplicatesTab
+            preview={preview}
+            onRequestTrash={(paths) =>
+              setConfirmBox({
+                title: "Confirmar Envio para a Lixeira",
+                description: `Enviar ${paths.length} arquivo(s) selecionado(s) para a Lixeira do Windows?`,
+                action: () => executeTrash(paths),
+              })
+            }
+          />
+        )}
+
+        {(showAll || activeTab === "watcher") && (
+          <OrganizerWatcherTab
+            config={config}
+            preview={preview}
+            envAudit={envAudit}
+            watcher={watcher}
+            onToggleCloudMode={() => void handleToggleCloudMode()}
+            onToggleWatcher={() => void handleToggleWatcher()}
+          />
+        )}
+
+        {(showAll || activeTab === "apps") && <OrganizerAppsTab appsReport={apps} />}
+
+        {(showAll || activeTab === "disk") && (
+          <OrganizerDiskTab
+            disk={disk}
+            xray={xray}
+            onRunXrayScan={() => void handleRunXrayScan()}
+          />
+        )}
+
+        {(showAll || activeTab === "jarvis") && <OrganizerJarvisBridgeTab />}
+
+        {(showAll || activeTab === "history") && (
+          <OrganizerHistoryTab
+            batches={history}
+            onRefresh={() => void loadHistory()}
+            onRequestUndoBatch={(batchId) =>
+              setConfirmBox({
+                title: "Confirmar Rollback do Lote",
+                description: `Reverter os movimentos pendentes do lote ${batchId}?`,
+                action: () => executeUndo(batchId),
+              })
+            }
+          />
+        )}
+      </div>
+    </section>
   );
 };

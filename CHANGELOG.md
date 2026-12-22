@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.15.2] - 2026-12-22
+### Alterado (Sprint 7 — Organizador Inteligente 1:1 no módulo inline `sprint/7-frontend`, `ADR-027`)
+- **`Organizador de Arquivos` (`02-web-hud/src/components/modules/JarvisFilesModule.tsx` + `organizer/`):** portado integralmente o design e as funções do `jarvis-organizador` (10 abas, ações Simular/Aplicar/Desfazer/Auto, confirmação obrigatória, donut A-Z, Telemetria SSD 80%, Raio-X C:, Apps, Nuvem/Vigia, Duplicados + Lixeira, Histórico + rollback).
+- **Proxy & API (`vite.config.ts`, `.env.example`, `src/api/organizer.ts`):** proxy `/organizer` -> `127.0.0.1:8775` e cliente tipado com token de sessão `X-Organizer-Token`, tratamento de 503 e estado offline.
+- **Layout:** cabeçalho/abas fixos e corpo com scroll interno dentro do chat.
+- **Verificação:** `9/9` testes Vitest, `tsc -b && vite build` limpo.
+
 ## [0.15.1] - 2026-12-22
 ### Alterado (Sprint 7 — Restauração dos Designs Originais 3D & Cockpit nos Módulos Inline `sprint/7-frontend`)
 - **Design System & Componentes Compartilhados (`02-web-hud/index.html`, `src/index.css`, `src/context/PersonaThemeContext.tsx`, `src/components/cockpit/`):**

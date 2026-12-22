@@ -1,4 +1,4 @@
-# CONTEXTO_PROJETO.md (Guia Mestre v5)
+﻿# CONTEXTO_PROJETO.md (Guia Mestre v5)
 
 ## 1. Objetivo
 Ecossistema de assistente pessoal distribuído composto por três personas (J.A.R.V.I.S., U.L.T.R.O.N. e V.I.S.Ã.O.).
@@ -144,22 +144,23 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 22/12/2026 - Antigravity (Porte integral dos designs originais 3D de Hardware Telemetry e páginas Cockpit Sprint 6 para os módulos inline em `sprint/7-frontend` sobre `3344006`) -> próximo: **Subir `jarvis-pc-monitor\iniciar_monitor.bat` caso deseje ver os sensores ao vivo da RX 6600/CPU no painel 3D, ou definir novos ajustes visuais/funcionais.**
-- **Sprint atual:** `Sprint 7 — Designs Completos 3D & Cockpit nos Módulos Inline por Persona (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026)` (`[x]` validado após última edição).
+- **Data / IA:** 22/12/2026 - Antigravity (Porte 1:1 do Organizador Inteligente `DanirlG7/jarvis-organizador` para o módulo inline `Organizador de Arquivos` em `sprint/7-frontend`) -> próximo: **Subir o serviço `jarvis-organizador` (FastAPI `127.0.0.1:8775`) para ver os dados reais no painel, ou pedir novos ajustes visuais.**
+- **Sprint atual:** `Sprint 7 — Designs Completos nos Módulos Inline por Persona (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Restaurado o design system completo de `f26ddee` / `jarvis-pc-monitor/static/` em `02-web-hud/index.html`, `src/index.css`, `src/context/PersonaThemeContext.tsx` e `src/components/cockpit/` (`HoloCube.tsx`, `GyroReactor`, `StatusPill.tsx`): 4 famílias tipográficas (`Orbitron`, `Oxanium`, `Plus Jakarta Sans`, `JetBrains Mono`), tokens `--card`/`--content`/`--primary` por persona e animações 3D CSS (`.gyro-3d`, `.fan-3d`, `.flip-card`, `.iso-board`, `.gauge-arc`, `.storage-beam`, `.tilt-surface`, `.flow-card`).
-  - Portado o **HUD 3D completo de Telemetria de Hardware** de `jarvis-pc-monitor/static/` para `JarvisMonitorModule.tsx` + `monitorData.ts`: 5 abas (`HUD Geral 3D`, `Sensores & Palco 3D` com Flip Cards 180°, `Filtro RAM & VRAM`, `Vigia 3x/Dia`, `Mini Overlay 3D`), Curva Holográfica 60fps em canvas, equalizador de 12 threads, leitura por voz TTS, `Simulador de Carga` e presets com banner explícito quando `:8765` está offline (`PREVIEW · :8765 OFFLINE`).
-  - Portados os painéis completos originais da Sprint 6 (`6ddecac~1`): `JarvisFilesModule` (Cockpit + descoberta de raízes `WORKER_ALLOWED_ROOTS` + `FILE_JANITOR dry_run`), `JarvisOpsModules` (Radar de Urgências, Briefings 06:30/22:30 + Inbox + Backups, Rotina Fixa Cuiabá + `updateRoutine` + Gmail), `UltronModules` (FinOps com gauge semicircular 80% + Telegram status + Pool ADR-011, Arena de Debate 3 colunas + Overrides, Fábrica de Código `CODE_FACTORY`), e `VisaoModules` (Cérebro Conjunto Obsidian + pgvector, Busca RAG, Aprendizado Contínuo e Perfil Operacional editável).
-  - Validado após a última edição em `02-web-hud/`: **`8/8` testes Vitest (`npm test`)** aprovados, **`tsc -b && vite build` (`npm run build`)** sem erros (`379.48 kB` JS / `43.93 kB` CSS) e **inspeção visual ao vivo** em `http://127.0.0.1:5173/` (`1440x820`, zero barra vertical, zero erros de console JS, validadas todas as abas do Monitor 3D, Organizador, Briefings, FinOps 80% gauge, Arena, Obsidian e Perfis).
-  - Regras respeitadas: `.env` real não lido/alterado (`Regra 2`); `01-cloud-core/`, `03-local-worker/` e `jarvis-pc-monitor/` preservados intactos (`Regra 3`).
+  - Substituído o painel simplificado `JarvisFilesModule.tsx` pelo **Organizador Inteligente completo** (`jarvis-organizador/app/static/`): topbar `ORGANIZADOR DE ARQUIVOS // J.A.R.V.I.S.` + pill do governador, 10 abas (`Resumo`, `Antes × Depois`, `Pastas`, `Duplicados`, `Nuvem`, `Apps`, `Disco C:`, `J.A.R.V.I.S.`, `Historico`, `Tudo`), ações `Simular`/`Aplicar`/`Desfazer`/`Auto: OFF`/pastas alvo, `Confirmacao Obrigatoria` (ADR-019), guia de 3 passos, 5 KPIs, donut de categorias, `Pastas em Destaque`, `Telemetria SSD & Teto Ideal 80%` (gauge + trilho + 4 tiles + simulação pós-dedup), Raio-X do Disco C:, Apps do Registro, Vigia 24/7, modo nuvem, Lixeira segura, flip cards 3D e Histórico com rollback por lote.
+  - Componentes separados em `src/components/modules/organizer/` (`organizerHelpers.ts`, `OrganizerOverviewTab.tsx`, `OrganizerTabsSecondary.tsx`); CSS escopado em `.org-hud` no `src/index.css`.
+  - Novo proxy Vite `/organizer` -> `VITE_ORGANIZER_TARGET` (`http://127.0.0.1:8775`, sem `Origin`) e cliente tipado `src/api/organizer.ts` (lê `<meta name="organizer-token">`, envia `X-Organizer-Token`, trata `503` do governador e `OrganizerOfflineError` sem dados falsos).
+  - Painel com cabeçalho/abas fixos e corpo com scroll interno (`max-h-full`), sem vazar sobre o cabeçalho de personas nem sobre o prompt.
+  - Validado: **`9/9` testes Vitest**, **`tsc -b && vite build`** limpo (`434.40 kB` JS / `56.95 kB` CSS).
+  - Regras respeitadas: `.env` real não lido (`Regra 2`); `01-cloud-core/`, `03-local-worker/` e o repo `jarvis-organizador` intactos (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
-  - No Vitest/`jsdom`, `HTMLCanvasElement.prototype.getContext("2d")` gera aviso esperado no `stderr`, tratado com segurança em `ParticleSphere`, `ParticleTitle` e `JarvisMonitorModule` (`8/8` testes passando).
-  - Servidor Vite local (`http://127.0.0.1:5173/`) segue em execução em segundo plano; com `jarvis-pc-monitor` desligado o módulo exibe o preview 3D junto ao aviso explícito de offline em `:8765`.
+  - Sem o serviço `:8775` ativo, o painel mostra `OFFLINE (8775)` e listas vazias (nenhum dado inventado).
+  - No `jsdom`, `getContext("2d")` gera aviso esperado no `stderr` (testes passam).
 - **Proximo passo exato:**
-  1. Testar `Monitor do PC` com `jarvis-pc-monitor\iniciar_monitor.bat` ativo para validar ao vivo os sensores da máquina, ou solicitar ajustes pontuais em algum módulo.
+  1. Rodar o `jarvis-organizador` (`uvicorn app.main:app --port 8775`) e abrir `Organizador de Arquivos` no HUD para validar com dados reais.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
   - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
 - **Problemas e bloqueios:**
-  - Permanecem no backlog do usuário apenas as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `3344006` (`feat(sprint7): adiciona modulos inline por persona no RuixenMoonChat`) -> commit atual logo em seguida nesta sessão.
+  - Permanecem no backlog apenas as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
+- **Ultimo commit:** `a3be2e9` -> commit atual logo em seguida nesta sessão.

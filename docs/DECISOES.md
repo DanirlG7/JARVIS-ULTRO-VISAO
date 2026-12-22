@@ -405,3 +405,8 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   3. **Fidelidade aos designs próprios de cada módulo:**
      - Os módulos inline preservam os designs originais criados pelo usuário no repositório: HUD 3D completo do `jarvis-pc-monitor/static/` no `Monitor do PC` (5 abas, Flip Cards 3D, Palco Isométrico B450M/RX 6600, Curva Holográfica 60fps e `Simulador de Carga` quando `:8765` está offline com aviso explícito) e o design system Cockpit Sprint 6 (`Orbitron`/`Oxanium`, `HoloCube`, `StatusPill`, gauge SVG 80%, `.storage-beam`, `.tilt-surface`) nos painéis de FinOps, Arena, Briefings/Rotinas, Obsidian, Perfis e Organizador de Arquivos.
 - **Motivo:** Transformar cada agente em um workspace operacional real direto na tela central do `RuixenMoonChat`, preservando exatamente o design de cada painel criado pelo usuário sem alterar os serviços de backend/worker.
+
+### ADR-027: Organizador Inteligente via Proxy Local `/organizer` (Sprint 7)
+- **Contexto:** o módulo `Organizador de Arquivos` era uma versão simplificada; o usuário já possui o `jarvis-organizador` (FastAPI `127.0.0.1:8775`) com UI e motor completos.
+- **Decisão:** o `02-web-hud` consome diretamente o `jarvis-organizador` via proxy Vite `/organizer` (mesmo padrão do `/monitor`, ADR-026), reaproveitando o token de sessão da UI (`X-Organizer-Token`), e replica 1:1 a interface em React escopada em `.org-hud`. `01-cloud-core` e `03-local-worker` não são alterados nesta etapa; `jarvis_bridge/` fica para integração futura.
+- **Consequências:** ações reais (aplicar, desfazer, lixeira, vigia) exigem confirmação explícita (ADR-019) e respeitam o governador GAMING/ECO (503). Sem o serviço ativo, o painel mostra offline sem dados simulados.

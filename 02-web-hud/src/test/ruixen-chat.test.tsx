@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
+import { resetOrganizerTokenCache } from "@/api/organizer";
 
 type MockFetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
@@ -25,6 +26,7 @@ function installFetchMock(handler: MockFetchHandler) {
 }
 
 afterEach(() => {
+  resetOrganizerTokenCache();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -474,7 +476,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
   it("abre Organizador de Arquivos inline, dispara dry_run e fecha modulo ao trocar persona", async () => {
     const user = userEvent.setup();
 
-    const fetchSpy = installFetchMock((url, init) => {
+    const fetchSpy = installFetchMock((url) => {
       if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
       if (url.endsWith("/api/auth/me")) {
         return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
@@ -497,35 +499,149 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
           rag: { baseDir: "", dirExists: false, postgresVectorEnabled: false, totalChunks: 0, distinctFiles: 0, pillars: [] },
         });
       }
-      if (url.endsWith("/api/worker/files/list")) {
-        return jsonResponse({
-          path: "C:\\JARVIS-ULTRO-VISAO",
-          entries: [
-            {
-              name: "CONTEXTO_PROJETO.md",
-              path: "C:\\JARVIS-ULTRO-VISAO\\CONTEXTO_PROJETO.md",
-              isDir: false,
-              sizeBytes: 4096,
-              modifiedAt: "2026-12-22T00:00:00Z",
-              ext: ".md",
-            },
-          ],
-          truncated: false,
-          state: "IDLE",
+      if (url === "/organizer/") {
+        return new Response('<meta name="organizer-token" content="test-org-token" />', {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
         });
       }
-      if (url.endsWith("/api/worker/tasks") && (!init?.method || init.method === "GET")) {
-        return jsonResponse([]);
-      }
-      if (url.endsWith("/api/worker/tasks") && init?.method === "POST") {
+      if (url.endsWith("/organizer/api/config")) {
         return jsonResponse({
-          id: 301,
-          taskType: "FILE_JANITOR",
-          payload: { target_dir: "C:\\JARVIS-ULTRO-VISAO", dry_run: true },
-          result: null,
-          status: "PENDING",
-          createdAt: "2026-12-22T00:00:00Z",
-          completedAt: null,
+          allowed_roots: ["C:\\Users\\daniel\\Desktop"],
+          state: "ACTIVE",
+          in_place_onedrive: true,
+          cloud_mode: "in_place",
+          include_empty: false,
+        });
+      }
+      if (url.includes("/organizer/api/telemetry/disk-xray")) {
+        return jsonResponse({
+          drive: "C:\\",
+          scanning: false,
+          needs_scan: false,
+          cached: true,
+          scanned_at: "2026-12-22T01:00:00Z",
+          mapped_bytes: 320 * 1024 * 1024 * 1024,
+          disk_total_bytes: 475.9 * 1024 * 1024 * 1024,
+          sections: [
+            { section: "Programacao & Dev", size_bytes: 80 * 1024 ** 3, count: 12, top_items: ["JARVIS"] },
+          ],
+          items: [
+            {
+              name: "JARVIS-ULTRO-VISAO",
+              path: "C:\\JARVIS-ULTRO-VISAO",
+              section: "Programacao & Dev",
+              size_bytes: 2 * 1024 ** 3,
+              safety_policy: "protegido_codigo",
+            },
+          ],
+        });
+      }
+      if (url.includes("/organizer/api/telemetry/disk")) {
+        return jsonResponse({
+          drive: "C:\\",
+          total_gb: 475.9,
+          used_gb: 361.93,
+          free_gb: 113.97,
+          used_pct: 76.1,
+          free_pct: 23.9,
+          ideal_ceiling_pct: 80,
+          ideal_ceiling_gb: 380.72,
+          headroom_gb: 18.79,
+          zone: "IDEAL",
+          alert_80: false,
+          message: "Ate 80%: preserva >= 20% livres p/ Windows Update, pagefile e TRIM.",
+        });
+      }
+      if (url.includes("/organizer/api/telemetry/apps")) {
+        return jsonResponse({
+          total_count: 82,
+          categories: [{ category: "Dev", count: 12 }],
+          apps: [{ name: "VS Code", publisher: "Microsoft", category: "Dev", estimated_size_mb: 512 }],
+        });
+      }
+      if (url.includes("/organizer/api/organizer/history")) {
+        return jsonResponse({ batches: [], count: 0 });
+      }
+      if (url.endsWith("/organizer/api/telemetry/environment")) {
+        return jsonResponse({
+          onedrive_running: true,
+          cloud_mode: "in_place",
+          in_place_onedrive: true,
+          total_cloud_placeholders: 0,
+          shortcut_targets_protected: 3,
+        });
+      }
+      if (url.endsWith("/organizer/api/organizer/watcher/status")) {
+        return jsonResponse({ running: false, paused_by_governor: null, cycles: 0, auto_moved_count: 0, logs: [] });
+      }
+      if (url.endsWith("/organizer/api/organizer/preview")) {
+        return jsonResponse({
+          roots_scanned: ["C:\\Users\\daniel\\Desktop"],
+          destination_dirs: { local: "C:\\Users\\daniel\\Desktop\\Organizado" },
+          in_place_onedrive: true,
+          include_empty: false,
+          truncated: false,
+          state: "ACTIVE",
+          planned_moves: [
+            {
+              source: "C:\\Users\\daniel\\Desktop\\Relatorio.pdf",
+              destination: "C:\\Users\\daniel\\Desktop\\Organizado\\02_Documentos\\Relatorio.pdf",
+              category: "02_Documentos",
+              size_bytes: 2048,
+              origin: "local",
+              reason: "ext",
+            },
+          ],
+          before_top_files: [
+            {
+              name: "Relatorio.pdf",
+              source: "C:\\Users\\daniel\\Desktop\\Relatorio.pdf",
+              category: "02_Documentos",
+              origin: "local",
+              size_bytes: 2048,
+            },
+          ],
+          groups: [
+            {
+              group_name: "Grupo_Relatorio_Demo",
+              category: "02_Documentos",
+              count: 2,
+              total_bytes: 6600,
+              files: [
+                {
+                  name: "Relatorio.pdf",
+                  source: "C:\\Users\\daniel\\Desktop\\Relatorio.pdf",
+                  origin: "local",
+                  size_bytes: 2048,
+                },
+              ],
+            },
+          ],
+          exact_duplicates: [
+            {
+              sha256: "abc123",
+              size_bytes: 3604,
+              keeper: "C:\\Users\\daniel\\Desktop\\setup.exe",
+              duplicates: ["C:\\Users\\daniel\\Desktop\\setup (1).exe"],
+              reclaimable_bytes: 3604,
+            },
+          ],
+          near_duplicate_groups: [],
+          empty_files: [],
+          protected_items: [],
+          categories: [{ category: "02_Documentos", count: 5, total_bytes: 15237 }],
+          summary: {
+            organizable_count: 11,
+            local_count: 11,
+            cloud_count: 1,
+            duplicate_count: 1,
+            duplicate_bytes: 3604,
+            near_duplicate_groups_count: 1,
+            empty_count: 1,
+            protected_count: 3,
+            total_organizable_bytes: 39000,
+          },
         });
       }
       if (url.endsWith("/api/debate")) {
@@ -547,13 +663,24 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     render(<App />);
     await user.click(await screen.findByRole("button", { name: /Organizador de Arquivos/i }));
 
-    expect(await screen.findByText("CONTEXTO_PROJETO.md")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Simular faxina \(dry_run\)/i }));
-    expect(await screen.findByText(/Simulação FILE_JANITOR \(dry_run=true\) enfileirada \(#301/i)).toBeInTheDocument();
+    expect((await screen.findAllByText("02_Documentos")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/76\.1%/i).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: /^Simular$/i }));
+    expect(await screen.findByText(/Simulacao concluida: 11 organizaveis, 1 duplicados SHA-256/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Antes × Depois$/i }));
+    expect(await screen.findByText(/Antes × Depois — Como Vai Ficar/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Duplicados/i }));
+    expect((await screen.findAllByText(/setup \(1\)\.exe/i)).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: /^Disco C:$/i }));
+    expect((await screen.findAllByText(/JARVIS-ULTRO-VISAO/i)).length).toBeGreaterThan(0);
+
     expect(fetchSpy.mock.calls.some(([u]) => String(u).endsWith("/api/ask"))).toBe(false);
 
     await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
-    expect(screen.queryByRole("heading", { name: /Organizador de Arquivos/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Resumo Geral/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Arena de Debate/i }));
     await user.type(screen.getByPlaceholderText(/Migrar backup/i), "Separar modulos em pastas");
@@ -561,5 +688,33 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(await screen.findByText(/Seguir modularizacao com code splitting\./i)).toBeInTheDocument();
     expect(screen.getByText(/Opção A \/\/ J\.A\.R\.V\.I\.S\./i)).toBeInTheDocument();
     expect(screen.getByText(/Opção B \/\/ U\.L\.T\.R\.O\.N\./i)).toBeInTheDocument();
+  });
+
+  it("exibe aviso claro de offline quando o servico jarvis-organizador (8775) esta inacessivel", async () => {
+    const user = userEvent.setup();
+
+    installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: "2026-12-21T21:00:00Z" }],
+          serverTimeCuiaba: "2026-12-21T21:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.startsWith("/organizer")) {
+        return jsonResponse({ error: "Bad Gateway" }, 502);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: /Organizador de Arquivos/i }));
+    expect(await screen.findByText(/OFFLINE \(8775\)/i)).toBeInTheDocument();
   });
 });
