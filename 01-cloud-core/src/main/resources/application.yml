@@ -58,6 +58,7 @@ app:
   security:
     jwt-secret: ${JWT_SECRET:}
     jwt-expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+    hud-auth-enabled: ${HUD_AUTH_ENABLED:true}
     admin-user: ${HUD_ADMIN_USER:}
     admin-password-hash: ${HUD_ADMIN_PASSWORD_HASH:}
     worker-api-key: ${WORKER_API_KEY:}

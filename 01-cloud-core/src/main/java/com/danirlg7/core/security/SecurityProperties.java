@@ -10,6 +10,7 @@ public class SecurityProperties {
 
     private String jwtSecret = "";
     private long jwtExpirationMinutes = 60;
+    private boolean hudAuthEnabled = true;
     private String adminUser = "";
     private String adminPasswordHash = "";
     private String workerApiKey = "";
@@ -30,6 +31,14 @@ public class SecurityProperties {
 
     public void setJwtExpirationMinutes(long jwtExpirationMinutes) {
         this.jwtExpirationMinutes = jwtExpirationMinutes;
+    }
+
+    public boolean isHudAuthEnabled() {
+        return hudAuthEnabled;
+    }
+
+    public void setHudAuthEnabled(boolean hudAuthEnabled) {
+        this.hudAuthEnabled = hudAuthEnabled;
     }
 
     public String getAdminUser() {

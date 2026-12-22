@@ -24,6 +24,7 @@ services:
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "6"
       LOCAL_WORKER_URL: http://host.docker.internal:8000
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      HUD_AUTH_ENABLED: ${HUD_AUTH_ENABLED:-false}
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

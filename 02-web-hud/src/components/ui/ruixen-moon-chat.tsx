@@ -13,10 +13,12 @@ import {
   PanelLeft,
   Paperclip,
   Radar,
+  RefreshCw,
   ShieldAlert,
   Sparkles,
   Square,
   Terminal,
+  WifiOff,
 } from "lucide-react";
 import {
   ApiError,
@@ -106,7 +108,7 @@ const QUICK_ACTION_ROWS: QuickActionItem[][] = [
 ];
 
 export default function RuixenMoonChat() {
-  const { session, coreStatus, logout, handleApiError } = useAuth();
+  const { coreStatus, username, authBlocked, refreshHealth, handleApiError } = useAuth();
   const { persona, setPersona, theme, allThemes } = usePersona();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -123,6 +125,7 @@ export default function RuixenMoonChat() {
   const [loadingConversations, setLoadingConversations] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingQuotas, setLoadingQuotas] = useState(false);
+  const [checkingHealth, setCheckingHealth] = useState(false);
   const [sending, setSending] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -173,9 +176,18 @@ export default function RuixenMoonChat() {
   }, [handleApiError]);
 
   useEffect(() => {
+    if (coreStatus !== "online" || authBlocked) {
+      return;
+    }
     void loadConversations();
     void loadQuotas();
-  }, [loadConversations, loadQuotas]);
+  }, [coreStatus, authBlocked, loadConversations, loadQuotas]);
+
+  async function handleReconnect() {
+    setCheckingHealth(true);
+    await refreshHealth();
+    setCheckingHealth(false);
+  }
 
   async function selectConversation(conv: ConversationSummary) {
     setError(null);
@@ -653,8 +665,7 @@ export default function RuixenMoonChat() {
         quotas={quotas}
         loadingQuotas={loadingQuotas}
         onRefreshQuotas={() => void loadQuotas()}
-        username={session?.username || "daniel"}
-        onLogout={logout}
+        username={username}
       />
 
       <div className="relative z-10 flex min-h-screen flex-1 flex-col">
@@ -746,6 +757,59 @@ export default function RuixenMoonChat() {
 
         {/* Área central */}
         <div className="flex flex-1 flex-col px-4 pb-4">
+          {coreStatus === "offline" && (
+            <div
+              role="status"
+              className="mx-auto mb-3 w-full max-w-2xl rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 backdrop-blur-md"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-medium">
+                  <WifiOff className="h-4 w-4 shrink-0 text-red-400" />
+                  <span>Núcleo inacessível</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleReconnect()}
+                  disabled={checkingHealth}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-400/30 bg-black/40 px-2.5 py-1 text-[11px] text-red-200 transition hover:bg-black/70 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${checkingHealth ? "animate-spin" : ""}`} />
+                  Reconectar
+                </button>
+              </div>
+              <p className="mt-1 text-neutral-300">
+                O backend 01-cloud-core não respondeu em /api/health. Inicie o Docker local para conversar.
+              </p>
+            </div>
+          )}
+
+          {coreStatus === "online" && authBlocked && (
+            <div
+              role="alert"
+              className="mx-auto mb-3 w-full max-w-2xl rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200 backdrop-blur-md"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-medium">
+                  <Lock className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span>Núcleo exigiu autenticação (401)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleReconnect()}
+                  disabled={checkingHealth}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-black/40 px-2.5 py-1 text-[11px] text-amber-200 transition hover:bg-black/70 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${checkingHealth ? "animate-spin" : ""}`} />
+                  Reconectar
+                </button>
+              </div>
+              <p className="mt-1 text-neutral-300">
+                Rode <code className="font-mono text-amber-100">.\scripts\modo-jogo.ps1 -Mode Trabalho</code> para
+                atualizar o container com acesso direto sem login (HUD_AUTH_ENABLED=false).
+              </p>
+            </div>
+          )}
+
           {notice && (
             <div className="mx-auto mb-2 w-full max-w-2xl rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 backdrop-blur-md">
               {notice}

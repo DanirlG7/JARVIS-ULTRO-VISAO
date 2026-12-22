@@ -28,17 +28,24 @@ public class JwtService {
 
     public JwtService(SecurityProperties properties, Clock clock) {
         String rawSecret = properties.getJwtSecret();
-        if (SecurityUtils.isPlaceholderSecret(rawSecret)) {
-            throw new IllegalStateException("JWT_SECRET must be configured with a non-placeholder value");
-        }
-        byte[] keyBytes = rawSecret.trim().getBytes(StandardCharsets.UTF_8);
-        if (keyBytes.length < 32) {
-            throw new IllegalStateException("JWT_SECRET must be at least 32 bytes (256 bits)");
-        }
         if (properties.getJwtExpirationMinutes() <= 0 || properties.getJwtExpirationMinutes() > MAX_EXPIRATION_MINUTES) {
             throw new IllegalStateException("JWT expiration minutes must be between 1 and " + MAX_EXPIRATION_MINUTES);
         }
-        this.secretKey = Keys.hmacShaKeyFor(keyBytes);
+        SecretKey resolvedKey;
+        if (!properties.isHudAuthEnabled()
+                && (SecurityUtils.isPlaceholderSecret(rawSecret) || rawSecret.trim().getBytes(StandardCharsets.UTF_8).length < 32)) {
+            resolvedKey = Jwts.SIG.HS256.key().build();
+        } else {
+            if (SecurityUtils.isPlaceholderSecret(rawSecret)) {
+                throw new IllegalStateException("JWT_SECRET must be configured with a non-placeholder value");
+            }
+            byte[] keyBytes = rawSecret.trim().getBytes(StandardCharsets.UTF_8);
+            if (keyBytes.length < 32) {
+                throw new IllegalStateException("JWT_SECRET must be at least 32 bytes (256 bits)");
+            }
+            resolvedKey = Keys.hmacShaKeyFor(keyBytes);
+        }
+        this.secretKey = resolvedKey;
         this.expirationMinutes = properties.getJwtExpirationMinutes();
         this.clock = clock;
     }

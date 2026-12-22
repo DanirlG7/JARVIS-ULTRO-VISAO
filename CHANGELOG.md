@@ -2,13 +2,22 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.1] - 2026-12-21
+### Alterado (Sprint 7 — Acesso Local Direto sem Usuário/Senha `sprint/7-frontend`, `ADR-025`)
+- **Frontend `02-web-hud/`:**
+  - Removida integralmente a tela de login (`src/pages/LoginPage.tsx`), o gate de sessão em `src/App.tsx`, os fluxos de `login`/`logout` em `AuthContext.tsx` e `api/client.ts` e o botão `Sair` em `SidebarPanel.tsx`.
+  - `RuixenMoonChat` abre direto no chat e mantém o aviso gracioso de `Núcleo inacessível` com botão `Reconectar` (além de alerta orientando rebuild caso um container antigo responda `401`).
+- **Backend `01-cloud-core/` & Plano B1 (`docker-compose.pc.yml`, `.env.example`):**
+  - Adicionada configuração `app.security.hud-auth-enabled` (`HUD_AUTH_ENABLED`, padrão `true` em `application.yml` e Oracle; `false` por padrão em `docker-compose.pc.yml`), permitindo acesso local direto sem JWT em `127.0.0.1` mantendo proteção para `Tailscale-Funnel-Request`, `/api/internal/**` (`X-API-Key`) e hardening `404`.
+- **Verificação:** `01-cloud-core` (**`123/123` testes Java** incluindo `LocalPasswordlessModeIntegrationTest`), `02-web-hud` (**`6/6` testes Vitest** + `tsc -b && vite build`) e `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` OK.
+
 ## [0.14.0] - 2026-12-21
 ### Adicionado (Sprint 7 — Base do Frontend Conversacional `sprint/7-frontend`, `ADR-024`)
 - **Frontend Local `02-web-hud/` (Vite 5 + React 18 + TypeScript + Tailwind CSS, sem Vercel):**
   - Registrada `ADR-024` em [docs/DECISOES.md](docs/DECISOES.md) retomando o módulo `02-web-hud/` estritamente local (`127.0.0.1:5173`) com proxy Vite removendo `Origin` para `http://127.0.0.1:8080` (`ADR-016`) e alias `@/*`.
-  - Base visual **Ruixen Moon Chat** (`src/components/ui/ruixen-moon-chat.tsx` + `moon-horizon.tsx`): fundo `#000000`, horizonte lunar luminoso adaptativo por persona (`JARVIS`, `ULTRON`, `VISAO`), caixa de prompt flutuante auto-expansível, anexo local de arquivo texto, ditado por voz (`Whisper` bloqueado com modo `Local` ativo) e 2 fileiras de atalhos rápidos.
+  - Base visual **Ruixen Moon Chat** (`src/components/ui/ruixen-moon-chat.tsx` + `moon-horizon.tsx` + `particle-sphere.tsx`): fundo `#000000`, horizonte lunar e esfera de partículas 3D interativa reativa ao mouse com paleta dinâmica por persona (`JARVIS`, `ULTRON`, `VISAO`), caixa de prompt flutuante auto-expansível, anexo local de arquivo texto, ditado por voz (`Whisper` bloqueado com modo `Local` ativo) e 2 fileiras de atalhos rápidos.
   - Autenticação JWT (`src/pages/LoginPage.tsx` + `AuthContext.tsx`) com estado gracioso de `Núcleo offline`, barra lateral retrátil (`src/components/SidebarPanel.tsx`) exibindo conversas (`/api/conversations`) e status em tempo real do PC + cotas (`/api/quotas`), além de renderização de mensagens (`src/components/MessageList.tsx`) com suporte a `manual-handoff`, compressão de memória e cartões `CONFIRMATION_REQUIRED`.
-- **Verificação:** `02-web-hud` (`npm test` com **`6/6` testes Vitest** + `tsc -b && vite build`).
+- **Verificação:** `02-web-hud` (`npm test` com **`7/7` testes Vitest**, `tsc -b && vite build` e inspeção visual ao vivo em `http://127.0.0.1:5173/`).
 
 ## [0.12.3] - 2026-12-13
 ### Otimizado / Adicionado (Desempenho Adaptativo B1 e Modo Jogo — `sprint/6-jarvis-brain-v5`, `ADR-020`)

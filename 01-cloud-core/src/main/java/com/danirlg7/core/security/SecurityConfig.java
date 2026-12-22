@@ -53,7 +53,7 @@ public class SecurityConfig {
             UniformAuthenticationEntryPoint authenticationEntryPoint,
             UniformAccessDeniedHandler accessDeniedHandler
     ) throws Exception {
-        JwtFilter jwtFilter = new JwtFilter(jwtService);
+        JwtFilter jwtFilter = new JwtFilter(jwtService, properties);
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource(properties)))

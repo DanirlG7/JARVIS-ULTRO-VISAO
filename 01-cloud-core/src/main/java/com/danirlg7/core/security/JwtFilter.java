@@ -16,11 +16,19 @@ import java.util.Optional;
 public class JwtFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String FUNNEL_HEADER = "Tailscale-Funnel-Request";
+    private static final String DEFAULT_LOCAL_USER = "local";
 
     private final JwtService jwtService;
+    private final SecurityProperties properties;
 
     public JwtFilter(JwtService jwtService) {
+        this(jwtService, new SecurityProperties());
+    }
+
+    public JwtFilter(JwtService jwtService, SecurityProperties properties) {
         this.jwtService = jwtService;
+        this.properties = properties;
     }
 
     @Override
@@ -43,7 +51,24 @@ public class JwtFilter extends OncePerRequestFilter {
             } else {
                 SecurityContextHolder.clearContext();
             }
+        } else if (!properties.isHudAuthEnabled() && !isFunnelRequest(request)) {
+            UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                    resolveLocalUsername(),
+                    null,
+                    List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+            );
+            SecurityContextHolder.getContext().setAuthentication(auth);
         }
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isFunnelRequest(HttpServletRequest request) {
+        String funnelHeader = request.getHeader(FUNNEL_HEADER);
+        return funnelHeader != null && !funnelHeader.isBlank();
+    }
+
+    private String resolveLocalUsername() {
+        String configured = properties.getAdminUser();
+        return (configured != null && !configured.isBlank()) ? configured.trim() : DEFAULT_LOCAL_USER;
     }
 }

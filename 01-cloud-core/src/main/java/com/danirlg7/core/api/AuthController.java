@@ -71,8 +71,12 @@ public class AuthController {
     }
 
     @GetMapping("/api/auth/me")
-    public Map<String, String> me(Authentication authentication) {
-        return Map.of("username", authentication.getName(), "role", "ADMIN");
+    public Map<String, Object> me(Authentication authentication) {
+        return Map.of(
+                "username", authentication.getName(),
+                "role", "ADMIN",
+                "authEnabled", properties.isHudAuthEnabled()
+        );
     }
 
     @PostMapping("/api/auth/login")

@@ -2,16 +2,10 @@ import type { PersonaMode } from "@/context/PersonaThemeContext";
 
 export type ComplexityLevel = "LOW" | "NORMAL" | "MEDIUM" | "CRITICAL";
 
-export interface LoginResponse {
-  token: string;
-  tokenType: string;
-  expiresInSeconds: number;
-  username: string;
-}
-
 export interface AuthMeResponse {
   username: string;
   role: string;
+  authEnabled?: boolean;
 }
 
 export interface HealthResponse {
@@ -174,7 +168,9 @@ export class CoreOfflineError extends Error {
 }
 
 export class UnauthorizedError extends Error {
-  constructor(message = "Sessão expirada ou credenciais inválidas.") {
+  constructor(
+    message = "O núcleo exigiu autenticação (401). Execute .\\scripts\\modo-jogo.ps1 -Mode Trabalho para atualizar o 01-cloud-core sem login."
+  ) {
     super(message);
     this.name = "UnauthorizedError";
   }
@@ -198,100 +194,16 @@ export class ApiError extends Error {
   }
 }
 
-const SESSION_KEY = "ultron_hud_session_v1";
-
-export interface StoredSession {
-  token: string;
-  username: string;
-  expiresAtMs: number;
-}
-
-let inMemorySession: StoredSession | null = null;
-
-function readValidSessionFrom(storage: Storage | undefined): StoredSession | null {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
-    if (
-      typeof parsed.token === "string" &&
-      parsed.token.length > 0 &&
-      typeof parsed.username === "string" &&
-      typeof parsed.expiresAtMs === "number" &&
-      Date.now() < parsed.expiresAtMs
-    ) {
-      return {
-        token: parsed.token,
-        username: parsed.username,
-        expiresAtMs: parsed.expiresAtMs,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function getStoredSession(): StoredSession | null {
-  if (inMemorySession) {
-    if (Date.now() < inMemorySession.expiresAtMs) {
-      return inMemorySession;
-    }
-    clearStoredSession();
-    return null;
-  }
-
-  const fromSession =
-    typeof window !== "undefined" ? readValidSessionFrom(window.sessionStorage) : null;
-  if (fromSession) {
-    inMemorySession = fromSession;
-    return fromSession;
-  }
-
-  const fromLocal =
-    typeof window !== "undefined" ? readValidSessionFrom(window.localStorage) : null;
-  if (fromLocal) {
-    inMemorySession = fromLocal;
-    return fromLocal;
-  }
-
-  clearStoredSession();
-  return null;
-}
-
-export function setStoredSession(login: LoginResponse, rememberMe = true): StoredSession {
-  const ttlMs = Math.max(60, login.expiresInSeconds || 3600) * 1000;
-  const session: StoredSession = {
-    token: login.token,
-    username: login.username,
-    expiresAtMs: Date.now() + ttlMs,
-  };
-  inMemorySession = session;
-  const serialized = JSON.stringify(session);
-  try {
-    if (rememberMe) {
-      window.localStorage?.setItem(SESSION_KEY, serialized);
-      window.sessionStorage?.removeItem(SESSION_KEY);
-    } else {
-      window.sessionStorage?.setItem(SESSION_KEY, serialized);
-      window.localStorage?.removeItem(SESSION_KEY);
-    }
-  } catch {
-    // fallback silencioso se storage estiver restrito; token segue em memoria
-  }
-  return session;
-}
+const LEGACY_SESSION_KEY = "ultron_hud_session_v1";
 
 export function clearStoredSession(): void {
-  inMemorySession = null;
   try {
-    window.sessionStorage.removeItem(SESSION_KEY);
+    window.sessionStorage.removeItem(LEGACY_SESSION_KEY);
   } catch {
     // noop
   }
   try {
-    window.localStorage.removeItem(SESSION_KEY);
+    window.localStorage.removeItem(LEGACY_SESSION_KEY);
   } catch {
     // noop
   }
@@ -311,7 +223,6 @@ export function buildApiUrl(path: string): string {
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
-  auth?: boolean;
   allowEmpty?: boolean;
   signal?: AbortSignal;
 };
@@ -329,7 +240,7 @@ async function parseJsonSafe(res: Response): Promise<unknown> {
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, auth = true, allowEmpty = false, signal } = opts;
+  const { method = "GET", body, allowEmpty = false, signal } = opts;
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
@@ -337,14 +248,6 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
-  }
-
-  if (auth) {
-    const session = getStoredSession();
-    if (!session) {
-      throw new UnauthorizedError("Sessão não autenticada.");
-    }
-    headers["Authorization"] = `Bearer ${session.token}`;
   }
 
   let response: Response;
@@ -381,12 +284,8 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   }
 
   if (response.status === 401) {
-    if (auth) {
-      clearStoredSession();
-    }
-    throw new UnauthorizedError(
-      auth ? "Sessão expirada ou não autorizada. Entre novamente." : "Usuário ou senha inválidos."
-    );
+    clearStoredSession();
+    throw new UnauthorizedError();
   }
 
   if (response.status === 429) {
@@ -416,7 +315,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 export const hudApi = {
   async checkHealth(signal?: AbortSignal): Promise<HealthResponse> {
     try {
-      const data = await request<HealthResponse>("/api/health", { auth: false, signal });
+      const data = await request<HealthResponse>("/api/health", { signal });
       if (!data || data.ok !== true) {
         throw new CoreOfflineError();
       }
@@ -427,15 +326,6 @@ export const hudApi = {
       }
       throw new CoreOfflineError();
     }
-  },
-
-  async login(username: string, password: string, rememberMe = true): Promise<StoredSession> {
-    const data = await request<LoginResponse>("/api/auth/login", {
-      method: "POST",
-      auth: false,
-      body: { username, password },
-    });
-    return setStoredSession(data, rememberMe);
   },
 
   me(signal?: AbortSignal): Promise<AuthMeResponse> {

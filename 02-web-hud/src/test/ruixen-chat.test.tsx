@@ -2,7 +2,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
-import { setStoredSession } from "@/api/client";
 
 type MockFetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
@@ -30,35 +29,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Ruixen Moon Chat HUD (ADR-024)", () => {
-  it("exibe estado gracioso de nucleo offline quando /api/health falha", async () => {
-    installFetchMock(() => Promise.reject(new Error("ECONNREFUSED")));
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getByText(/Núcleo inacessível/i)).toBeInTheDocument();
-    });
-    expect(screen.getByRole("button", { name: /Reconectar/i })).toBeInTheDocument();
-  });
-
-  it("realiza login JWT e abre a tela hero RuixenMoonChat", async () => {
+describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
+  it("abre direto o chat sem pedir usuario ou senha e exibe estado gracioso de nucleo offline", async () => {
     const user = userEvent.setup();
+    let online = false;
+
     installFetchMock((url) => {
-      if (url.endsWith("/api/health")) {
-        return jsonResponse({ ok: true });
+      if (!online) {
+        return Promise.reject(new Error("ECONNREFUSED"));
       }
-      if (url.endsWith("/api/auth/login")) {
-        return jsonResponse({
-          token: "jwt-token-test",
-          tokenType: "Bearer",
-          expiresInSeconds: 3600,
-          username: "daniel",
-        });
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
       }
-      if (url.endsWith("/api/conversations")) {
-        return jsonResponse([]);
-      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
       if (url.endsWith("/api/quotas")) {
         return jsonResponse({
           localOnline: true,
@@ -72,30 +56,48 @@ describe("Ruixen Moon Chat HUD (ADR-024)", () => {
 
     render(<App />);
 
-    await screen.findByText(/Núcleo online/i);
-    await user.type(screen.getByLabelText(/Usuário/i), "daniel");
-    await user.type(screen.getByLabelText(/Senha/i), "segredo-super-forte");
-    await user.click(screen.getByRole("button", { name: /Entrar no chat/i }));
+    expect(screen.queryByLabelText(/Usuário/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Senha/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Entrar no chat/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /J\.A\.R\.V\.I\.S\. AI/i })).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /J\.A\.R\.V\.I\.S\. AI/i })).toBeInTheDocument();
+      expect(screen.getByText(/Núcleo inacessível/i)).toBeInTheDocument();
+    });
+
+    online = true;
+    await user.click(screen.getByRole("button", { name: /Reconectar/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Núcleo inacessível/i)).not.toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: /Analisar Código/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notas Obsidian/i })).toBeInTheDocument();
   });
 
-  it("aplica atalhos rapidos com troca de persona e ativacao automatica de Local + RAG", async () => {
-    const user = userEvent.setup();
-    setStoredSession({
-      token: "jwt-valid",
-      tokenType: "Bearer",
-      expiresInSeconds: 3600,
-      username: "daniel",
+  it("informa quando container antigo ainda retorna 401 no backend", async () => {
+    installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) return jsonResponse({ error: "Unauthorized" }, 401);
+      return jsonResponse({}, 404);
     });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Núcleo exigiu autenticação \(401\)/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/modo-jogo\.ps1 -Mode Trabalho/i)).toBeInTheDocument();
+  });
+
+  it("aplica atalhos rapidos com troca de persona, particulas e ativacao de Local + RAG", async () => {
+    const user = userEvent.setup();
 
     installFetchMock((url) => {
       if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
-      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
       if (url.endsWith("/api/conversations")) return jsonResponse([]);
       if (url.endsWith("/api/quotas")) {
         return jsonResponse({
@@ -109,28 +111,29 @@ describe("Ruixen Moon Chat HUD (ADR-024)", () => {
     });
 
     render(<App />);
-    await screen.findByRole("heading", { name: /J\.A\.R\.V\.I\.S\. AI/i });
+    const canvas = await screen.findByTestId("persona-particles");
+    expect(canvas).toHaveAttribute("data-persona-color", "JARVIS");
 
     await user.click(screen.getByRole("button", { name: /Auditar FinOps/i }));
     expect(screen.getByRole("heading", { name: /U\.L\.T\.R\.O\.N\. AI/i })).toBeInTheDocument();
+    expect(canvas).toHaveAttribute("data-persona-color", "ULTRON");
+
+    await user.click(screen.getByRole("button", { name: /V\.I\.S\.Ã\.O\./i }));
+    expect(canvas).toHaveAttribute("data-persona-color", "VISAO");
 
     await user.click(screen.getByRole("button", { name: /Notas Obsidian/i }));
     expect(screen.getByRole("button", { name: /^Local$/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /^RAG$/i })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("envia pergunta para /api/ask, renderiza thread e permite confirmar acao WORKER_TASK em dry_run", async () => {
+  it("envia pergunta para /api/ask sem JWT e permite confirmar acao WORKER_TASK em dry_run", async () => {
     const user = userEvent.setup();
-    setStoredSession({
-      token: "jwt-valid",
-      tokenType: "Bearer",
-      expiresInSeconds: 3600,
-      username: "daniel",
-    });
 
     const fetchSpy = installFetchMock((url) => {
       if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
-      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
       if (url.endsWith("/api/conversations")) return jsonResponse([]);
       if (url.endsWith("/api/quotas")) {
         return jsonResponse({
@@ -199,18 +202,14 @@ describe("Ruixen Moon Chat HUD (ADR-024)", () => {
     expect(sentPayload.payload.dry_run).toBe(true);
   });
 
-  it("abre barra lateral com conversas e painel de status do PC e cotas", async () => {
+  it("abre barra lateral com conversas e painel de status do PC sem botao Sair", async () => {
     const user = userEvent.setup();
-    setStoredSession({
-      token: "jwt-valid",
-      tokenType: "Bearer",
-      expiresInSeconds: 3600,
-      username: "daniel",
-    });
 
     installFetchMock((url) => {
       if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
-      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
       if (url.endsWith("/api/conversations")) {
         return jsonResponse([
           {
@@ -288,6 +287,7 @@ describe("Ruixen Moon Chat HUD (ADR-024)", () => {
     expect(await screen.findByText(/Auditoria de faturas/i)).toBeInTheDocument();
     expect(screen.getByText(/410\/500/)).toBeInTheDocument();
     expect(screen.getByText(/Alerta de consumo/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sair/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByText(/Auditoria de faturas/i));
     await screen.findByText(/Fatura conferida localmente\./i);
@@ -296,16 +296,12 @@ describe("Ruixen Moon Chat HUD (ADR-024)", () => {
 
   it("exibe erro fail-closed 503 sem apagar o texto quando Local esta ativo e worker falha", async () => {
     const user = userEvent.setup();
-    setStoredSession({
-      token: "jwt-valid",
-      tokenType: "Bearer",
-      expiresInSeconds: 3600,
-      username: "daniel",
-    });
 
     installFetchMock((url) => {
       if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
-      if (url.endsWith("/api/auth/me")) return jsonResponse({ username: "daniel", role: "ADMIN" });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
       if (url.endsWith("/api/conversations")) return jsonResponse([]);
       if (url.endsWith("/api/quotas")) {
         return jsonResponse({

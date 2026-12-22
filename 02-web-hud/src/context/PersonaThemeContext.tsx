@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState } from "react";
 
 export type PersonaMode = "JARVIS" | "ULTRON" | "VISAO";
 
+export type RgbTuple = readonly [number, number, number];
+
 export type PersonaTheme = {
   mode: PersonaMode;
   title: string;
@@ -12,6 +14,11 @@ export type PersonaTheme = {
   activeButton: string;
   ringFocus: string;
   dotColor: string;
+  particleColors: {
+    primary: RgbTuple;
+    secondary: RgbTuple;
+    highlight: RgbTuple;
+  };
 };
 
 const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
@@ -25,6 +32,11 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
     activeButton: "bg-indigo-500 hover:bg-indigo-400 text-white",
     ringFocus: "focus-within:border-indigo-400/50 focus-within:ring-indigo-500/20",
     dotColor: "bg-indigo-400",
+    particleColors: {
+      primary: [99, 102, 241],
+      secondary: [56, 189, 248],
+      highlight: [224, 231, 255],
+    },
   },
   ULTRON: {
     mode: "ULTRON",
@@ -36,6 +48,11 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
     activeButton: "bg-red-500 hover:bg-red-400 text-white",
     ringFocus: "focus-within:border-red-400/50 focus-within:ring-red-500/20",
     dotColor: "bg-red-400",
+    particleColors: {
+      primary: [239, 68, 68],
+      secondary: [249, 115, 22],
+      highlight: [254, 202, 202],
+    },
   },
   VISAO: {
     mode: "VISAO",
@@ -47,6 +64,11 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
     activeButton: "bg-amber-400 hover:bg-amber-300 text-neutral-950",
     ringFocus: "focus-within:border-amber-400/50 focus-within:ring-amber-500/20",
     dotColor: "bg-amber-400",
+    particleColors: {
+      primary: [245, 158, 11],
+      secondary: [250, 204, 21],
+      highlight: [254, 243, 199],
+    },
   },
 };
 

@@ -4,7 +4,6 @@ import {
   Cpu,
   History,
   Lock,
-  LogOut,
   Plus,
   RefreshCw,
   X,
@@ -24,7 +23,6 @@ interface SidebarPanelProps {
   loadingQuotas: boolean;
   onRefreshQuotas: () => void;
   username: string;
-  onLogout: () => void;
 }
 
 export const SidebarPanel: React.FC<SidebarPanelProps> = ({
@@ -39,7 +37,6 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
   loadingQuotas,
   onRefreshQuotas,
   username,
-  onLogout,
 }) => {
   const { allThemes } = usePersona();
   const primaryNode = quotas?.nodes?.[0];
@@ -240,14 +237,9 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
 
           <div className="flex items-center justify-between border-t border-white/10 pt-2.5 text-xs">
             <span className="truncate font-mono text-[11px] text-neutral-400">{username}</span>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-neutral-400 transition hover:bg-white/5 hover:text-white"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sair
-            </button>
+            <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] text-neutral-400">
+              Acesso direto · 127.0.0.1
+            </span>
           </div>
         </div>
       </aside>

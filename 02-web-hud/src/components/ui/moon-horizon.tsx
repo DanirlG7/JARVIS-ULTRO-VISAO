@@ -1,4 +1,5 @@
 import React from "react";
+import { ParticleSphere } from "@/components/ui/particle-sphere";
 
 interface MoonHorizonProps {
   compact?: boolean;
@@ -19,6 +20,9 @@ export const MoonHorizon: React.FC<MoonHorizonProps> = ({ compact = false }) => 
           compact ? "top-[64%] opacity-40" : "top-[34%] sm:top-[32%] opacity-95"
         }`}
       />
+
+      {/* Esfera de partículas interativa atrás do chat com cor por persona */}
+      <ParticleSphere compact={compact} />
     </div>
   );
 };

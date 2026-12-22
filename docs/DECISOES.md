@@ -372,3 +372,21 @@ Este documento registra todas as decisões estruturais do ecossistema **J.A.R.V.
   3. **Preservação de outros módulos (`Regra 3`):**
      - `01-cloud-core/`, `03-local-worker/`, `jarvis-pc-monitor/`, `scripts/modo-jogo.ps1` e `docker-compose.*.yml` permanecem intactos; o frontend roda sob demanda localmente (`npm run dev` / `npm run preview`).
 - **Motivo:** Iniciar o novo frontend do ecossistema pela interface conversacional Ruixen Moon Chat de forma leve, local e extensível sem alterar o backend validado.
+
+---
+
+### ADR-025: Acesso Local Direto sem Usuário e Senha no Modo PC (`HUD_AUTH_ENABLED=false`) (Sprint 7)
+- **Data:** 21/12/2026
+- **Status:** Aprovado (solicitado pelo usuário em 21/12/2026)
+- **Decisão:**
+  1. **Remoção da etapa de usuário/senha no `02-web-hud/`:**
+     - Excluída `02-web-hud/src/pages/LoginPage.tsx` e removido o gate de sessão em `App.tsx`, `AuthContext.tsx`, `api/client.ts` e o botão `Sair` em `SidebarPanel.tsx`.
+     - O frontend local em `127.0.0.1:5173` abre diretamente no `RuixenMoonChat`, exibindo o banner gracioso de `Núcleo inacessível` + `Reconectar` dentro do próprio chat quando o backend está offline (ou alerta orientando rebuild se um container antigo responder `401`).
+  2. **Modo local sem senha configurável no `01-cloud-core` (`Regra 3`):**
+     - Adicionada a propriedade `app.security.hud-auth-enabled` (`HUD_AUTH_ENABLED`, padrão `true` em `application.yml` e na Oracle via `docker-compose.cloud.yml`, mantendo intactas as políticas e testes de hardening da Sprint 2).
+     - No override estritamente local **`docker-compose.pc.yml`** (escutando apenas `127.0.0.1:8080:8080`), `HUD_AUTH_ENABLED` passa a assumir `false` por padrão (`${HUD_AUTH_ENABLED:-false}`).
+     - Com `hud-auth-enabled=false`, `JwtFilter` autentica automaticamente requisições locais como `ROLE_ADMIN` (usando `HUD_ADMIN_USER` ou `"local"`), `JwtService` aceita inicialização sem exigir `JWT_SECRET` forte e `GET /api/auth/me` expõe `"authEnabled": false`.
+  3. **Defesas preservadas:**
+     - Rotas internas `/api/internal/**` permanecem estritamente protegidas por `X-API-Key` (`ApiKeyFilter`), tráfego público com cabeçalho `Tailscale-Funnel-Request` nunca recebe bypass automático (retorna `401`), e o hardening `404` uniforme para rotas inexistentes/bloqueadas (`/actuator`, `/.env`) permanece ativo.
+     - Caso o usuário exponha o núcleo na Oracle (`docker-compose.cloud.yml`) ou ative Tailscale Funnel público, `HUD_AUTH_ENABLED` deve ser mantido como `true`.
+- **Motivo:** Eliminar atrito desnecessário de login com usuário e senha no uso pessoal exclusivamente local (`127.0.0.1:5173` -> `127.0.0.1:8080`) sem enfraquecer a arquitetura de segurança para cenários expostos (Funnel/Oracle) nem quebrar as rotas internas do worker.
