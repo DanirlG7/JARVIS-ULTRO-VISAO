@@ -143,14 +143,15 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-025: Remoção da etapa de usuário e senha no `02-web-hud/` (`LoginPage.tsx` e gate de sessão removidos) e modo local sem senha configurável no `01-cloud-core` (`HUD_AUTH_ENABLED=false` em `docker-compose.pc.yml`, mantendo `true` por padrão em `application.yml`/`docker-compose.cloud.yml`, proteção contra `Tailscale-Funnel-Request` e `X-API-Key` em `/api/internal/**`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 21/12/2026 - Antigravity (Evolução do `ParticleSphere` para 3.500 partículas em 28 enxames, rastro com brilho aditivo e formato nanorrobô em `sprint/7-frontend` sobre `248fe2f`) -> próximo: **Definir a próxima adição funcional sobre a base `RuixenMoonChat` (Arena `/api/debate`, Radar `/api/radar`, Briefings/Inbox ou Obsidian).**
-- **Sprint atual:** `Sprint 7 — Frontend Ruixen Moon Chat sem Login + Enxame Nanorrobô (sprint/7-frontend, ADR-024 / ADR-025)` (`[x]` validado após última edição).
+- **Data / IA:** 21/12/2026 - Antigravity (Título animado por partículas `ParticleTitle.tsx` integrado ao `RuixenMoonChat` em `sprint/7-frontend` sobre `86d3056`) -> próximo: **Definir a próxima adição funcional sobre a base `RuixenMoonChat` (Arena `/api/debate`, Radar `/api/radar`, Briefings/Inbox ou Obsidian).**
+- **Sprint atual:** `Sprint 7 — Frontend Ruixen Moon Chat sem Login + Enxame Nanorrobô + ParticleTitle (sprint/7-frontend, ADR-024 / ADR-025)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Atualizado `02-web-hud/src/components/ui/particle-sphere.tsx` com as 5 melhorias solicitadas pelo usuário: `3.500` partículas no desktop (`2.000` em `< 768px` para preservar performance mobile), `28` enxames orbitais (`inSwarm` 65%), rastro suave via `destination-out` (`alpha 0.38`) + composição aditiva `lighter`, movimento ondulatório composto (`wave`) e renderização quadrada estilo nanorrobô com micro-jitter (`jx`/`jy`) e reflexo metálico em cruz cintilante.
-  - Validado após a última edição em `02-web-hud/`: **`6/6` testes Vitest (`npm test`)**, **`tsc -b && vite build` (`npm run build`)** sem erros e **inspeção visual ao vivo** no navegador integrado em `http://127.0.0.1:5173/` (`1440x820`, `PC WORK` online, zero erros de console, contraste nítido atrás do `RuixenMoonChat` nas personas `JARVIS`, `ULTRON` e `VISAO`).
-  - Regras respeitadas: `.env` real não lido/alterado (`Regra 2`); apenas `02-web-hud/src/components/ui/particle-sphere.tsx`, `CHANGELOG.md` e `CONTEXTO_PROJETO.md` alterados (`Regra 3`).
+  - Criado `02-web-hud/src/components/ui/ParticleTitle.tsx` (com fases `BOUNCE=1.8s`, `HOLD=4s`, `REWIND=0.7s`, `PAUSE=0.3s`, efeito balão `0.12`, rastro por `destination-out`, cor sincronizada com `theme.particleColors.highlight`, preservação do `<h1>` acessível com `color: transparent`, respeito a `prefers-reduced-motion`, guarda de `document.fonts?.ready` e dimensões `> 0`).
+  - Substituído o `<h1>` estático da tela hero em `02-web-hud/src/components/ui/ruixen-moon-chat.tsx` por `<ParticleTitle text={theme.title} className="text-4xl font-semibold tracking-tight text-white sm:text-5xl" />` e adicionado asserção em `02-web-hud/src/test/ruixen-chat.test.tsx`.
+  - Validado após a última edição em `02-web-hud/`: **`6/6` testes Vitest (`npm test`)**, **`tsc -b && vite build` (`npm run build`)** sem erros e **inspeção visual ao vivo** no navegador integrado em `http://127.0.0.1:5173/` (`1440x820`, canvas `534x328`, formação e legibilidade confirmadas para `J.A.R.V.I.S. AI`, `U.L.T.R.O.N. AI` e `V.I.S.Ã.O. AI`, zero erros de console).
+  - Regras respeitadas: `.env` real não lido/alterado (`Regra 2`); alterações restritas a `02-web-hud/`, `CHANGELOG.md` e `CONTEXTO_PROJETO.md` (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
-  - No Vitest/`jsdom`, `HTMLCanvasElement.prototype.getContext("2d")` emite aviso esperado no `stderr` sem pacote nativo `canvas`, mas `ParticleSphere` trata `ctx === null` sem falhar (`6/6` testes passando).
+  - No Vitest/`jsdom`, `HTMLCanvasElement.prototype.getContext("2d")` emite aviso esperado no `stderr` sem pacote nativo `canvas`, mas `ParticleSphere` e `ParticleTitle` tratam `ctx === null` sem falhar (`6/6` testes passando).
   - Servidor Vite local (`http://127.0.0.1:5173/`) segue ativo em segundo plano para inspeções imediatas via navegador integrado.
 - **Proximo passo exato:**
   1. Implementar o próximo módulo funcional solicitado pelo usuário sobre a base `RuixenMoonChat` (Arena de Debate, Radar, Briefings/Inbox ou Obsidian).
@@ -159,4 +160,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
 - **Problemas e bloqueios:**
   - Permanecem no backlog do usuário apenas as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `248fe2f` (`feat(sprint7): remove login por usuario e senha no modo local (ADR-025)`)
+- **Ultimo commit:** `86d3056` (`feat(sprint7): evolui particulas para enxames nanorobo com rastro e brilho`)

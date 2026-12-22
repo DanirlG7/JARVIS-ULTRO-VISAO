@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.3] - 2026-12-21
+### Adicionado (Sprint 7 — Título Animado por Partículas `ParticleTitle` `sprint/7-frontend`)
+- **Título Hero (`02-web-hud/src/components/ui/ParticleTitle.tsx` & `ruixen-moon-chat.tsx`):**
+  - Adicionado componente `ParticleTitle` com animação cíclica de formação por partículas (quique `BOUNCE=1.8s`, efeito balão `0.12` durante `HOLD=4s`, rebobinagem rápida `REWIND=0.7s` com rastro por `destination-out` e cor `theme.particleColors.highlight` adaptada por persona).
+  - Integrado ao título principal de `RuixenMoonChat` preservando o `<h1>` no layout e leitores de tela, com guarda para `prefers-reduced-motion` e `document.fonts?.ready`.
+- **Verificação:** `02-web-hud` (`6/6` testes Vitest, `tsc -b && vite build` e inspeção visual ao vivo em `http://127.0.0.1:5173/` para `J.A.R.V.I.S. AI`, `U.L.T.R.O.N. AI` e `V.I.S.Ã.O. AI`).
+
 ## [0.14.2] - 2026-12-21
 ### Otimizado (Sprint 7 — Enxames Nanorrobô no `ParticleSphere` `sprint/7-frontend`)
 - **Visual e Física (`02-web-hud/src/components/ui/particle-sphere.tsx`):**

@@ -113,6 +113,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     render(<App />);
     const canvas = await screen.findByTestId("persona-particles");
     expect(canvas).toHaveAttribute("data-persona-color", "JARVIS");
+    expect(document.querySelector('[data-testid="particle-title-canvas"]')).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Auditar FinOps/i }));
     expect(screen.getByRole("heading", { name: /U\.L\.T\.R\.O\.N\. AI/i })).toBeInTheDocument();

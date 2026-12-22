@@ -32,6 +32,7 @@ import {
 import { type ChatBubble, MessageList } from "@/components/MessageList";
 import { SidebarPanel } from "@/components/SidebarPanel";
 import { MoonHorizon } from "@/components/ui/moon-horizon";
+import { ParticleTitle } from "@/components/ui/ParticleTitle";
 import { useAuth } from "@/context/AuthContext";
 import { type PersonaMode, usePersona } from "@/context/PersonaThemeContext";
 
@@ -829,9 +830,10 @@ export default function RuixenMoonChat() {
           {isHeroView ? (
             <div className="flex flex-1 flex-col items-center justify-center py-8">
               <div className="mb-10 text-center">
-                <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                  {theme.title}
-                </h1>
+                <ParticleTitle
+                  text={theme.title}
+                  className="text-4xl font-semibold tracking-tight text-white sm:text-5xl"
+                />
                 <p className="mt-2.5 text-sm text-neutral-300/85">{theme.subtitle}</p>
               </div>
 
