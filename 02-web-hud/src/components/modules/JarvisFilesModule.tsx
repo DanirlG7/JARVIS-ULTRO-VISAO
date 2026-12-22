@@ -15,6 +15,7 @@ import {
   type OrganizerXrayResponse,
 } from "@/api/organizer";
 import { HoloCube } from "@/components/cockpit/HoloCube";
+import { CircuitLoader } from "@/components/ui/CircuitLoader";
 import {
   TAB_TITLES,
   formatBytes,
@@ -83,6 +84,7 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
   const [activeGroupName, setActiveGroupName] = useState<string | null>(null);
 
   const [offline, setOffline] = useState(false);
+  const [bootstrapping, setBootstrapping] = useState(true);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [confirmBox, setConfirmBox] = useState<ConfirmDialogState | null>(null);
@@ -251,6 +253,8 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
       } catch (err) {
         if (!active) return;
         handleError(err, "Organizador local (127.0.0.1:8775) inacessivel.");
+      } finally {
+        if (active) setBootstrapping(false);
       }
     }
     void bootstrap();
@@ -653,24 +657,28 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
         )}
 
         {/* CONTEUDO DAS 10 ABAS */}
-        {(showAll || activeTab === "overview") && (
-          <OrganizerOverviewTab
-            preview={preview}
-            disk={disk}
-            simDedup={simDedup}
-            onToggleSimDedup={() => setSimDedup((prev) => !prev)}
-            onRunPreview={() => void runPreview(false)}
-            onJumpTab={setActiveTab}
-            onSelectCategory={(cat) => {
-              setCatFilter(cat);
-              setActiveTab("explorer");
-            }}
-            onSelectGroup={(groupName) => {
-              setActiveGroupName(groupName);
-              setActiveTab("explorer");
-            }}
-          />
-        )}
+        {bootstrapping ? (
+          <CircuitLoader label="Sincronizando Organizador..." />
+        ) : (
+          <>
+            {(showAll || activeTab === "overview") && (
+              <OrganizerOverviewTab
+                preview={preview}
+                disk={disk}
+                simDedup={simDedup}
+                onToggleSimDedup={() => setSimDedup((prev) => !prev)}
+                onRunPreview={() => void runPreview(false)}
+                onJumpTab={setActiveTab}
+                onSelectCategory={(cat) => {
+                  setCatFilter(cat);
+                  setActiveTab("explorer");
+                }}
+                onSelectGroup={(groupName) => {
+                  setActiveGroupName(groupName);
+                  setActiveTab("explorer");
+                }}
+              />
+            )}
 
         {(showAll || activeTab === "compare") && <OrganizerCompareTab preview={preview} />}
 
@@ -732,6 +740,8 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
               })
             }
           />
+        )}
+          </>
         )}
       </div>
     </section>

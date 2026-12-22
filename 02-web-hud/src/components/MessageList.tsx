@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, Copy, Lock, Wrench } from "lucide-react";
 import type { ExecutedAction } from "@/api/client";
+import { CircuitLoader } from "@/components/ui/CircuitLoader";
 import { type PersonaMode, usePersona } from "@/context/PersonaThemeContext";
 
 export type ChatBubble = {
@@ -44,8 +45,8 @@ export const MessageList: React.FC<MessageListProps> = ({
 
   if (loadingMessages) {
     return (
-      <div className="flex flex-1 items-center justify-center py-12 font-mono text-xs text-neutral-400">
-        Carregando mensagens...
+      <div className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center py-6">
+        <CircuitLoader label="Carregando mensagens..." />
       </div>
     );
   }

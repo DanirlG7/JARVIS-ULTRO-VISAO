@@ -910,3 +910,31 @@ body,
   overflow-y: auto;
   padding-right: 4px;
 }
+
+/* Circuit / PCB Holographic Loader */
+@keyframes circuitSkeletonPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+@keyframes circuitTraceFlow {
+  from { stroke-dashoffset: 720; }
+  to { stroke-dashoffset: 0; }
+}
+.circuit-skeleton {
+  animation: circuitSkeletonPulse 1.8s ease-in-out infinite;
+}
+.circuit-trace-flow {
+  stroke-width: 1.5;
+  fill: none;
+  stroke-dasharray: 120 600;
+  stroke-dashoffset: 720;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  animation: circuitTraceFlow 4.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .circuit-skeleton,
+  .circuit-trace-flow {
+    animation: none !important;
+  }
+}
