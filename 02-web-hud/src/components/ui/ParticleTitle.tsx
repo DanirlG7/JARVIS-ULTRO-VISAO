@@ -5,14 +5,10 @@ import { usePersona } from "@/context/PersonaThemeContext";
 interface ParticleTitleProps {
   text: string;
   className?: string;
-  as?: "h1" | "h2";
-  compact?: boolean;
 }
 
-const DEFAULT_PAD_X = 110;
-const DEFAULT_PAD_Y = 90;
-const COMPACT_PAD_X = 36;
-const COMPACT_PAD_Y = 22;
+const PAD_X = 110;
+const PAD_Y = 90;
 
 const REWIND = 0.75; // dispersa o nome anterior ao trocar de agente
 const FORM = 2.0; // enxame converge formando o novo título
@@ -35,20 +31,13 @@ interface TitleDot {
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const easeOutCubic = (v: number) => 1 - Math.pow(1 - v, 3);
 
-export const ParticleTitle: React.FC<ParticleTitleProps> = ({
-  text,
-  className = "",
-  as = "h1",
-  compact = false,
-}) => {
+export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = "" }) => {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previousDots = useRef<TitleDot[]>([]);
   const { persona, theme } = usePersona();
   const targetColorsRef = useRef(theme.particleColors);
   targetColorsRef.current = theme.particleColors;
-  const padX = compact ? COMPACT_PAD_X : DEFAULT_PAD_X;
-  const padY = compact ? COMPACT_PAD_Y : DEFAULT_PAD_Y;
 
   useEffect(() => {
     const title = titleRef.current;
@@ -86,8 +75,8 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
 
     const build = () => {
       if (title.offsetWidth <= 0 || title.offsetHeight <= 0) return;
-      w = title.offsetWidth + padX * 2;
-      h = title.offsetHeight + padY * 2;
+      w = title.offsetWidth + PAD_X * 2;
+      h = title.offsetHeight + PAD_Y * 2;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -109,11 +98,6 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
       o.textAlign = "center";
       o.textBaseline = "middle";
       o.fillStyle = "#ffffff";
-      if (compact) {
-        o.lineWidth = 0.9;
-        o.strokeStyle = "#ffffff";
-        o.strokeText(text, w / 2, h / 2);
-      }
       o.fillText(text, w / 2, h / 2);
 
       const data = o.getImageData(0, 0, w, h).data;
@@ -128,11 +112,8 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
       });
 
       dots = [];
-      const sampleStep = compact ? 1 : 2;
-      const swarmSpreadX = compact ? 22 : 44;
-      const swarmSpreadY = compact ? 14 : 32;
-      for (let y = 0; y < h; y += sampleStep) {
-        for (let x = 0; x < w; x += sampleStep) {
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
           if (data[(y * w + x) * 4 + 3] < 128) continue;
           const cluster = clusters[Math.floor(rand() * clusters.length)];
           const inSwarm = rand() < 0.72;
@@ -140,16 +121,16 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
           const dist = 0.55 + rand() * 0.45;
           dots.push({
             sx: inSwarm
-              ? cluster.x + (rand() - 0.5) * swarmSpreadX
+              ? cluster.x + (rand() - 0.5) * 44
               : w / 2 + Math.cos(angle) * (w * 0.48) * dist,
             sy: inSwarm
-              ? cluster.y + (rand() - 0.5) * swarmSpreadY
+              ? cluster.y + (rand() - 0.5) * 32
               : h / 2 + Math.sin(angle) * (h * 0.48) * dist,
             tx: x,
             ty: y,
             delay: (x / w) * 0.28 + rand() * 0.14,
             phase: rand() * Math.PI * 2,
-            size: compact ? 1.35 + rand() * 0.55 : 1.05 + rand() * 0.75,
+            size: 1.05 + rand() * 0.75,
             toneMix: rand(),
             highlightBias: rand() > 0.35 ? 0.55 + rand() * 0.45 : 0.25,
             offsetX: 0,
@@ -192,7 +173,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
       ctx.globalCompositeOperation = "lighter";
 
       const waveProgress = (elapsed % WAVE_EVERY) / 1.4;
-      const waveX = waveProgress <= 1 ? padX - 40 + waveProgress * (w - padX * 2 + 80) : -999;
+      const waveX = waveProgress <= 1 ? PAD_X - 40 + waveProgress * (w - PAD_X * 2 + 80) : -999;
       const repelRadius = 54;
 
       for (const d of list) {
@@ -202,7 +183,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
         let y = d.sy + (d.ty - d.sy) * p - swirlArc * 0.35;
 
         // micro-vibração nanorrobô contínua, bem contida quando formado para manter nitidez
-        const jitterAmp = isSettled ? (compact ? 0.24 : 0.42) : 0.85;
+        const jitterAmp = isSettled ? 0.42 : 0.85;
         const jx = Math.sin(elapsed * 9 + d.phase * 7) * jitterAmp;
         const jy = Math.cos(elapsed * 11 + d.phase * 5) * jitterAmp;
 
@@ -237,7 +218,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
 
         const alpha = Math.min(
           0.98,
-          (isSettled ? (compact ? 0.88 : 0.72) + waveGlow * 0.26 : 0.65) * globalAlpha
+          (isSettled ? 0.72 + waveGlow * 0.26 : 0.65) * globalAlpha
         );
 
         const s = d.size * (1 + waveGlow * 0.25);
@@ -292,7 +273,7 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
       raf = requestAnimationFrame(tick);
     };
 
-    title.style.opacity = "0";
+    title.style.color = "transparent";
 
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
     fontsReady.then(() => {
@@ -313,17 +294,15 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerleave", handlePointerLeave);
       if (formed) previousDots.current = dots;
-      title.style.opacity = "";
+      title.style.color = "";
     };
-  }, [text, persona, compact, padX, padY]);
-
-  const Tag = as;
+  }, [text, persona]);
 
   return (
     <div className="relative inline-block">
-      <Tag ref={titleRef} className={`whitespace-nowrap ${className}`}>
+      <h1 ref={titleRef} className={`whitespace-nowrap ${className}`}>
         {text}
-      </Tag>
+      </h1>
       <canvas
         ref={canvasRef}
         data-testid="particle-title-canvas"

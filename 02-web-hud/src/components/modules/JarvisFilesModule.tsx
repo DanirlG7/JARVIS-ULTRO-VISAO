@@ -15,7 +15,6 @@ import {
   type OrganizerXrayResponse,
 } from "@/api/organizer";
 import { HoloCube } from "@/components/cockpit/HoloCube";
-import { ParticleTitle } from "@/components/ui/ParticleTitle";
 import {
   TAB_TITLES,
   formatBytes,
@@ -394,12 +393,9 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
               <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-blue-400">
                 — ORGANIZADOR DE ARQUIVOS // J.A.R.V.I.S.
               </div>
-              <ParticleTitle
-                as="h2"
-                compact
-                text={TAB_TITLES[activeTab]}
-                className="font-display m-0 text-[16px] font-bold tracking-wide"
-              />
+              <h2 className="font-display m-0 truncate text-[16px] font-bold tracking-wide">
+                {TAB_TITLES[activeTab]}
+              </h2>
               <p className="font-mono m-0 text-[11px] text-zinc-400">
                 {preview
                   ? `OneDrive + Local · Ordem A-Z · ${preview.summary.organizable_count ?? 0} arqs`
