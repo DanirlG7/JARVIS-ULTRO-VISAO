@@ -653,8 +653,28 @@ export default function RuixenMoonChat() {
     </form>
   );
 
+  const statusAlerts = (
+    <>
+      {notice && (
+        <div className="mx-auto mb-2 w-full max-w-2xl rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 backdrop-blur-md">
+          {notice}
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mx-auto mb-2 flex w-full max-w-2xl items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200 backdrop-blur-md"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <span>{error}</span>
+        </div>
+      )}
+    </>
+  );
+
   return (
-    <div className="relative flex min-h-screen w-full overflow-hidden bg-black text-white">
+    <div className="relative flex w-full flex-1 overflow-hidden bg-black text-white">
       <MoonHorizon compact={!isHeroView} />
 
       <SidebarPanel
@@ -671,7 +691,7 @@ export default function RuixenMoonChat() {
         username={username}
       />
 
-      <div className="relative z-10 flex min-h-screen flex-1 flex-col">
+      <div className="relative z-10 flex flex-1 flex-col">
         {/* Barra superior mínima */}
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md">
@@ -813,62 +833,52 @@ export default function RuixenMoonChat() {
             </div>
           )}
 
-          {notice && (
-            <div className="mx-auto mb-2 w-full max-w-2xl rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 backdrop-blur-md">
-              {notice}
-            </div>
-          )}
-
-          {error && (
-            <div
-              role="alert"
-              className="mx-auto mb-2 flex w-full max-w-2xl items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200 backdrop-blur-md"
-            >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-              <span>{error}</span>
-            </div>
-          )}
-
           {isHeroView ? (
-            <div className="flex flex-1 flex-col items-center justify-center py-8">
-              <div className="mb-10 text-center">
+            <div className="flex flex-1 flex-col items-center justify-between pt-4 pb-2">
+              {/* Título e esfera de células centralizados no meio da tela */}
+              <div className="flex w-full flex-1 flex-col items-center justify-center text-center">
                 <ParticleTitle
                   key={heroSessionKey}
                   text={theme.title}
                   className="text-4xl font-semibold tracking-tight text-white sm:text-5xl"
                 />
-                <p className="mt-2.5 text-sm text-neutral-300/85">{theme.subtitle}</p>
               </div>
 
-              {promptCard}
+              {/* Chat e atalhos posicionados mais embaixo */}
+              <div className="flex w-full flex-col items-center pt-2">
+                {statusAlerts}
+                {promptCard}
 
-              {sensitive && localOnline === false && (
-                <p className="mt-3 text-xs text-amber-300">
-                  Aviso fail-closed (ADR-011): PC local offline ou em GAMING/ECO — requisições sensíveis retornarão 503.
-                </p>
-              )}
+                {sensitive && localOnline === false && (
+                  <p className="mt-2.5 text-xs text-amber-300">
+                    Aviso fail-closed (ADR-011): PC local offline ou em GAMING/ECO — requisições sensíveis retornarão 503.
+                  </p>
+                )}
 
-              {/* 2 fileiras de atalhos rápidos no mesmo ritmo visual da referência */}
-              <div className="mt-6 flex max-w-3xl flex-col items-center gap-2.5">
-                {QUICK_ACTION_ROWS.map((row, rowIdx) => (
-                  <div key={rowIdx} className="flex flex-wrap items-center justify-center gap-2">
-                    {row.map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        onClick={() => applyQuickAction(item)}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/75 px-3.5 py-1.5 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:bg-neutral-900 hover:text-white"
-                      >
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                ))}
+                {/* 2 fileiras de atalhos rápidos no mesmo ritmo visual da referência */}
+                <div className="mt-4 flex max-w-3xl flex-col items-center gap-2">
+                  {QUICK_ACTION_ROWS.map((row, rowIdx) => (
+                    <div key={rowIdx} className="flex flex-wrap items-center justify-center gap-2">
+                      {row.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => applyQuickAction(item)}
+                          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/75 px-3.5 py-1.5 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:bg-neutral-900 hover:text-white"
+                        >
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           ) : (
             <div className="flex flex-1 flex-col">
+              {statusAlerts}
+
               <div className="flex-1 overflow-y-auto px-1">
                 <MessageList
                   messages={messages}

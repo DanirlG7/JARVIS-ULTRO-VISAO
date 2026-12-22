@@ -156,10 +156,10 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = "lighter";
 
-      const sphereRadius = Math.min(width, height) * (width < 640 ? 0.38 : 0.33);
+      const sphereRadius = Math.min(width, height) * (width < 640 ? 0.34 : 0.28);
       const centerX = width * 0.5 + pointer.normX * 18;
-      const centerY = height * (compactRef.current ? 0.52 : 0.46) + pointer.normY * 14;
-      const globalFade = compactRef.current ? 0.52 : 0.92;
+      const centerY = height * (compactRef.current ? 0.52 : 0.38) + pointer.normY * 14;
+      const globalFade = compactRef.current ? 0.52 : 0.94;
 
       const rotY = time * 0.24 + pointer.normX * 0.45;
       const rotX = Math.sin(time * 0.17) * 0.18 + pointer.normY * 0.32;

@@ -17,7 +17,7 @@ export const MoonHorizon: React.FC<MoonHorizonProps> = ({ compact = false }) => 
       {/* Arco planetário/lunar luminoso estilo Ruixen Moon Chat */}
       <div
         className={`ruixen-moon-sphere absolute left-1/2 -translate-x-1/2 rounded-full aspect-square w-[190vw] min-w-[1300px] max-w-[2600px] ${
-          compact ? "top-[64%] opacity-40" : "top-[34%] sm:top-[32%] opacity-95"
+          compact ? "top-[64%] opacity-40" : "top-[37%] sm:top-[35%] opacity-95"
         }`}
       />
 

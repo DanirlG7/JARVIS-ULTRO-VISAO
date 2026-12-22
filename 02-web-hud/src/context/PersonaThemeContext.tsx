@@ -24,9 +24,9 @@ export type PersonaTheme = {
 const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
   JARVIS: {
     mode: "JARVIS",
-    title: "J.A.R.V.I.S. AI",
+    title: "J.A.R.V.I.S.",
     shortName: "J.A.R.V.I.S.",
-    subtitle: "Assistente operacional distribuído — digite sua solicitação abaixo.",
+    subtitle: "Operacional",
     accentText: "text-indigo-300",
     accentPill: "border-indigo-400/40 bg-indigo-500/15 text-indigo-200",
     activeButton: "bg-indigo-500 hover:bg-indigo-400 text-white",
@@ -40,9 +40,9 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
   },
   ULTRON: {
     mode: "ULTRON",
-    title: "U.L.T.R.O.N. AI",
+    title: "U.L.T.R.O.N.",
     shortName: "U.L.T.R.O.N.",
-    subtitle: "Auditoria evolutiva e FinOps — exponha seu plano abaixo.",
+    subtitle: "Auditoria evolutiva e FinOps",
     accentText: "text-red-300",
     accentPill: "border-red-400/40 bg-red-500/15 text-red-200",
     activeButton: "bg-red-500 hover:bg-red-400 text-white",
@@ -56,9 +56,9 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
   },
   VISAO: {
     mode: "VISAO",
-    title: "V.I.S.Ã.O. AI",
+    title: "V.I.S.Ã.O.",
     shortName: "V.I.S.Ã.O.",
-    subtitle: "Síntese, consenso e memória RAG — envie seu contexto abaixo.",
+    subtitle: "Síntese, consenso e memória RAG",
     accentText: "text-amber-300",
     accentPill: "border-amber-400/40 bg-amber-500/15 text-amber-200",
     activeButton: "bg-amber-400 hover:bg-amber-300 text-neutral-950",

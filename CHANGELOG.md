@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.6] - 2026-12-22
+### Ajustado (Sprint 7 — Layout Centralizado de Partículas e Chat Abaixado `sprint/7-frontend`)
+- **Composição da Tela Hero (`02-web-hud/src/components/ui/ruixen-moon-chat.tsx`, `particle-sphere.tsx`, `moon-horizon.tsx`, `PersonaThemeContext.tsx`, `index.html`):**
+  - Removido o sufixo `AI` dos títulos (`J.A.R.V.I.S.`, `U.L.T.R.O.N.`, `V.I.S.Ã.O.`) e retirado o subtítulo de texto abaixo do título na tela inicial.
+  - Centralizados o título e a esfera `ParticleSphere` (`centerY = 0.38`, `sphereRadius = 0.28`) no centro da viewport sobre o horizonte lunar, enquanto o compositor, alertas e chips de atalhos rápidos passaram para a parte inferior com encaixe exato em `100vh` (sem barra de rolagem vertical em `1440x820`).
+- **Verificação:** `02-web-hud` (`6/6` testes Vitest, `tsc -b && vite build` e inspeção visual ao vivo em `http://127.0.0.1:5173/`).
+
 ## [0.14.5] - 2026-12-21
 ### Otimizado (Sprint 7 — Título Unificado ao Enxame Nanorrobô `sprint/7-frontend`)
 - **Coesão Visual (`02-web-hud/src/components/ui/ParticleTitle.tsx`, `particle-sphere.tsx`, `particle-utils.ts`):**
