@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.2] - 2026-12-21
+### Otimizado (Sprint 7 — Enxames Nanorrobô no `ParticleSphere` `sprint/7-frontend`)
+- **Visual e Física (`02-web-hud/src/components/ui/particle-sphere.tsx`):**
+  - Elevada a densidade para `3.500` partículas no desktop (`2.000` em `< 768px` para fluidez em celular) agrupadas em `28` enxames orbitais (`65%` em enxame).
+  - Adicionado rastro suave (`destination-out` com `rgba(0, 0, 0, 0.38)` + `lighter`), onda orgânica composta (`wave`) e renderização quadrada estilo nanorrobô com micro-jitter (`jx`/`jy`) e reflexo metálico cintilante em cruz.
+- **Verificação:** `02-web-hud` (`6/6` testes Vitest, `tsc -b && vite build` e inspeção visual ao vivo em `http://127.0.0.1:5173/` nas 3 personas).
+
 ## [0.14.1] - 2026-12-21
 ### Alterado (Sprint 7 — Acesso Local Direto sem Usuário/Senha `sprint/7-frontend`, `ADR-025`)
 - **Frontend `02-web-hud/`:**

@@ -143,28 +143,20 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-025: Remoção da etapa de usuário e senha no `02-web-hud/` (`LoginPage.tsx` e gate de sessão removidos) e modo local sem senha configurável no `01-cloud-core` (`HUD_AUTH_ENABLED=false` em `docker-compose.pc.yml`, mantendo `true` por padrão em `application.yml`/`docker-compose.cloud.yml`, proteção contra `Tailscale-Funnel-Request` e `X-API-Key` em `/api/internal/**`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 21/12/2026 - Antigravity (Remoção do login por usuário/senha no `02-web-hud` + `HUD_AUTH_ENABLED=false` no Plano B1 + consolidação de `ParticleSphere` em `sprint/7-frontend` / `ADR-025`) -> próximo: **Usuário rodar `.\scripts\modo-jogo.ps1 -Mode Trabalho` para recompilar o container `ultron-core` com `HUD_AUTH_ENABLED=false` e acessar `http://127.0.0.1:5173/` direto no chat.**
-- **Sprint atual:** `Sprint 7 — Frontend Ruixen Moon Chat sem Login + Partículas por Persona (sprint/7-frontend, ADR-024 / ADR-025)` (`[x]` validado após última edição).
+- **Data / IA:** 21/12/2026 - Antigravity (Evolução do `ParticleSphere` para 3.500 partículas em 28 enxames, rastro com brilho aditivo e formato nanorrobô em `sprint/7-frontend` sobre `248fe2f`) -> próximo: **Definir a próxima adição funcional sobre a base `RuixenMoonChat` (Arena `/api/debate`, Radar `/api/radar`, Briefings/Inbox ou Obsidian).**
+- **Sprint atual:** `Sprint 7 — Frontend Ruixen Moon Chat sem Login + Enxame Nanorrobô (sprint/7-frontend, ADR-024 / ADR-025)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Consolidados no commit os ajustes visuais pré-existentes da esfera de partículas 3D interativa (`02-web-hud/src/components/ui/particle-sphere.tsx`, `moon-horizon.tsx` e `particleColors` em `PersonaThemeContext.tsx`).
-  - Removida completamente a etapa de usuário e senha no `02-web-hud/`: excluída `src/pages/LoginPage.tsx`, removidos o gate de sessão em `src/App.tsx`, `login`/`logout` em `src/context/AuthContext.tsx`, exigência de JWT prévio em `src/api/client.ts` e botão `Sair` em `src/components/SidebarPanel.tsx`.
-  - Atualizado `RuixenMoonChat` (`src/components/ui/ruixen-moon-chat.tsx`) para abrir direto no chat e exibir banner gracioso de `Núcleo inacessível` + botão `Reconectar` quando o backend estiver offline (ou alerta orientando rebuild se um container antigo responder `401`).
-  - Adicionado modo sem senha configurável no `01-cloud-core` (`ADR-025` / `Regra 3`): `app.security.hud-auth-enabled` (`HUD_AUTH_ENABLED`, padrão `true` em `application.yml` e Oracle; `false` por padrão em `docker-compose.pc.yml` e documentado em `.env.example`), bypass local seguro em `JwtFilter.java` (recusando `Tailscale-Funnel-Request` e mantendo `/api/internal/**` protegido por `X-API-Key`), fallback de chave efêmera em `JwtService.java` quando `hudAuthEnabled=false` e campo `authEnabled` em `GET /api/auth/me` (`AuthController.java`).
-  - Adicionada suíte `LocalPasswordlessModeIntegrationTest.java` no `01-cloud-core` e atualizada `02-web-hud/src/test/ruixen-chat.test.tsx`.
-  - Validado após a última edição: `01-cloud-core` com **`123/123` testes Java passando (`.\mvnw.cmd -o test`)**, `02-web-hud` com **`6/6` testes Vitest (`npm test`)** e **`tsc -b && vite build` (`npm run build`)** sem erros, e `docker compose --env-file .env.example -f docker-compose.cloud.yml -f docker-compose.pc.yml config --services` OK (`postgres`, `cloud-core`).
-  - Regras respeitadas: `.env` real não lido/alterado (`Regra 2`); mudança em `01-cloud-core`/`docker-compose.pc.yml` formalizada na `ADR-025` (`Regra 3`).
+  - Atualizado `02-web-hud/src/components/ui/particle-sphere.tsx` com as 5 melhorias solicitadas pelo usuário: `3.500` partículas no desktop (`2.000` em `< 768px` para preservar performance mobile), `28` enxames orbitais (`inSwarm` 65%), rastro suave via `destination-out` (`alpha 0.38`) + composição aditiva `lighter`, movimento ondulatório composto (`wave`) e renderização quadrada estilo nanorrobô com micro-jitter (`jx`/`jy`) e reflexo metálico em cruz cintilante.
+  - Validado após a última edição em `02-web-hud/`: **`6/6` testes Vitest (`npm test`)**, **`tsc -b && vite build` (`npm run build`)** sem erros e **inspeção visual ao vivo** no navegador integrado em `http://127.0.0.1:5173/` (`1440x820`, `PC WORK` online, zero erros de console, contraste nítido atrás do `RuixenMoonChat` nas personas `JARVIS`, `ULTRON` e `VISAO`).
+  - Regras respeitadas: `.env` real não lido/alterado (`Regra 2`); apenas `02-web-hud/src/components/ui/particle-sphere.tsx`, `CHANGELOG.md` e `CONTEXTO_PROJETO.md` alterados (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
-  - Se o container `ultron-core` já estiver rodando da build anterior, ele continuará retornando `401` até ser recompilado pelo usuário com `.\scripts\modo-jogo.ps1 -Mode Trabalho` (o smart-build detectará a mudança em `01-cloud-core/src` e `docker-compose.pc.yml`).
-  - Caso o usuário venha a expor o núcleo na Oracle (`docker-compose.cloud.yml`) ou reativar Tailscale Funnel público, deve manter `HUD_AUTH_ENABLED=true`.
-  - No Vitest/`jsdom`, `HTMLCanvasElement.prototype.getContext("2d")` emite aviso esperado no `stderr` sem pacote nativo `canvas`, mas `ParticleSphere` trata `ctx === null` sem falhar.
+  - No Vitest/`jsdom`, `HTMLCanvasElement.prototype.getContext("2d")` emite aviso esperado no `stderr` sem pacote nativo `canvas`, mas `ParticleSphere` trata `ctx === null` sem falhar (`6/6` testes passando).
+  - Servidor Vite local (`http://127.0.0.1:5173/`) segue ativo em segundo plano para inspeções imediatas via navegador integrado.
 - **Proximo passo exato:**
-  1. Usuário executar `.\scripts\modo-jogo.ps1 -Mode Trabalho` para aplicar `HUD_AUTH_ENABLED=false` no container `ultron-core` e iniciar/acessar `02-web-hud` em `http://127.0.0.1:5173/`.
-  2. Definir e implementar o próximo módulo funcional sobre a base `RuixenMoonChat` (Arena de Debate, Radar, Briefings/Inbox ou Obsidian).
+  1. Implementar o próximo módulo funcional solicitado pelo usuário sobre a base `RuixenMoonChat` (Arena de Debate, Radar, Briefings/Inbox ou Obsidian).
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
-  - `Push-Location 01-cloud-core; .\mvnw.cmd -o test; Pop-Location`
   - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
 - **Problemas e bloqueios:**
-  - Rebuild/restart do container Docker `ultron-core` com o `.env` real depende da execução pelo usuário (`Regra 2`).
-  - Permanecem no backlog do usuário as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `f80ce5e` (`feat(sprint7): recria frontend local 02-web-hud com base RuixenMoonChat (ADR-024)`)
+  - Permanecem no backlog do usuário apenas as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
+- **Ultimo commit:** `248fe2f` (`feat(sprint7): remove login por usuario e senha no modo local (ADR-025)`)

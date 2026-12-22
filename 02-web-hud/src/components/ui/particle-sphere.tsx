@@ -19,7 +19,8 @@ interface SphereParticle {
   offsetY: number;
 }
 
-const PARTICLE_COUNT = 1150;
+const DESKTOP_PARTICLE_COUNT = 3500;
+const MOBILE_PARTICLE_COUNT = 2000;
 
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -29,27 +30,40 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-function createParticles(): SphereParticle[] {
+function createParticles(count: number): SphereParticle[] {
   const rand = seededRandom(20261221);
   const items: SphereParticle[] = [];
 
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
-    const isOuterShell = i < PARTICLE_COUNT * 0.82;
+  const clusters = Array.from({ length: 28 }, () => ({
+    theta: rand() * Math.PI * 2,
+    phi: Math.acos(rand() * 2 - 1),
+    speedTheta: (rand() - 0.5) * 0.004 + 0.0014,
+  }));
+
+  for (let i = 0; i < count; i++) {
+    const isOuterShell = i < count * 0.82;
     const u = rand() * 2 - 1;
     const phi = Math.acos(u);
     const theta = rand() * Math.PI * 2;
     const radius = isOuterShell ? 0.88 + rand() * 0.16 : 0.35 + rand() * 0.53;
 
+    const c = clusters[Math.floor(rand() * clusters.length)];
+    const inSwarm = rand() < 0.65;
+
     items.push({
-      theta,
-      phi,
+      theta: inSwarm ? c.theta + (rand() - 0.5) * 0.7 : theta,
+      phi: inSwarm
+        ? Math.min(Math.PI - 0.09, Math.max(0.09, c.phi + (rand() - 0.5) * 0.45))
+        : phi,
       radius,
-      speedTheta: (rand() - 0.5) * 0.0045 + 0.0014,
-      speedPhi: (rand() - 0.5) * 0.0022,
+      speedTheta: inSwarm
+        ? c.speedTheta + (rand() - 0.5) * 0.0003
+        : (rand() - 0.5) * 0.0045 + 0.0014,
+      speedPhi: inSwarm ? 0 : (rand() - 0.5) * 0.0022,
       swirlPhase: rand() * Math.PI * 2,
-      size: isOuterShell ? 0.75 + rand() * 1.15 : 0.55 + rand() * 0.9,
+      size: isOuterShell ? 0.6 + rand() * 0.8 : 0.4 + rand() * 0.6,
       toneMix: rand(),
-      highlightBias: rand() > 0.86 ? 0.55 + rand() * 0.45 : 0,
+      highlightBias: rand() > 0.93 ? 0.7 + rand() * 0.3 : 0,
       offsetX: 0,
       offsetY: 0,
     });
@@ -88,7 +102,9 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const particles = createParticles();
+    const particleCount =
+      window.innerWidth < 768 ? MOBILE_PARTICLE_COUNT : DESKTOP_PARTICLE_COUNT;
+    const particles = createParticles(particleCount);
     const initial = targetColorsRef.current;
     const activePrimary: [number, number, number] = [...initial.primary];
     const activeSecondary: [number, number, number] = [...initial.secondary];
@@ -152,7 +168,10 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
       pointer.normX += (pointer.targetNormX - pointer.normX) * 0.06;
       pointer.normY += (pointer.targetNormY - pointer.normY) * 0.06;
 
-      ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.38)"; // menor = rastro mais longo
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "lighter";
 
       const sphereRadius = Math.min(width, height) * (width < 640 ? 0.38 : 0.33);
       const centerX = width * 0.5 + pointer.normX * 18;
@@ -178,11 +197,11 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
           }
         }
 
-        // Onda filamentar estilo campo de partículas orgânico
-        const swirl =
-          Math.sin(p.theta * 3 + time * 0.9 + p.swirlPhase) * 0.055 +
-          Math.cos(p.phi * 4 - time * 0.7 + p.swirlPhase) * 0.04;
-        const r = sphereRadius * (p.radius + swirl);
+        // Movimento de enxame em ondas orgânicas
+        const wave = Math.sin(
+          p.phi * 5 + time * 1.1 + Math.sin(p.theta * 3 - time * 0.6) * 2
+        );
+        const r = sphereRadius * (p.radius + wave * 0.09);
 
         const sinPhi = Math.sin(p.phi);
         const rawX = r * sinPhi * Math.cos(p.theta);
@@ -234,11 +253,17 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
           bCol = lerpChannel(bCol, activeHighlight[2], hiMix);
         }
 
-        const radiusPx = Math.max(0.45, p.size * perspective * (0.65 + normalizedDepth * 0.5));
+        const s = Math.max(0.35, p.size * perspective * (0.55 + normalizedDepth * 0.55));
+        const jx = Math.sin(time * 11 + p.swirlPhase * 7) * 0.6;
+        const jy = Math.cos(time * 13 + p.swirlPhase * 5) * 0.6;
         ctx.fillStyle = `rgba(${Math.round(rCol)}, ${Math.round(gCol)}, ${Math.round(bCol)}, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(screenX, screenY, radiusPx, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(screenX + jx - s / 2, screenY + jy - s / 2, s, s);
+
+        // reflexo metálico piscando em algumas partículas
+        if (p.highlightBias > 0 && Math.sin(time * 5 + p.swirlPhase * 9) > 0.92) {
+          ctx.fillRect(screenX + jx - s * 2, screenY + jy - 0.25, s * 4, 0.5);
+          ctx.fillRect(screenX + jx - 0.25, screenY + jy - s * 2, 0.5, s * 4);
+        }
       }
     };
 
