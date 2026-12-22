@@ -10,12 +10,12 @@ interface ParticleTitleProps {
 const PAD_X = 120;
 const PAD_Y = 140;
 
-// duração de cada fase, em segundos
-const BOUNCE = 1.8; // entra quicando
-const HOLD = 4; // fica formado (com um "balão" no começo)
-const REWIND = 0.7; // volta de ré, bem rápido
-const PAUSE = 0.3;
-const MAX_DELAY = 0.5; // atraso da esquerda para a direita
+// tempos em segundos (aumente para ficar mais lento)
+const REWIND = 1.2; // desfaz o nome anterior ao trocar de agente
+const FORM = 2.8; // partículas formam o nome
+const SOLIDIFY = 2.4; // viram metal líquido e endurecem
+const SHINE = 2.5; // passagem do brilho com o nome parado
+const SHINE_EVERY = 12; // intervalo entre um brilho e outro
 
 interface Dot {
   sx: number;
@@ -23,31 +23,24 @@ interface Dot {
   tx: number;
   ty: number;
   delay: number;
-  curve: number;
 }
 
-// curva de "quique"
-function bounceOut(x: number): number {
-  const n = 7.5625;
-  const d = 2.75;
-  if (x < 1 / d) return n * x * x;
-  if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
-  if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
-  return n * (x -= 2.625 / d) * x + 0.984375;
-}
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const ease = (v: number) => v * v * (3 - 2 * v);
 
 export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = "" }) => {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { theme } = usePersona();
+  const previousDots = useRef<Dot[]>([]);
+  const { persona, theme } = usePersona();
+  const colorRef = useRef(theme.particleColors.highlight);
+  colorRef.current = theme.particleColors.highlight;
 
   useEffect(() => {
     const title = titleRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!title || !canvas || !ctx) return;
-
-    // quem pediu menos movimento vê o título normal
     if (
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -55,41 +48,50 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
       return;
     }
 
+    const metal = document.createElement("canvas");
+    const m = metal.getContext("2d");
+    if (!m) return;
+
     let dots: Dot[] = [];
     let w = 0;
     let h = 0;
+    let dpr = 1;
     let raf = 0;
-    let start = 0;
+    let timer = 0;
     let cancelled = false;
+    let formed = false;
+
+    const setFont = (c: CanvasRenderingContext2D) => {
+      const cs = getComputedStyle(title);
+      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if ("letterSpacing" in c && cs.letterSpacing !== "normal") {
+        (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing;
+      }
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+    };
 
     const build = () => {
       if (title.offsetWidth <= 0 || title.offsetHeight <= 0) return;
       w = title.offsetWidth + PAD_X * 2;
       h = title.offsetHeight + PAD_Y * 2;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = metal.width = w * dpr;
+      canvas.height = metal.height = h * dpr;
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // desenha o texto fora da tela para descobrir onde vai cada partícula
       const off = document.createElement("canvas");
       off.width = w;
       off.height = h;
       const o = off.getContext("2d");
       if (!o) return;
-      const cs = getComputedStyle(title);
-      o.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if ("letterSpacing" in o && cs.letterSpacing !== "normal") {
-        (o as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing;
-      }
-      o.textAlign = "center";
-      o.textBaseline = "middle";
+      setFont(o);
       o.fillStyle = "#ffffff";
       o.fillText(text, w / 2, h / 2);
-
       const data = o.getImageData(0, 0, w, h).data;
+
       dots = [];
       for (let y = 0; y < h; y += 2) {
         for (let x = 0; x < w; x += 2) {
@@ -101,77 +103,138 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
             sy: h / 2 + Math.sin(angle) * (h / 2) * dist,
             tx: x,
             ty: y,
-            delay: (x / w) * MAX_DELAY,
-            curve: (Math.random() - 0.5) * 80,
+            delay: (x / w) * 0.3 + Math.random() * 0.1,
           });
         }
       }
     };
 
-    const frame = (now: number) => {
-      if (!start) start = now;
-      const t = ((now - start) / 1000) % (BOUNCE + HOLD + REWIND + PAUSE);
-
-      // "clock" é o tempo da animação; no rewind ele anda para trás
-      let clock = t;
-      let rewinding = false;
-      if (t > BOUNCE + HOLD) {
-        rewinding = true;
-        clock = BOUNCE * Math.max(0, 1 - (t - BOUNCE - HOLD) / REWIND);
+    const drawDots = (list: Dot[], progress: number, alpha: number) => {
+      const [r, g, b] = colorRef.current;
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      ctx.globalAlpha = alpha;
+      for (const d of list) {
+        const p = ease(clamp((progress - d.delay) / 0.6));
+        ctx.fillRect(d.sx + (d.tx - d.sx) * p, d.sy + (d.ty - d.sy) * p, 1.6, 1.6);
       }
-
-      // efeito balão: infla e volta logo depois de formar
-      const b = (t - BOUNCE) / 0.6;
-      const scale = b > 0 && b < 1 ? 1 + Math.sin(b * Math.PI) * 0.12 : 1;
-
-      // apaga aos poucos para deixar rastro (mais longo no rewind)
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.fillStyle = `rgba(0, 0, 0, ${rewinding ? 0.25 : 0.55})`;
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = "source-over";
-
-      const [r, g, bl] = theme.particleColors.highlight;
-      ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
-      ctx.globalAlpha = t > BOUNCE + HOLD + REWIND ? 0 : Math.min(1, clock / 0.3);
-
-      for (const d of dots) {
-        const p = Math.min(1, Math.max(0, (clock - d.delay) / (BOUNCE - MAX_DELAY)));
-        const move = 1 - Math.pow(1 - p, 3);
-        const fall = bounceOut(p);
-        let x = d.sx + (d.tx - d.sx) * move + Math.sin(p * Math.PI) * d.curve;
-        let y = d.sy + (d.ty - d.sy) * fall;
-        x = w / 2 + (x - w / 2) * scale;
-        y = h / 2 + (y - h / 2) * scale;
-        ctx.fillRect(x, y, 1.6, 1.6);
-      }
-
       ctx.globalAlpha = 1;
+    };
+
+    // liquid: 1 = ondulando, 0 = sólido | shine: posição do brilho (0 a 1) ou -1
+    const drawMetal = (alpha: number, liquid: number, time: number, shine: number) => {
+      if (w <= 0 || h <= 0) return;
+      const [r, g, b] = colorRef.current;
+      const size = parseFloat(getComputedStyle(title).fontSize) || 48;
+
+      m.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.globalCompositeOperation = "source-over";
+      m.clearRect(0, 0, w, h);
+      setFont(m);
+
+      // cromado: faixas claras e escuras, com um leve reflexo da cor do agente
+      const chrome = m.createLinearGradient(0, h / 2 - size / 2, 0, h / 2 + size / 2);
+      chrome.addColorStop(0, "#ffffff");
+      chrome.addColorStop(0.3, "#c9d1dc");
+      chrome.addColorStop(0.5, "#6b7585");
+      chrome.addColorStop(0.56, "#f4f7fb");
+      chrome.addColorStop(0.8, `rgb(${r}, ${g}, ${b})`);
+      chrome.addColorStop(1, "#e6eaf0");
+      m.fillStyle = chrome;
+      m.fillText(text, w / 2, h / 2);
+
+      if (shine >= 0) {
+        m.globalCompositeOperation = "source-atop";
+        const x = PAD_X - 80 + shine * (w - PAD_X * 2 + 160);
+        const light = m.createLinearGradient(x - 50, 0, x + 50, 30);
+        light.addColorStop(0, "rgba(255,255,255,0)");
+        light.addColorStop(0.5, "rgba(255,255,255,0.95)");
+        light.addColorStop(1, "rgba(255,255,255,0)");
+        m.fillStyle = light;
+        m.fillRect(0, 0, w, h);
+      }
+
+      // copia em fatias verticais para criar a ondulação líquida
+      ctx.globalAlpha = alpha;
+      const step = 2;
+      for (let x = 0; x < w; x += step) {
+        const sliceW = Math.min(step, w - x);
+        const dy = Math.sin(x * 0.07 + time * 4) * 5 * liquid;
+        ctx.drawImage(metal, x * dpr, 0, sliceW * dpr, h * dpr, x, dy, sliceW, h);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    // roda uma animação uma única vez e para
+    const play = (seconds: number, draw: (t: number) => void, done: () => void) => {
+      let start = 0;
+      const frame = (now: number) => {
+        if (!start) start = now;
+        const t = Math.min(seconds, (now - start) / 1000);
+        ctx.clearRect(0, 0, w, h);
+        draw(t);
+        if (t < seconds) raf = requestAnimationFrame(frame);
+        else done();
+      };
       raf = requestAnimationFrame(frame);
     };
 
-    const restart = () => {
-      cancelAnimationFrame(raf);
-      start = 0;
+    // parado: só um brilho lento de vez em quando
+    const rest = () => {
+      timer = window.setTimeout(() => {
+        play(SHINE, (t) => drawMetal(1, 0, 0, t / SHINE), rest);
+      }, SHINE_EVERY * 1000);
+    };
+
+    const form = () => {
       build();
-      title.style.color = "transparent"; // o h1 continua no layout e nos leitores de tela
-      raf = requestAnimationFrame(frame);
+      play(
+        FORM + SOLIDIFY,
+        (t) => {
+          const s = clamp((t - FORM) / SOLIDIFY);
+          const fade = ease(clamp(s * 2));
+          if (fade < 1) drawDots(dots, t / FORM, 1 - fade);
+          if (s > 0) drawMetal(fade, 1 - ease(s), t, s);
+        },
+        () => {
+          formed = true;
+          previousDots.current = dots;
+          drawMetal(1, 0, 0, -1);
+          rest();
+        }
+      );
     };
 
-    // espera a fonte carregar antes de ler o formato das letras
+    const handleResize = () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      build();
+      formed = true;
+      drawMetal(1, 0, 0, -1); // redimensionar não repete a animação
+      rest();
+    };
+
+    title.style.color = "transparent";
+
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
     fontsReady.then(() => {
       if (cancelled) return;
-      restart();
-      window.addEventListener("resize", restart);
+      window.addEventListener("resize", handleResize);
+      const old = previousDots.current;
+      if (!old.length) return form();
+      // trocou de agente: rebobina o nome anterior e forma o novo
+      build();
+      play(REWIND, (t) => drawDots(old, 1 - t / REWIND, 1 - ease(t / REWIND) * 0.6), form);
     });
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", restart);
+      clearTimeout(timer);
+      window.removeEventListener("resize", handleResize);
+      if (formed) previousDots.current = dots;
       title.style.color = "";
     };
-  }, [text, theme.particleColors]);
+  }, [text, persona]);
 
   return (
     <div className="relative inline-block">

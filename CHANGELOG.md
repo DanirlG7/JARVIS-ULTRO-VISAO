@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.14.4] - 2026-12-21
+### Otimizado (Sprint 7 — Título em Metal Líquido Cromado `ParticleTitle` `sprint/7-frontend`)
+- **Animação Cromada (`02-web-hud/src/components/ui/ParticleTitle.tsx` & `ruixen-moon-chat.tsx`):**
+  - Atualizado `ParticleTitle` para formar as letras em partículas (`FORM=2.8s`), fundir em metal líquido prateado ondulante com reflexo da cor do agente (`SOLIDIFY=2.4s`), estabilizar com brilho lento periódico (`SHINE_EVERY=12s`) e rebobinar o título anterior ao trocar de persona (`REWIND=1.2s`).
+  - Adicionado `key={heroSessionKey}` em `<ParticleTitle />` dentro de `RuixenMoonChat` para reiniciar direto na formação quando o usuário acionar `"Nova conversa"`.
+- **Verificação:** `02-web-hud` (`6/6` testes Vitest, `tsc -b && vite build` e inspeção visual ao vivo em `http://127.0.0.1:5173/` nas 3 personas + reinício por `"Nova conversa"`).
+
 ## [0.14.3] - 2026-12-21
 ### Adicionado (Sprint 7 — Título Animado por Partículas `ParticleTitle` `sprint/7-frontend`)
 - **Título Hero (`02-web-hud/src/components/ui/ParticleTitle.tsx` & `ruixen-moon-chat.tsx`):**

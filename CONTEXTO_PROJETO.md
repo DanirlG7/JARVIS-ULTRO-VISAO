@@ -143,12 +143,12 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-025: Remoção da etapa de usuário e senha no `02-web-hud/` (`LoginPage.tsx` e gate de sessão removidos) e modo local sem senha configurável no `01-cloud-core` (`HUD_AUTH_ENABLED=false` em `docker-compose.pc.yml`, mantendo `true` por padrão em `application.yml`/`docker-compose.cloud.yml`, proteção contra `Tailscale-Funnel-Request` e `X-API-Key` em `/api/internal/**`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 21/12/2026 - Antigravity (Título animado por partículas `ParticleTitle.tsx` integrado ao `RuixenMoonChat` em `sprint/7-frontend` sobre `86d3056`) -> próximo: **Definir a próxima adição funcional sobre a base `RuixenMoonChat` (Arena `/api/debate`, Radar `/api/radar`, Briefings/Inbox ou Obsidian).**
-- **Sprint atual:** `Sprint 7 — Frontend Ruixen Moon Chat sem Login + Enxame Nanorrobô + ParticleTitle (sprint/7-frontend, ADR-024 / ADR-025)` (`[x]` validado após última edição).
+- **Data / IA:** 21/12/2026 - Antigravity (Evolução do `ParticleTitle.tsx` para metal líquido prateado cromado + reinício por `heroSessionKey` em `sprint/7-frontend` sobre `3713b0c`) -> próximo: **Definir a próxima adição funcional sobre a base `RuixenMoonChat` (Arena `/api/debate`, Radar `/api/radar`, Briefings/Inbox ou Obsidian).**
+- **Sprint atual:** `Sprint 7 — Frontend Ruixen Moon Chat sem Login + Enxame Nanorrobô + Metal Líquido (sprint/7-frontend, ADR-024 / ADR-025)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Criado `02-web-hud/src/components/ui/ParticleTitle.tsx` (com fases `BOUNCE=1.8s`, `HOLD=4s`, `REWIND=0.7s`, `PAUSE=0.3s`, efeito balão `0.12`, rastro por `destination-out`, cor sincronizada com `theme.particleColors.highlight`, preservação do `<h1>` acessível com `color: transparent`, respeito a `prefers-reduced-motion`, guarda de `document.fonts?.ready` e dimensões `> 0`).
-  - Substituído o `<h1>` estático da tela hero em `02-web-hud/src/components/ui/ruixen-moon-chat.tsx` por `<ParticleTitle text={theme.title} className="text-4xl font-semibold tracking-tight text-white sm:text-5xl" />` e adicionado asserção em `02-web-hud/src/test/ruixen-chat.test.tsx`.
-  - Validado após a última edição em `02-web-hud/`: **`6/6` testes Vitest (`npm test`)**, **`tsc -b && vite build` (`npm run build`)** sem erros e **inspeção visual ao vivo** no navegador integrado em `http://127.0.0.1:5173/` (`1440x820`, canvas `534x328`, formação e legibilidade confirmadas para `J.A.R.V.I.S. AI`, `U.L.T.R.O.N. AI` e `V.I.S.Ã.O. AI`, zero erros de console).
+  - Atualizado `02-web-hud/src/components/ui/ParticleTitle.tsx` para o fluxo em metal líquido cromado (`REWIND=1.2s` ao trocar agente, `FORM=2.8s`, `SOLIDIFY=2.4s` com ondulação em fatias verticais e gradiente prateado com reflexo da persona ativa, seguido de repouso com brilho periódico a cada `12s`, mantendo proteção contra fatia `drawImage` fora da borda, `document.fonts?.ready`, `offsetWidth > 0` e `prefers-reduced-motion`).
+  - Adicionado `heroSessionKey` em `02-web-hud/src/components/ui/ruixen-moon-chat.tsx` passado como `key={heroSessionKey}` no `<ParticleTitle />` para reiniciar direto na formação sempre que o usuário acionar `"Nova conversa"`.
+  - Validado após a última edição em `02-web-hud/`: **`6/6` testes Vitest (`npm test`)**, **`tsc -b && vite build` (`npm run build`)** sem erros e **inspeção visual ao vivo** no navegador integrado em `http://127.0.0.1:5173/` (`1440x820`, `PC WORK` online, zero erros de console, confirmação de formação inicial, rebobinamento + reflexo cromado em `J.A.R.V.I.S. AI`, `U.L.T.R.O.N. AI` e `V.I.S.Ã.O. AI`, e reinício limpo ao clicar em `"Nova conversa"`).
   - Regras respeitadas: `.env` real não lido/alterado (`Regra 2`); alterações restritas a `02-web-hud/`, `CHANGELOG.md` e `CONTEXTO_PROJETO.md` (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
   - No Vitest/`jsdom`, `HTMLCanvasElement.prototype.getContext("2d")` emite aviso esperado no `stderr` sem pacote nativo `canvas`, mas `ParticleSphere` e `ParticleTitle` tratam `ctx === null` sem falhar (`6/6` testes passando).
@@ -160,4 +160,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
 - **Problemas e bloqueios:**
   - Permanecem no backlog do usuário apenas as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `86d3056` (`feat(sprint7): evolui particulas para enxames nanorobo com rastro e brilho`)
+- **Ultimo commit:** `3713b0c` (`feat(sprint7): adiciona titulo animado por particulas (ParticleTitle)`)

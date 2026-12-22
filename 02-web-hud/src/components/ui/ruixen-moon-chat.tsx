@@ -115,6 +115,7 @@ export default function RuixenMoonChat() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
+  const [heroSessionKey, setHeroSessionKey] = useState(0);
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [quotas, setQuotas] = useState<QuotasResponse | null>(null);
 
@@ -226,6 +227,7 @@ export default function RuixenMoonChat() {
 
   function startNewConversation() {
     setActiveConversationId(null);
+    setHeroSessionKey((prev) => prev + 1);
     setMessages([]);
     setError(null);
     setNotice(null);
@@ -831,6 +833,7 @@ export default function RuixenMoonChat() {
             <div className="flex flex-1 flex-col items-center justify-center py-8">
               <div className="mb-10 text-center">
                 <ParticleTitle
+                  key={heroSessionKey}
                   text={theme.title}
                   className="text-4xl font-semibold tracking-tight text-white sm:text-5xl"
                 />
