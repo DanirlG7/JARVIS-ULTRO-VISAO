@@ -6,9 +6,11 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 1. Estado Atual do Git
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
-- **Base funcional validada:** commit atual (ponto de restauração acima de `98f7fde`: correção offline `HTTP 500` do Organizador, deduplicação de `/monitor/`, `AbortSignal` real em `/api/ask` e `selectConversation`, bolha `Você` `min-w-[112px]`, teclado na sidebar ignorando grupos recolhidos, `aria-activedescendant` em `ComplexitySelect` e rotação do `ULTRON` sob `prefers-reduced-motion`)
+- **Base funcional validada:** commit atual (ponto de restauração acima de `710fe9d` / `d0feb81` / `98f7fde`: `ruixen-moon-chat.tsx` modularizado em `ChatHeader`, `CoreStatusBanners`, `PromptComposer` e `executeConfirmedAction`, além da restauração de `activeCommand`/anexos em erro de `/api/ask`)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — Revisão ao vivo + correções de proxy offline `:8775`, dedupe `:8765`, abort real, bolha `Você` e teclado/a11y
+  - `(atual)` — Refatora `ruixen-moon-chat.tsx` (`1165` → `721` linhas) em 4 módulos coesos sem mudança visual
+  - `710fe9d` — Restaura `activeCommand` e anexos (preservando `previewUrl`) ao falhar `/api/ask`
+  - `d0feb81` — Revisão ao vivo + correções de proxy offline `:8775`, dedupe `:8765`, abort real, bolha `Você` e teclado/a11y
   - `98f7fde` — `ComplexitySelect` customizado, header `sm:grid-cols-[1fr_auto_1fr]`, `SidebarPanel` interativa (busca `<mark>`, thumb deslizante, grupos recolhíveis, spotlight/tilt 3D), `QuotaReactorCard` com `HoloCube` lazy e `PersonaOrb` 3D no topo e na sidebar
   - `6058821` — Regra de rotação automática de chat e handoff
   - `4605744` — Criação da regra de rotação e `HANDOFF_FRONTEND.md`
@@ -47,7 +49,11 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `index.html` — skeleton inline dentro de `<div id="root">`, `viewport-fit=cover`, Google Fonts só para `JetBrains Mono` + `Orbitron` (não-bloqueante).
 - `src/main.tsx` — imports locais `@fontsource/plus-jakarta-sans` (`400/500/600/700` latin) e `@fontsource/oxanium` (`500/600/700` latin).
 - `vite.config.ts` — proxies `/api` (`:8080`), `/monitor` (`:8765`), `/organizer` (`:8775`) removendo `Origin` + `manualChunks` (`react-vendor`, `icons`).
-- `src/components/ui/ruixen-moon-chat.tsx` — tela principal do chat (`~1135` linhas).
+- `src/components/ui/ruixen-moon-chat.tsx` — orquestrador principal do chat (`721` linhas, reduzido de `1165`).
+- `src/components/chat/ChatHeader.tsx` — barra superior de 3 blocos com `PersonaOrb`, `Comprimir` e status do PC (`145` linhas).
+- `src/components/chat/CoreStatusBanners.tsx` — banners fixos `Núcleo inacessível` / `401` zero-CLS (`72` linhas).
+- `src/components/chat/PromptComposer.tsx` — card do prompt, menu slash, drag-and-drop, voz/Local/RAG/`ComplexitySelect`/`ContextMeterPill` (`361` linhas).
+- `src/components/chat/executeConfirmedAction.ts` — executor assíncrono de ações `CONFIRMATION_REQUIRED` (`75` linhas).
 - `src/components/chat/PromptExtras.tsx` — `SlashCommandMenu`, `CommandPill`, `AttachmentChip`, `EffortBars`, `ComplexitySelect`, `ContextMeterPill`.
 - `src/components/ui/PersonaOrb.tsx` — emblemas 3D CSS puros em GPU por persona (`JARVIS`, `ULTRON`, `VISAO`).
 - `src/components/SidebarPanel.tsx` — painel interativo `Conversas` (busca `<mark>`, filtro deslizante, grupos recolhíveis, spotlight/tilt 3D).
@@ -68,8 +74,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 4. Métricas Já Validadas
 - **Testes:** `13/13` Vitest (`src/test/ruixen-chat.test.tsx`).
-- **Build:** `tsc -b && vite build` limpo (`4.47s`).
-  - JS inicial: `267.52 kB` bruto / `82.82 kB` gzip (`index` `102.19` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
+- **Build:** `tsc -b && vite build` limpo (`4.49s`).
+  - JS inicial: `269.11 kB` bruto / `83.57 kB` gzip (`index` `103.78` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
   - JS lazy fora do boot: `~222.30 kB` bruto (`HoloCube` `4.09 kB` lazy também usado no `QuotaReactorCard`).
   - CSS inicial: `65.68 kB` (`13.09 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
 - **LCP/CWV reais (Chrome headless `1440×900`, `vite preview`, cache off):**
@@ -102,11 +108,11 @@ git -c http.sslBackend=openssl push origin sprint/7-frontend
 ## 6. Backlog e Pendências Conhecidas
 1. **Validar módulos com serviços reais ativos:** `jarvis-pc-monitor` (`:8765`) e `jarvis-organizador` (`:8775`) — conferir layout e scroll em desktop e mobile.
 2. **Testar em hardware real:** Safari iOS (WebKit), Firefox e celular físico (toque, FPS da esfera, aquecimento e barra/teclado virtual).
-3. **Refatorar arquivos longos (1 commit por arquivo, sem mudar visual):**
+3. **Refatorar arquivos longos restantes (1 commit por arquivo, sem mudar visual):**
    - `src/components/modules/JarvisMonitorModule.tsx` (`1796` linhas)
    - `src/components/modules/organizer/OrganizerTabsSecondary.tsx` (`1221` linhas)
-   - `src/components/ui/ruixen-moon-chat.tsx` (`1155` linhas)
    - `src/components/modules/VisaoModules.tsx` (`1136` linhas)
+   - ~~`src/components/ui/ruixen-moon-chat.tsx` (`1165` → `721` linhas, concluído)~~
 4. **Pendências antigas do repositório (fora do frontend):** rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
 
 ---
@@ -114,7 +120,7 @@ git -c http.sslBackend=openssl push origin sprint/7-frontend
 ## 7. Prompt Pronto para o Novo Chat
 ```text
 Leia `CONTEXTO_PROJETO.md` e `02-web-hud/HANDOFF_FRONTEND.md` antes de agir.
-Estamos na branch `sprint/7-frontend` (base `98f7fde` + commit atual).
+Estamos na branch `sprint/7-frontend` (base `710fe9d` + refactor `ruixen-moon-chat.tsx`).
 Mantenha todas as decisões visuais travadas na seção 2 do handoff e não mexa em `01-cloud-core/` nem `03-local-worker/`.
 Objetivo desta sessão: [descreva aqui a próxima tarefa do frontend].
 ```

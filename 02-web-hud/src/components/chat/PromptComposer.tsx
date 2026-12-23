@@ -1,0 +1,361 @@
+import React, { useId, useState } from "react";
+import { ArrowUp, Database, Lock, Mic, Paperclip, Square } from "lucide-react";
+import type { ComplexityLevel } from "@/api/client";
+import {
+  AttachmentChip,
+  CommandPill,
+  ComplexitySelect,
+  ContextMeterPill,
+  PROMPT_COMMANDS,
+  type PromptAttachment,
+  type PromptCommand,
+  SlashCommandMenu,
+} from "@/components/chat/PromptExtras";
+import type { PersonaTheme } from "@/context/PersonaThemeContext";
+
+const COMPLEXITIES: Array<{ value: ComplexityLevel; label: string }> = [
+  { value: "LOW", label: "Low (Local)" },
+  { value: "NORMAL", label: "Normal" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "CRITICAL", label: "Critical (Dossiê)" },
+];
+
+interface PromptComposerProps {
+  theme: PersonaTheme;
+  input: string;
+  onInputChange: (value: string) => void;
+  textareaRef: React.RefObject<HTMLTextAreaElement>;
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  lastSentRef: React.MutableRefObject<string>;
+  isCompactRows: boolean;
+  activeCommand: PromptCommand | null;
+  onSelectCommand: (cmd: PromptCommand | null) => void;
+  attachments: PromptAttachment[];
+  onAppendAttachments: (files: FileList | File[]) => Promise<void>;
+  onRemoveAttachment: (id: string) => void;
+  complexity: ComplexityLevel;
+  onComplexityChange: (next: ComplexityLevel) => void;
+  sensitive: boolean;
+  useRag: boolean;
+  onToggleSensitive: () => void;
+  onToggleRag: () => void;
+  sending: boolean;
+  recording: boolean;
+  transcribing: boolean;
+  canSend: boolean;
+  totalTokensUsed: number;
+  canCompress: boolean;
+  compressing: boolean;
+  onSend: (e?: React.FormEvent) => void;
+  onStopSend: () => void;
+  onAudioToggle: () => void;
+  onCompressMemory: () => void;
+}
+
+export const PromptComposer: React.FC<PromptComposerProps> = ({
+  theme,
+  input,
+  onInputChange,
+  textareaRef,
+  fileInputRef,
+  lastSentRef,
+  isCompactRows,
+  activeCommand,
+  onSelectCommand,
+  attachments,
+  onAppendAttachments,
+  onRemoveAttachment,
+  complexity,
+  onComplexityChange,
+  sensitive,
+  useRag,
+  onToggleSensitive,
+  onToggleRag,
+  sending,
+  recording,
+  transcribing,
+  canSend,
+  totalTokensUsed,
+  canCompress,
+  compressing,
+  onSend,
+  onStopSend,
+  onAudioToggle,
+  onCompressMemory,
+}) => {
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const slashMenuId = useId();
+
+  const slashQuery =
+    !activeCommand && input.startsWith("/") && !/\s/.test(input)
+      ? input.slice(1).toLowerCase()
+      : null;
+  const slashMatches =
+    slashQuery === null
+      ? []
+      : PROMPT_COMMANDS.filter((c) => c.label.toLowerCase().includes(slashQuery));
+  const slashOpen = slashMatches.length > 0 && !slashDismissed;
+  const activeSlashIdx = Math.min(slashIndex, Math.max(0, slashMatches.length - 1));
+
+  function pickSlashCommand(cmd: PromptCommand) {
+    onSelectCommand(cmd);
+    onInputChange("");
+    setSlashIndex(0);
+    textareaRef.current?.focus();
+  }
+
+  async function handleAttachFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      await onAppendAttachments(files);
+    }
+    e.target.value = "";
+  }
+
+  return (
+    <form
+      onSubmit={onSend}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setIsDraggingFiles(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsDraggingFiles(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setIsDraggingFiles(false);
+          void onAppendAttachments(e.dataTransfer.files);
+        }
+      }}
+      className={`relative w-full max-w-2xl rounded-2xl border bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2 ${
+        isDraggingFiles ? "border-blue-400/70" : "border-white/10"
+      }`}
+    >
+      {slashOpen && (
+        <SlashCommandMenu
+          id={slashMenuId}
+          commands={slashMatches}
+          query={slashQuery ?? ""}
+          activeIndex={activeSlashIdx}
+          onHover={setSlashIndex}
+          onSelect={pickSlashCommand}
+        />
+      )}
+
+      {(activeCommand || attachments.length > 0) && (
+        <ul aria-label="Anexos e comandos" className="mb-2 flex flex-wrap gap-1.5 px-1">
+          {activeCommand && (
+            <CommandPill
+              command={activeCommand}
+              onRemove={() => {
+                onSelectCommand(null);
+                textareaRef.current?.focus();
+              }}
+            />
+          )}
+          {attachments.map((att) => (
+            <AttachmentChip
+              key={att.id}
+              attachment={att}
+              onRemove={() => onRemoveAttachment(att.id)}
+            />
+          ))}
+        </ul>
+      )}
+
+      <textarea
+        ref={textareaRef}
+        rows={isCompactRows ? 1 : 2}
+        maxLength={16000}
+        value={input}
+        aria-controls={slashOpen ? slashMenuId : undefined}
+        aria-activedescendant={
+          slashOpen ? `${slashMenuId}-${slashMatches[activeSlashIdx].id}` : undefined
+        }
+        onBlur={() => setSlashDismissed(true)}
+        onFocus={() => setSlashDismissed(false)}
+        onChange={(e) => {
+          onInputChange(e.target.value);
+          setSlashDismissed(false);
+          setSlashIndex(0);
+        }}
+        onPaste={(e) => {
+          if (e.clipboardData.files.length > 0) {
+            e.preventDefault();
+            void onAppendAttachments(e.clipboardData.files);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (slashOpen) {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setSlashIndex((activeSlashIdx + 1) % slashMatches.length);
+              return;
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setSlashIndex((activeSlashIdx - 1 + slashMatches.length) % slashMatches.length);
+              return;
+            }
+            if (e.key === "Enter" || e.key === "Tab") {
+              e.preventDefault();
+              pickSlashCommand(slashMatches[activeSlashIdx]);
+              return;
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setSlashDismissed(true);
+              return;
+            }
+          }
+          if (input === "" && e.key === "ArrowUp" && lastSentRef.current) {
+            e.preventDefault();
+            onInputChange(lastSentRef.current);
+            return;
+          }
+          if (input === "" && e.key === "Backspace" && activeCommand) {
+            e.preventDefault();
+            onSelectCommand(null);
+            return;
+          }
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            onSend();
+          } else if (e.key === "Escape" && sending) {
+            e.preventDefault();
+            onStopSend();
+          }
+        }}
+        placeholder={
+          sending
+            ? "Processando resposta... Esc para parar"
+            : `Digite sua solicitação para ${theme.shortName} (ou / para comandos)...`
+        }
+        className="w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-neutral-100 placeholder-neutral-500 focus:outline-none"
+      />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".txt,.md,.json,.csv,.log,.yml,.yaml,.ts,.tsx,.py,.java"
+        onChange={(e) => void handleAttachFile(e)}
+        className="hidden"
+        aria-label="Anexar arquivo de texto"
+      />
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Anexar texto ao prompt"
+          title="Anexar arquivo de texto (.txt, .md, código)"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white"
+        >
+          <Paperclip className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onAudioToggle}
+          disabled={transcribing || sensitive}
+          aria-label="Ditar comando por voz"
+          title={
+            sensitive
+              ? "Voz Whisper bloqueada em modo Local (ADR-011)"
+              : recording
+              ? "Parar gravação"
+              : "Ditar por voz (Whisper)"
+          }
+          className={`inline-flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            recording
+              ? "bg-red-500 text-white"
+              : "text-neutral-400 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          {transcribing && <span className="font-mono text-[10px]">STT...</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleSensitive}
+          aria-pressed={sensitive}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-3 ${
+            sensitive
+              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+              : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+          }`}
+        >
+          <Lock className="h-3 w-3" />
+          <span>Local</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleRag}
+          aria-pressed={useRag}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-3 ${
+            useRag
+              ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+              : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+          }`}
+        >
+          <Database className="h-3 w-3" />
+          <span>RAG</span>
+        </button>
+
+        <ComplexitySelect
+          value={complexity}
+          options={COMPLEXITIES}
+          onChange={onComplexityChange}
+        />
+
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <ContextMeterPill
+            tokensUsed={totalTokensUsed}
+            canCompress={canCompress}
+            compressing={compressing}
+            onCompress={onCompressMemory}
+          />
+          {sending ? (
+            <button
+              type="button"
+              onClick={onStopSend}
+              aria-label="Parar resposta"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${theme.activeButton}`}
+            >
+              <Square className="h-3 w-3 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label="Enviar mensagem"
+              disabled={!canSend}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+            >
+              <ArrowUp className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isDraggingFiles && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-2xl border border-dashed border-blue-400/60 bg-[#0b0b12]/90 font-mono text-xs text-blue-300"
+        >
+          Solte os arquivos para anexar ao prompt
+        </div>
+      )}
+    </form>
+  );
+};

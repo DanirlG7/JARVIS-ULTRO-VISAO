@@ -145,28 +145,24 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — revisão ao vivo + correções de bugs e acessibilidade no `02-web-hud` em `sprint/7-frontend`) -> próximo: **Subir `sprint/7-frontend` ao remoto se autorizado e validar módulos com `:8765`/`:8775` ligados (ou iniciar refatoração dos arquivos longos).**
-- **Sprint atual:** `Sprint 7 — Revisão ao Vivo e Correções de Fluxo/Offline/UX (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
+- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — push remoto, restauração de comando/anexos em erro de `/api/ask` e modularização de `ruixen-moon-chat.tsx` em `sprint/7-frontend`) -> próximo: **Validar módulos com `:8765`/`:8775` reais ou refatorar o próximo arquivo longo (`JarvisMonitorModule.tsx`, `1796` linhas).**
+- **Sprint atual:** `Sprint 7 — Correções, Push e Modularização de ruixen-moon-chat (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - **Revisão completa (código + navegador `http://127.0.0.1:5173`, `PC WORK` online):** validados header/seletor de persona com `PersonaOrb`, troca `JARVIS`/`ULTRON`/`VISAO`, `ComplexitySelect` (zero `<select>` nativo duplicado), sidebar 3D (`Conversas 20`, `QuotaReactorCard` `pc-cuiaba`), mobile `390×844` e `360×800` com conversa `#36` aberta (zero overflow horizontal, header quebra em 3 linhas limpas).
-  - **Organizador offline (`02-web-hud/src/api/organizer.ts`):** respostas HTTP `>= 500` / `0` sem JSON (como o `500` do proxy Vite quando `:8775` está desligado) agora lançam `OrganizerOfflineError`, exibindo badge `OFFLINE (8775)` âmbar e aviso claro em vez de `Erro HTTP 500` + `ACTIVE · OneDrive + Local`.
-  - **Deduplicação de token do Monitor (`02-web-hud/src/api/monitor.ts`):** `monitorTokenPromise` evita chamadas concorrentes a `GET /monitor/` (`5` → `1` chamada ao abrir `:8765` offline).
-  - **Cancelamento real e anti-corrida (`client.ts` + `ruixen-moon-chat.tsx`):** `hudApi.ask` passa `AbortSignal` real (botão `Parar resposta` aborta o fetch sem disparar `Núcleo inacessível` nem `AbortError` convertido em `CoreOfflineError`); `selectConversation` usa `AbortController` dedicado cancelado ao trocar conversa, criar nova conversa ou enviar mensagem.
-  - **Bolha `Você` (`MessageList.tsx`):** `min-w-[112px]`, `py-2` e `mb-1` corrigiram mensagens curtas (conversa `#36` `"oi"`: `63,86×68,38 px` → `112×62,38 px` no navegador).
-  - **Teclado e a11y (`SidebarPanel.tsx`, `PromptExtras.tsx`, `index.css`):** setas/`Enter` na busca da sidebar percorrem apenas `visibleConversations` (ignoram grupos de data recolhidos e resetam foco ao filtrar/recolher); `ComplexitySelect` ganhou `aria-activedescendant`; `persona-orb--ultron .persona-orb-core` preserva `rotate(45deg)` sob `prefers-reduced-motion: reduce`.
-  - **Validado:** **`13/13` testes Vitest** (`src/test/ruixen-chat.test.tsx`), **`tsc -b && vite build`** limpo em `4.47s` (`267.52 kB` JS inicial / `82.82 kB` gzip; `65.68 kB` CSS inicial) e revalidação pós-HMR no navegador sem erros de console.
+  - **Push remoto:** `98f7fde` e `d0feb81` enviados para `origin/sprint/7-frontend` (`git -c http.sslBackend=openssl push`).
+  - **Revisão ao vivo + correções (`d0feb81`):** `organizer.ts` tratando HTTP `>= 500`/`0` sem JSON como `OrganizerOfflineError` (`OFFLINE (8775)` âmbar); deduplicação `monitorTokenPromise` em `monitor.ts` (`5` → `1` `GET /monitor/`); `AbortSignal` real em `hudApi.ask` + `selectConversation`; bolha `Você` `min-w-[112px]` (`#36` `"oi"`: `63,86×68,38 px` → `112×62,38 px`); teclado da sidebar ignorando grupos recolhidos; `aria-activedescendant` em `ComplexitySelect`; rotação `ULTRON` sob `prefers-reduced-motion: reduce`.
+  - **Restauração em falha de envio (`710fe9d`):** `handleSend` preserva `activeCommand` e `attachments` (só revoga `previewUrl` em sucesso ou aborto) quando `/api/ask` falha (ex.: `503` fail-closed ou rede), sem sobrescrever texto/anexos novos. Teste cobrindo `/codigo` + `fatura.txt`.
+  - **Modularização de `ruixen-moon-chat.tsx` (`1165` → `721` linhas, zero mudança visual):** extraídos [ChatHeader.tsx](02-web-hud/src/components/chat/ChatHeader.tsx) (`145`), [CoreStatusBanners.tsx](02-web-hud/src/components/chat/CoreStatusBanners.tsx) (`72`), [PromptComposer.tsx](02-web-hud/src/components/chat/PromptComposer.tsx) (`361`) e [executeConfirmedAction.ts](02-web-hud/src/components/chat/executeConfirmedAction.ts) (`75`).
+  - **Validado:** **`13/13` testes Vitest** (`src/test/ruixen-chat.test.tsx`), **`tsc -b && vite build`** limpo em `4.49s` (`269.11 kB` JS inicial / `83.57 kB` gzip; CSS inicial idêntico `65.68 kB` / `13.09 kB` gzip) e check visual pós-refatoração em `http://127.0.0.1:5173` (header, `ParticleTitle`, `PromptComposer`, menu `/cod` e 5 chips sem erros de console).
   - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`); decisões visuais travadas preservadas (`PersonaOrb`, `ParticleTitle`, `ParticleSphere`, `ComplexitySelect`, sidebar 3D).
 - **Achados e pontos de atencao (Regra 6):**
   - `01-cloud-core` expõe apenas listar conversas, listar mensagens e comprimir (renomear/fixar/apagar exigiria ADR e endpoints no backend).
-  - Em `handleSend` (`ruixen-moon-chat.tsx`), em caso de erro de rede/503, apenas o texto (`trimmed`) é restaurado — anexos e `activeCommand` já limpos não são restaurados (melhoria futura opcional).
   - `GET /api/health` gera um `net::ERR_ABORTED` inicial inofensivo no mount em dev (`StrictMode`), seguido de `200 OK`.
 - **Proximo passo exato:**
-  1. Enviar branch se autorizado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
-  2. Validar módulos com serviços reais ativos: `jarvis-pc-monitor` (`:8765`) e `jarvis-organizador` (`:8775`) — desktop e mobile.
-  3. Opcional: restaurar `activeCommand`/anexos de texto em erro de envio ou iniciar refatoração dos arquivos longos (`JarvisMonitorModule.tsx`, `OrganizerTabsSecondary.tsx`, `ruixen-moon-chat.tsx`, `VisaoModules.tsx`).
+  1. Validar módulos com serviços reais ativos: `jarvis-pc-monitor` (`:8765`) e `jarvis-organizador` (`:8775`) — desktop e mobile.
+  2. Continuar refatoração dos 3 arquivos longos restantes (1 commit por arquivo, sem mudar visual): `JarvisMonitorModule.tsx` (`1796`), `OrganizerTabsSecondary.tsx` (`1221`) e `VisaoModules.tsx` (`1136`).
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
   - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
 - **Problemas e bloqueios:**
   - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `98f7fde` -> commit atual de ponto de restauração logo em seguida nesta sessão.
+- **Ultimo commit:** `710fe9d` -> commit atual de refatoração enviado em seguida para `origin/sprint/7-frontend`.
