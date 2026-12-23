@@ -6,9 +6,11 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 1. Estado Atual do Git
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
-- **Base funcional validada:** commit atual (ponto de restauração acima de `7c84cbc` / `86eebf6` / `710fe9d`: `JarvisMonitorModule.tsx` modularizado de `1796` → `489` linhas em 5 submódulos sob `components/modules/monitor/`, sem mudança visual)
+- **Base funcional validada:** commit atual (ponto de restauração acima de `ae33d06` / `d9ea0ea` / `7c84cbc` / `86eebf6`: os 4 arquivos longos do frontend foram modularizados em 1 commit cada, sem mudança visual)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — Refatora `JarvisMonitorModule.tsx` (`1796` → `489` linhas) em 5 submódulos de abas sem mudança visual
+  - `(atual)` — Refatora `VisaoModules.tsx` (`1136` → `4` linhas barrel) em 4 submódulos sob `components/modules/visao/`
+  - `ae33d06` — Refatora `OrganizerTabsSecondary.tsx` (`1221` → `14` linhas barrel) em 3 submódulos
+  - `d9ea0ea` — Refatora `JarvisMonitorModule.tsx` (`1796` → `489` linhas) em 5 submódulos de abas sem mudança visual
   - `7c84cbc` — Amplia regra de rotação de chat para `~60–80` turnos do usuário
   - `86eebf6` — Refatora `ruixen-moon-chat.tsx` (`1165` → `721` linhas) em 4 módulos coesos sem mudança visual
   - `710fe9d` — Restaura `activeCommand` e anexos (preservando `previewUrl`) ao falhar `/api/ask`
@@ -68,6 +70,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `src/components/cockpit/HoloCube.tsx` — mini célula 3D dos módulos.
 - `src/components/modules/JarvisMonitorModule.tsx` — orquestrador do Monitor 3D (`489` linhas, reduzido de `1796`).
 - `src/components/modules/monitor/` — submódulos (`monitorTypes.ts`, `MonitorOverviewTab.tsx`, `MonitorMetricsTab.tsx`, `MonitorMemoryTab.tsx`, `MonitorSecondaryTabs.tsx`).
+- `src/components/modules/organizer/` — `OrganizerOverviewTab.tsx`, `OrganizerCompareAndExplorerTabs.tsx`, `OrganizerCleanupAndCloudTabs.tsx`, `OrganizerSystemTabs.tsx`, barrel `OrganizerTabsSecondary.tsx` (`14` linhas) e `organizer.css` isolado.
+- `src/components/modules/visao/` — `VisaoObsidianModule.tsx`, `VisaoRagModule.tsx`, `VisaoPreferencesModule.tsx`, `VisaoProfilesModule.tsx` (barrel `VisaoModules.tsx` `4` linhas).
 - `src/components/modules/ModuleRouter.tsx` — `React.lazy` + `Suspense` para os 13 módulos.
 - `src/components/modules/organizer/organizer.css` — CSS `.org-hud` isolado (só baixa ao abrir o Organizador).
 - `src/context/PersonaThemeContext.tsx` — temas e paletas RGB por persona.
@@ -78,9 +82,9 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 4. Métricas Já Validadas
 - **Testes:** `13/13` Vitest (`src/test/ruixen-chat.test.tsx`).
-- **Build:** `tsc -b && vite build` limpo (`4.69s`).
+- **Build:** `tsc -b && vite build` limpo (`4.90s`).
   - JS inicial: `269.11 kB` bruto / `83.57 kB` gzip (`index` `103.78` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
-  - JS lazy fora do boot: `~223.06 kB` bruto (`HoloCube` `4.09 kB`, `JarvisMonitorModule` `61.70 kB`).
+  - JS lazy fora do boot: `~223.06 kB` bruto (`HoloCube` `4.09 kB`, `JarvisMonitorModule` `61.70 kB`, `JarvisFilesModule` `68.17 kB`, `VisaoModules` `31.56 kB`).
   - CSS inicial: `65.68 kB` (`13.09 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
 - **LCP/CWV reais (Chrome headless `1440×900`, `vite preview`, cache off):**
   - Localhost aquecido: `TTFB 9 ms`, `FCP 92 ms`, `LCP 156 ms` (`<h1>J.A.R.V.I.S</h1>`), `CLS 0.0008`, `issues: []`.
@@ -112,11 +116,11 @@ git -c http.sslBackend=openssl push origin sprint/7-frontend
 ## 6. Backlog e Pendências Conhecidas
 1. **Validar módulos com serviços reais ativos:** `jarvis-pc-monitor` (`:8765`) e `jarvis-organizador` (`:8775`) — conferir layout e scroll em desktop e mobile.
 2. **Testar em hardware real:** Safari iOS (WebKit), Firefox e celular físico (toque, FPS da esfera, aquecimento e barra/teclado virtual).
-3. **Refatorar arquivos longos restantes (1 commit por arquivo, sem mudar visual):**
-   - `src/components/modules/organizer/OrganizerTabsSecondary.tsx` (`1221` linhas)
-   - `src/components/modules/VisaoModules.tsx` (`1136` linhas)
-   - ~~`src/components/modules/JarvisMonitorModule.tsx` (`1796` → `489` linhas, concluído)~~
-   - ~~`src/components/ui/ruixen-moon-chat.tsx` (`1165` → `721` linhas, concluído)~~
+3. **Refatorar arquivos longos (concluído em 1 commit por arquivo, sem mudar visual):**
+   - ~~`src/components/modules/JarvisMonitorModule.tsx` (`1796` → `489` linhas, `d9ea0ea`)~~
+   - ~~`src/components/modules/organizer/OrganizerTabsSecondary.tsx` (`1221` → `14` linhas barrel, `ae33d06`)~~
+   - ~~`src/components/ui/ruixen-moon-chat.tsx` (`1165` → `721` linhas, `86eebf6`)~~
+   - ~~`src/components/modules/VisaoModules.tsx` (`1136` → `4` linhas barrel)~~
 4. **Pendências antigas do repositório (fora do frontend):** rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
 
 ---
@@ -124,7 +128,7 @@ git -c http.sslBackend=openssl push origin sprint/7-frontend
 ## 7. Prompt Pronto para o Novo Chat
 ```text
 Leia `CONTEXTO_PROJETO.md` e `02-web-hud/HANDOFF_FRONTEND.md` antes de agir.
-Estamos na branch `sprint/7-frontend` (base `7c84cbc` + refactor `JarvisMonitorModule.tsx`).
+Estamos na branch `sprint/7-frontend` (base `ae33d06` + refactor `VisaoModules.tsx`).
 Mantenha todas as decisões visuais travadas na seção 2 do handoff e não mexa em `01-cloud-core/` nem `03-local-worker/`.
 Objetivo desta sessão: [descreva aqui a próxima tarefa do frontend].
 ```
