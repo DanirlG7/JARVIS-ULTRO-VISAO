@@ -8,12 +8,14 @@ interface PersonaSwitcherProps {
   persona: PersonaMode;
   allThemes: Record<PersonaMode, PersonaTheme>;
   onSelectPersona: (mode: PersonaMode) => void;
+  embedded?: boolean;
 }
 
 export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({
   persona,
   allThemes,
   onSelectPersona,
+  embedded = false,
 }) => {
   const [switchSeq, setSwitchSeq] = useState(0);
   const activeIdx = Math.max(0, PERSONAS.indexOf(persona));
@@ -34,7 +36,11 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({
       role="group"
       aria-label="Selecionar persona"
       data-testid="persona-switcher"
-      className="persona-dock-enter relative w-full rounded-full border border-white/10 bg-black/55 p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-md sm:rounded-2xl"
+      className={
+        embedded
+          ? "relative w-full"
+          : "persona-dock-enter relative w-full rounded-full border border-white/10 bg-black/55 p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-md sm:rounded-2xl"
+      }
     >
       <div className="relative grid h-[26px] grid-cols-3 items-center sm:h-[72px] sm:grid-cols-1 sm:grid-rows-3">
         <span
@@ -75,7 +81,7 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({
               type="button"
               aria-pressed={active}
               onClick={() => handleSelect(mode)}
-              className={`group relative z-10 inline-flex h-full min-w-0 items-center justify-center gap-1 rounded-full px-1 text-[10.5px] font-medium leading-none tracking-[0.015em] transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 sm:justify-start sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-[11px] sm:tracking-[0.02em] ${
+              className={`group relative z-10 inline-flex h-full min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-[10.5px] font-medium leading-none tracking-[0.015em] transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 sm:justify-start sm:gap-1.5 sm:px-2.5 sm:text-[11px] sm:tracking-[0.02em] ${
                 active
                   ? "text-white"
                   : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-100"

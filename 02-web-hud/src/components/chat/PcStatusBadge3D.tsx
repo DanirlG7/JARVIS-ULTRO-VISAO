@@ -11,6 +11,7 @@ interface PcStatusBadge3DProps {
   onRefreshStatus: () => void;
   onReconnect: () => void;
   onOpenSidebar: () => void;
+  embedded?: boolean;
 }
 
 type ConnectionMode = "online" | "paused" | "standby" | "offline";
@@ -83,6 +84,7 @@ export const PcStatusBadge3D: React.FC<PcStatusBadge3DProps> = ({
   onRefreshStatus,
   onReconnect,
   onOpenSidebar,
+  embedded = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -144,15 +146,21 @@ export const PcStatusBadge3D: React.FC<PcStatusBadge3DProps> = ({
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
         style={{ "--node-rgb": info.rgb } as React.CSSProperties}
-        className={`node-status-3d node-status-3d--${info.mode} group flex h-8 w-full items-center justify-center gap-1.5 rounded-full border px-2.5 text-[10.5px] font-medium leading-none tracking-[0.03em] backdrop-blur-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 sm:rounded-xl sm:text-[10.5px]`}
+        className={`node-status-3d node-status-3d--${info.mode} ${
+          embedded
+            ? "node-status-3d--embedded flex h-[26px] w-full items-center justify-center gap-1.5 rounded-xl border px-[9px] text-[10.5px] font-medium leading-none tracking-[0.02em] sm:justify-start sm:text-[11px]"
+            : "flex h-8 w-full items-center justify-center gap-1.5 rounded-full border px-2.5 text-[10.5px] font-medium leading-none tracking-[0.03em] backdrop-blur-md sm:rounded-xl sm:text-[10.5px]"
+        } group focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40`}
       >
-        <span aria-hidden="true" className="node-gyro-3d shrink-0">
-          <span className="node-gyro-ring node-gyro-ring--outer" />
-          <span className="node-gyro-ring node-gyro-ring--inner" />
-          <span className="node-gyro-core" />
-          {hovered && info.mode === "offline" && (
-            <span className="node-signal-slash" />
-          )}
+        <span aria-hidden="true" className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+          <span className="node-gyro-3d">
+            <span className="node-gyro-ring node-gyro-ring--outer" />
+            <span className="node-gyro-ring node-gyro-ring--inner" />
+            <span className="node-gyro-core" />
+            {hovered && info.mode === "offline" && (
+              <span className="node-signal-slash" />
+            )}
+          </span>
         </span>
         <span className="relative z-10 whitespace-nowrap">{info.label}</span>
       </button>

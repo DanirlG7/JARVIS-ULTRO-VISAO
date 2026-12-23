@@ -145,12 +145,12 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PcStatusBadge3D` discretizado no vidro escuro + toolbar esquerda simétrica em 3 grupos em `sprint/7-frontend`) -> próximo: **Confirmar aprovação visual / testar em hardware real (Safari iOS / Firefox / celular físico).**
+- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PC WORK` integrado dentro do mesmo bloco de vidro dos agentes com divisor `h-px` e alinhamento exato em `sprint/7-frontend`) -> próximo: **Confirmar aprovação visual / enviar commits locais ou testar em hardware real (Safari iOS / Firefox / celular físico).**
 - **Sprint atual:** `Sprint 7 — Correções, Modularização e Validação Ao Vivo Completa (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - **`PcStatusBadge3D` discreto e coeso (`PcStatusBadge3D.tsx` + `index.css`):** removido o fundo verde gradiente/halo neon; agora usa vidro escuro neutro (`bg-white/[0.025]`, `border-white/10`), cor contida apenas no giroscópio 3D orbital e tilt/realce suaves no hover (`±10°/±12°`).
-  - **Toolbar simétrica sem buraco no meio (`PromptComposer.tsx` + `ruixen-moon-chat.tsx`):** composer ajustado para `max-w-[736px]` com 3 grupos lógicos e 2 divisores sutis (`[📎 | 🎤] │ [Local | RAG | Normal] │ [◧ 📄 👁 | 2% | ↑]`), produzindo espaçamentos quase idênticos (`24.81px` / `24.81px` / `25.00px` até a coluna direita) em 1 linha única no desktop; divisores ocultos no mobile (`0 px` overflow em `360×800`).
-  - **Validado:** **`14/14` testes Vitest**, **`tsc -b && vite build`** limpo em `4.87s` (`278.31 kB` JS inicial / `85.86 kB` gzip; CSS inicial `73.77 kB` / `14.52 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (`1004×904`, `1637×904`, `360×800`, `0` erros de console).
+  - **Bloco unificado da coluna direita (`PromptComposer.tsx` + `PersonaSwitcher.tsx` + `PcStatusBadge3D.tsx` + `index.css`):** `PC WORK` (`embedded`) entrou no mesmo card `rounded-2xl` (`127×113px`, base `y=796` alinhada à toolbar esquerda), separado por um divisor horizontal `h-px bg-white/[0.08]`, sem borda própria em repouso, com tipografia (`11px` `font-medium`), cor inativa (`rgb(163,163,163)`) e padding (`px-[9px]` compensando `1px` de borda transparente) alinhados ao eixo dos 3 `PersonaOrb`s e labels; o slider animado permanece restrito às 3 personas.
+  - **Mobile (`360×800`):** mesmo card unificado (`302×67px`) com `PersonaSwitcher` em 1 linha (`98×26px`), divisor `h-px` e `PC WORK` centralizado abaixo (`0 px` overflow horizontal).
+  - **Validado:** **`14/14` testes Vitest**, **`tsc -b && vite build`** limpo em `4.89s` (`278.91 kB` JS inicial / `85.94 kB` gzip; CSS inicial `74.39 kB` / `14.67 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (`1004×904`, `360×800`, popover abrindo para cima e fechando por `Escape`, transição `ULTRON` sem invadir `PC WORK`, `0` erros de console).
   - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
   - Labels internos de alguns módulos (`UltronModules.tsx`, `JarvisFilesModule.tsx`, etc.) ainda mantêm ponto final (`J.A.R.V.I.S.`); ajustar apenas se o usuário solicitar.
@@ -160,8 +160,8 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   2. Testar em hardware real (Safari iOS / Firefox / celular físico — toque, FPS da esfera e teclado virtual).
   3. Enviar commits locais se desejado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
 - **Comandos para validar:**
-  - `git status -sb; git log --oneline -n 6`
+  - `git status -sb; git log --oneline -n 8`
   - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
 - **Problemas e bloqueios:**
   - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `41e64f3` -> commit atual (`style(sprint7): suaviza PcStatusBadge3D e equilibra barra do composer`).
+- **Ultimo commit:** `88782e2` -> commit atual (`style(sprint7): unifica PC WORK no bloco dos agentes com alinhamento exato`).

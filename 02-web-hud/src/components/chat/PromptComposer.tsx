@@ -429,21 +429,26 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5 sm:w-[140px] sm:shrink-0 sm:justify-between sm:border-l sm:border-white/[0.08] sm:pl-3">
-          <PersonaSwitcher
-            persona={persona}
-            allThemes={allThemes}
-            onSelectPersona={onSelectPersona}
-          />
-          <PcStatusBadge3D
-            coreStatus={coreStatus}
-            localOnline={localOnline}
-            node={primaryNode}
-            checkingHealth={checkingHealth}
-            onRefreshStatus={() => onRefreshStatus()}
-            onReconnect={onReconnect}
-            onOpenSidebar={onOpenSidebar}
-          />
+        <div className="flex flex-col sm:w-[140px] sm:shrink-0 sm:justify-center sm:border-l sm:border-white/[0.08] sm:pl-3">
+          <div className="persona-dock-enter rounded-2xl border border-white/10 bg-black/55 p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-md">
+            <PersonaSwitcher
+              embedded
+              persona={persona}
+              allThemes={allThemes}
+              onSelectPersona={onSelectPersona}
+            />
+            <div aria-hidden="true" className="mx-2 my-[3px] h-px bg-white/[0.08]" />
+            <PcStatusBadge3D
+              embedded
+              coreStatus={coreStatus}
+              localOnline={localOnline}
+              node={primaryNode}
+              checkingHealth={checkingHealth}
+              onRefreshStatus={() => onRefreshStatus()}
+              onReconnect={onReconnect}
+              onOpenSidebar={onOpenSidebar}
+            />
+          </div>
         </div>
       </div>
 
