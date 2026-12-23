@@ -519,10 +519,251 @@ body,
 .msg-materialize {
   animation: msgMaterialize 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+@keyframes sidebarSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.sidebar-slide-in {
+  animation: sidebarSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sidebarRowRise {
+  from {
+    opacity: 0;
+    transform: perspective(600px) translateY(6px) rotateX(6deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(600px) translateY(0) rotateX(0deg);
+  }
+}
+.sidebar-row-enter {
+  animation: sidebarRowRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sidebarBreath {
+  0%, 100% {
+    opacity: 0.65;
+    box-shadow: 0 0 8px rgba(var(--row-rgb, var(--persona-rgb, 99, 102, 241)), 0.45);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 16px rgba(var(--row-rgb, var(--persona-rgb, 99, 102, 241)), 0.9);
+  }
+}
+.sidebar-active-rail {
+  animation: sidebarBreath 2.6s ease-in-out infinite;
+}
+@keyframes sidebarEdgeFlow {
+  0% {
+    transform: translateY(-35%);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(135%);
+    opacity: 0.2;
+  }
+}
+.sidebar-edge-light {
+  animation: sidebarEdgeFlow 6.5s ease-in-out infinite;
+}
+.sidebar-interactive-row {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.2s ease;
+}
+.sidebar-interactive-row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    180px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--row-rgb, var(--persona-rgb, 99, 102, 241)), 0.2),
+    transparent 68%
+  );
+  transition: opacity 0.22s ease;
+}
+.sidebar-interactive-row:hover::before,
+.sidebar-interactive-row[data-active="true"]::before {
+  opacity: 1;
+}
+.sidebar-interactive-row:hover {
+  transform: perspective(640px) translateZ(4px) scale(1.006);
+  box-shadow: 0 8px 18px -14px rgba(var(--row-rgb, var(--persona-rgb, 99, 102, 241)), 0.65);
+}
+.sidebar-interactive-row:active {
+  transform: perspective(640px) scale(0.988);
+}
+.sidebar-reactor-tilt {
+  position: relative;
+  overflow: hidden;
+  transform: perspective(760px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.24s ease;
+}
+.sidebar-reactor-tilt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--spot-opacity, 0);
+  background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--persona-rgb, 99, 102, 241), 0.22),
+    transparent 70%
+  );
+  transition: opacity 0.24s ease;
+}
+.sidebar-reactor-tilt:hover {
+  border-color: rgba(var(--persona-rgb, 99, 102, 241), 0.42);
+  box-shadow: 0 12px 28px -18px rgba(var(--persona-rgb, 99, 102, 241), 0.7);
+}
+/* Living 3D PersonaOrb micro-glyphs (GPU transform-only, zero canvas overhead) */
+@keyframes orbSpinA {
+  from { transform: rotateX(68deg) rotateY(16deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateY(16deg) rotateZ(360deg); }
+}
+@keyframes orbSpinB {
+  from { transform: rotateX(28deg) rotateY(68deg) rotateZ(0deg); }
+  to { transform: rotateX(28deg) rotateY(68deg) rotateZ(-360deg); }
+}
+@keyframes orbFacetSpin {
+  0% { transform: translate(-50%, -50%) rotate(45deg) rotateX(24deg) rotateY(0deg); }
+  50% { transform: translate(-50%, -50%) rotate(45deg) rotateX(-24deg) rotateY(180deg); }
+  100% { transform: translate(-50%, -50%) rotate(45deg) rotateX(24deg) rotateY(360deg); }
+}
+@keyframes orbCorePulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.85; }
+  50% { transform: translate(-50%, -50%) scale(1.16); opacity: 1; }
+}
+.persona-orb {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  perspective: 42px;
+  transform-style: preserve-3d;
+  --orb-c1: #818cf8;
+  --orb-c2: #38bdf8;
+  --orb-core: #e0e7ff;
+  --orb-dur-a: 5.2s;
+  --orb-dur-b: 3.9s;
+}
+.persona-orb--ultron {
+  --orb-c1: #ef4444;
+  --orb-c2: #fb923c;
+  --orb-core: #fecaca;
+  --orb-dur-a: 4.1s;
+  --orb-dur-b: 3.1s;
+}
+.persona-orb--visao {
+  --orb-c1: #f59e0b;
+  --orb-c2: #fde047;
+  --orb-core: #fef9c3;
+  --orb-dur-a: 5.8s;
+  --orb-dur-b: 4.4s;
+}
+.persona-orb--active,
+.group:hover .persona-orb {
+  --orb-dur-a: 2.3s;
+  --orb-dur-b: 1.8s;
+}
+.persona-orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--orb-c1);
+  opacity: 0.72;
+  will-change: transform;
+}
+.persona-orb-ring--a {
+  border-top-color: var(--orb-c2);
+  border-right-color: transparent;
+  animation: orbSpinA var(--orb-dur-a) linear infinite;
+  animation-delay: var(--orb-delay-a, 0s);
+}
+.persona-orb-ring--b {
+  inset: 1px;
+  border-color: var(--orb-c2);
+  border-bottom-color: transparent;
+  opacity: 0.58;
+  animation: orbSpinB var(--orb-dur-b) linear infinite;
+  animation-delay: var(--orb-delay-b, 0s);
+}
+.persona-orb--ultron .persona-orb-ring--a {
+  border-radius: 2px;
+  border-color: var(--orb-c1);
+  border-right-color: var(--orb-c2);
+}
+.persona-orb--visao .persona-orb-ring--b {
+  border-style: dashed;
+}
+.persona-orb-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--orb-core);
+  box-shadow: 0 0 6px var(--orb-c1), 0 0 10px var(--orb-c2);
+  animation: orbCorePulse 2.4s ease-in-out infinite;
+  animation-delay: var(--orb-delay-a, 0s);
+}
+.persona-orb--ultron .persona-orb-core {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 1px;
+  animation: orbFacetSpin var(--orb-dur-b) linear infinite;
+  animation-delay: var(--orb-delay-b, 0s);
+}
+.persona-orb--active .persona-orb-ring,
+.group:hover .persona-orb-ring {
+  opacity: 0.96;
+}
+.persona-orb--active .persona-orb-core,
+.group:hover .persona-orb-core {
+  box-shadow: 0 0 8px var(--orb-c1), 0 0 14px var(--orb-c2);
+}
 @media (prefers-reduced-motion: reduce) {
   .circuit-skeleton,
   .circuit-trace-flow,
-  .msg-materialize {
+  .msg-materialize,
+  .sidebar-slide-in,
+  .sidebar-row-enter,
+  .sidebar-active-rail,
+  .sidebar-edge-light,
+  .persona-orb-ring,
+  .persona-orb-core {
     animation: none !important;
+  }
+  .persona-orb-ring--a {
+    transform: rotateX(68deg) rotateY(16deg);
+  }
+  .persona-orb-ring--b {
+    transform: rotateX(28deg) rotateY(68deg);
+  }
+  .persona-orb-core {
+    transform: translate(-50%, -50%);
+  }
+  .sidebar-interactive-row,
+  .sidebar-interactive-row:hover,
+  .sidebar-interactive-row:active,
+  .sidebar-reactor-tilt {
+    transform: none !important;
+    transition: none !important;
   }
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlignLeft,
+  Check,
+  ChevronDown,
   Code2,
   Coins,
   Database,
@@ -210,6 +212,149 @@ export const EffortBars: React.FC<{ complexity: ComplexityLevel }> = ({ complexi
         />
       ))}
     </span>
+  );
+};
+
+export const ComplexitySelect: React.FC<{
+  value: ComplexityLevel;
+  options: ReadonlyArray<{ value: ComplexityLevel; label: string }>;
+  onChange: (value: ComplexityLevel) => void;
+}> = ({ value, options, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [highlightedIdx, setHighlightedIdx] = useState(() =>
+    Math.max(
+      0,
+      options.findIndex((opt) => opt.value === value)
+    )
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const currentIdx = Math.max(
+    0,
+    options.findIndex((opt) => opt.value === value)
+  );
+  const selected = options[currentIdx];
+
+  function toggleMenu() {
+    if (!open) setHighlightedIdx(currentIdx);
+    setOpen((prev) => !prev);
+  }
+
+  function pickOption(next: ComplexityLevel) {
+    onChange(next);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  function handleTriggerKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) {
+        setHighlightedIdx((currentIdx + 1) % options.length);
+        setOpen(true);
+      } else {
+        setHighlightedIdx((prev) => (prev + 1) % options.length);
+      }
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        setHighlightedIdx((currentIdx - 1 + options.length) % options.length);
+        setOpen(true);
+      } else {
+        setHighlightedIdx((prev) => (prev - 1 + options.length) % options.length);
+      }
+      return;
+    }
+    if ((e.key === "Enter" || e.key === " ") && open) {
+      e.preventDefault();
+      const target = options[highlightedIdx];
+      if (target) pickOption(target.value);
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative inline-flex">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label="Nível de complexidade"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={toggleMenu}
+        onKeyDown={handleTriggerKeyDown}
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 text-[11.5px] leading-none text-neutral-300 transition hover:border-white/20 hover:text-neutral-100 sm:gap-2 sm:px-3"
+      >
+        <EffortBars complexity={value} />
+        <span className="whitespace-nowrap">{selected?.label ?? value}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-3 w-3 shrink-0 text-neutral-400 transition-transform duration-150 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <ul
+          id={panelId}
+          role="listbox"
+          aria-label="Níveis de complexidade"
+          className="absolute bottom-full left-0 z-30 mb-2 min-w-[180px] rounded-2xl border border-white/15 bg-[#0e0e14]/95 p-1.5 text-xs shadow-2xl backdrop-blur-xl"
+        >
+          {options.map((opt, idx) => {
+            const isSelected = opt.value === value;
+            const isHighlighted = idx === highlightedIdx;
+            return (
+              <li
+                key={opt.value}
+                role="option"
+                aria-selected={isSelected}
+                onMouseDown={(e) => e.preventDefault()}
+                onPointerMove={() => setHighlightedIdx(idx)}
+                onClick={() => pickOption(opt.value)}
+                className={`flex h-8 cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 text-[11.5px] leading-none transition ${
+                  isHighlighted
+                    ? "bg-white/10 text-white"
+                    : isSelected
+                    ? "text-white"
+                    : "text-neutral-300"
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <EffortBars complexity={opt.value} />
+                  <span className="whitespace-nowrap">{opt.label}</span>
+                </span>
+                {isSelected && <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-neutral-300" />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 };
 

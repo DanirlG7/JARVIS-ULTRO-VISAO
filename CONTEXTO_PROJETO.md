@@ -145,23 +145,24 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Formalizada Regra 10 de rotação de chat + criado `02-web-hud/HANDOFF_FRONTEND.md` com o README completo para abrir novo chat de frontend a partir de `d329400` em `sprint/7-frontend`) -> próximo: **Abrir novo chat de frontend colando o prompt de `02-web-hud/HANDOFF_FRONTEND.md`.**
-- **Sprint atual:** `Sprint 7 — Designs Completos nos Módulos Inline por Persona (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
+- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — alinhamento do header/prompt com `ComplexitySelect`, redesign interativo 3D da sidebar `Conversas` com `QuotaReactorCard` e `PersonaOrb` 3D no topo e na sidebar em `sprint/7-frontend`) -> próximo: **Subir ao remoto se desejado e seguir backlog (validação com `:8765`/`:8775` reais ou refino da bolha `Você` no chat).**
+- **Sprint atual:** `Sprint 7 — Alinhamento, Sidebar Interativa e PersonaOrb 3D (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - Substituído o painel simplificado `JarvisFilesModule.tsx` pelo **Organizador Inteligente completo** (`jarvis-organizador/app/static/`): topbar `ORGANIZADOR DE ARQUIVOS // J.A.R.V.I.S.` + pill do governador, 10 abas (`Resumo`, `Antes × Depois`, `Pastas`, `Duplicados`, `Nuvem`, `Apps`, `Disco C:`, `J.A.R.V.I.S.`, `Historico`, `Tudo`), ações `Simular`/`Aplicar`/`Desfazer`/`Auto: OFF`/pastas alvo, `Confirmacao Obrigatoria` (ADR-019), guia de 3 passos, 5 KPIs, donut de categorias, `Pastas em Destaque`, `Telemetria SSD & Teto Ideal 80%` (gauge + trilho + 4 tiles + simulação pós-dedup), Raio-X do Disco C:, Apps do Registro, Vigia 24/7, modo nuvem, Lixeira segura, flip cards 3D e Histórico com rollback por lote.
-  - Componentes separados em `src/components/modules/organizer/` (`organizerHelpers.ts`, `OrganizerOverviewTab.tsx`, `OrganizerTabsSecondary.tsx`); CSS escopado em `.org-hud` no `src/index.css`.
-  - Novo proxy Vite `/organizer` -> `VITE_ORGANIZER_TARGET` (`http://127.0.0.1:8775`, sem `Origin`) e cliente tipado `src/api/organizer.ts` (lê `<meta name="organizer-token">`, envia `X-Organizer-Token`, trata `503` do governador e `OrganizerOfflineError` sem dados falsos).
-  - Painel com cabeçalho/abas fixos e corpo com scroll interno (`max-h-full`), sem vazar sobre o cabeçalho de personas nem sobre o prompt.
-  - Validado: **`9/9` testes Vitest**, **`tsc -b && vite build`** limpo (`434.40 kB` JS / `56.95 kB` CSS).
-  - Regras respeitadas: `.env` real não lido (`Regra 2`); `01-cloud-core/`, `03-local-worker/` e o repo `jarvis-organizador` intactos (`Regra 3`).
+  - **Alinhamento do header e barra do prompt:** `<header>` em `sm:grid sm:grid-cols-[1fr_auto_1fr]` com 3 blocos de altura idêntica (`36px` desktop / `40px` mobile), `personaGroup` cravado em `centerX: 501.99` (`502.00`), `Paperclip`/`Mic` em `h-8 min-w-[32px] rounded-full`, e substituição do `<select>` nativo de complexidade pelo popover acessível `ComplexitySelect` em `PromptExtras.tsx` (eliminou seta nativa `▼` duplicada).
+  - **Sidebar `Conversas` interativa (`SidebarPanel.tsx` + `QuotaReactorCard.tsx`):** busca em tempo real com `<mark>` e navegação por setas/`Enter`, toggle de conversas locais sensíveis (`Lock`), filtro de persona em 1 linha com thumb deslizante colorido (`Todas / Jarvis / Ultron / Visão`), grupos de data recolhíveis (`Hoje`, `Ontem`, `Últimos 7 dias`, `Anteriores`), linhas com spotlight no cursor e micro-elevação 3D, botão rápido `Comprimir memória` na conversa ativa, skeleton de carregamento, estado vazio com `Limpar filtros`, `Escape` no mobile, e `PC & Cotas` recolhível com card reator 3D tilt-reactive (`HoloCube` lazy + anel SVG orbital), provedores ordenados ativos-primeiro expansíveis (`Tier`, `Reset`, `RPM`, `Tok`) e `Ver mais X provedor(es)` com `pr-1.5` para folga da scrollbar.
+  - **`PersonaOrb.tsx` 3D vivo (CSS puro em GPU):** substituiu pontos estáticos no seletor de persona do topo, no filtro da sidebar e em cada conversa por 3 geometrias orbitais distintas (`JARVIS` giroscópio índigo/ciano, `ULTRON` losango vermelho/laranja centralizado, `VISAO` núcleo dourado tracejado), dessincronizadas por `seed` e estáticas sob `prefers-reduced-motion: reduce`.
+  - **Validado:** **`11/11` testes Vitest** (`src/test/ruixen-chat.test.tsx`), **`tsc -b && vite build`** limpo em `4.35s` (`266.84 kB` JS inicial bruto / `82.59 kB` gzip; `65.57 kB` CSS inicial; `JarvisFilesModule.css` `9.02 kB` e `HoloCube` `4.09 kB` lazy) e conferência visual real no navegador sem erros de console.
+  - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`); `ParticleTitle` e esfera de partículas preservados sem alteração.
 - **Achados e pontos de atencao (Regra 6):**
-  - Sem o serviço `:8775` ativo, o painel mostra `OFFLINE (8775)` e listas vazias (nenhum dado inventado).
-  - No `jsdom`, `getContext("2d")` gera aviso esperado no `stderr` (testes passam).
+  - `01-cloud-core` expõe apenas listar conversas, listar mensagens e comprimir (renomear/fixar/apagar exigiria ADR e endpoints no backend).
+  - Bolha do usuário (`Você`) no `MessageList` aparece estreita/alta quando a mensagem é curta (ex.: `oi`) — candidato a ajuste futuro.
+  - `GET /api/health` gera um `net::ERR_ABORTED` inicial inofensivo no mount em dev (`StrictMode`), seguido de `200 OK`.
 - **Proximo passo exato:**
-  1. Rodar o `jarvis-organizador` (`uvicorn app.main:app --port 8775`) e abrir `Organizador de Arquivos` no HUD para validar com dados reais.
+  1. Validar módulos com serviços reais ativos: `jarvis-pc-monitor` (`:8765`) e `jarvis-organizador` (`:8775`) — desktop e mobile.
+  2. Opcional: ajustar largura/alinhamento da bolha `Você` em `MessageList` e enviar branch com `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 5`
-  - `Push-Location 02-web-hud; npm test; npm run build; Pop-Location`
+  - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
 - **Problemas e bloqueios:**
-  - Permanecem no backlog apenas as pendências antigas de cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `a3be2e9` -> commit atual logo em seguida nesta sessão.
+  - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
+- **Ultimo commit:** `6058821` -> commit atual de ponto de restauração logo em seguida nesta sessão.

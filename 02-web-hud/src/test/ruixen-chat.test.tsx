@@ -118,6 +118,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     const canvas = await screen.findByTestId("persona-particles");
     expect(canvas).toHaveAttribute("data-persona-color", "JARVIS");
     expect(document.querySelector('[data-testid="particle-title-canvas"]')).toBeInTheDocument();
+    expect(document.querySelectorAll('header [data-orb-persona]').length).toBe(3);
     expect(screen.getByRole("button", { name: /Monitor do PC/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
@@ -750,8 +751,113 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await user.click(ctxBtn);
     expect(await screen.findByText(/Janela de Contexto/i)).toBeInTheDocument();
 
+    const complexityBtn = screen.getByRole("button", { name: /Nível de complexidade/i });
+    expect(complexityBtn).toHaveTextContent("Normal");
+    await user.click(complexityBtn);
+    const listbox = await screen.findByRole("listbox", { name: /Níveis de complexidade/i });
+    expect(listbox).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /Critical \(Dossiê\)/i }));
+    expect(complexityBtn).toHaveTextContent("Critical (Dossiê)");
+    expect(screen.queryByRole("listbox", { name: /Níveis de complexidade/i })).not.toBeInTheDocument();
+
     const zenBtn = screen.getByRole("button", { name: /Ocultar chat para observar células/i });
     await user.click(zenBtn);
     expect(screen.getByRole("button", { name: /Mostrar chat/i })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("busca, filtra por persona/sensivel, agrupa por data e recolhe PC & Cotas na barra lateral", async () => {
+    const user = userEvent.setup();
+    const todayIso = new Date().toISOString();
+    const oldIso = "2026-11-01T12:00:00Z";
+
+    installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) {
+        return jsonResponse([
+          {
+            id: 10,
+            title: "Revisão de cotas Groq",
+            persona: "ULTRON",
+            containsSensitive: false,
+            createdAt: todayIso,
+          },
+          {
+            id: 11,
+            title: "Notas privadas financeiras",
+            persona: "JARVIS",
+            containsSensitive: true,
+            compressedSummary: "Resumo compacto",
+            createdAt: oldIso,
+          },
+        ]);
+      }
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "WORK", online: true, lastSeen: todayIso }],
+          serverTimeCuiaba: todayIso,
+          providers: [
+            { providerName: "p1", tier: "FREE_POOL", dailyTokenLimit: null, dailyTokenLimitInformed: false, tokensUsedToday: 0, dailyRequestLimit: 500, requestsUsedToday: 0, rpmLimit: 15, tpmLimit: 1000, status: "ACTIVE", resetAt: todayIso, utilizationRatio: 0, burnRateAlert: false },
+            { providerName: "p2", tier: "FREE_POOL", dailyTokenLimit: null, dailyTokenLimitInformed: false, tokensUsedToday: 0, dailyRequestLimit: 500, requestsUsedToday: 0, rpmLimit: 15, tpmLimit: 1000, status: "ACTIVE", resetAt: todayIso, utilizationRatio: 0, burnRateAlert: false },
+            { providerName: "p3", tier: "FREE_POOL", dailyTokenLimit: null, dailyTokenLimitInformed: false, tokensUsedToday: 0, dailyRequestLimit: 500, requestsUsedToday: 0, rpmLimit: 15, tpmLimit: 1000, status: "ACTIVE", resetAt: todayIso, utilizationRatio: 0, burnRateAlert: false },
+            { providerName: "p4", tier: "FREE_POOL", dailyTokenLimit: null, dailyTokenLimitInformed: false, tokensUsedToday: 0, dailyRequestLimit: 500, requestsUsedToday: 0, rpmLimit: 15, tpmLimit: 1000, status: "ACTIVE", resetAt: todayIso, utilizationRatio: 0, burnRateAlert: false },
+            { providerName: "p5-ativo", tier: "FREE_POOL", dailyTokenLimit: null, dailyTokenLimitInformed: false, tokensUsedToday: 1200, dailyRequestLimit: 500, requestsUsedToday: 42, rpmLimit: 15, tpmLimit: 1000, status: "ACTIVE", resetAt: todayIso, utilizationRatio: 0.08, burnRateAlert: false },
+          ],
+          ledger24h: {
+            since: todayIso,
+            until: todayIso,
+            totalCalls: 25,
+            totalTokensIn: 30000,
+            totalTokensOut: 8755,
+            total429: 0,
+            byProvider: [],
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S$/i });
+    await user.click(screen.getByRole("button", { name: /Alternar barra lateral/i }));
+
+    expect(await screen.findByText("Hoje")).toBeInTheDocument();
+    expect(screen.getByText("Anteriores")).toBeInTheDocument();
+    expect(screen.getByText("p5-ativo")).toBeInTheDocument();
+    expect(screen.getByText(/Ver mais 1 provedor$/i)).toBeInTheDocument();
+    expect(screen.getByText(/38,8k tok/i)).toBeInTheDocument();
+
+    // Expande telemetria real do provedor ao clicar
+    await user.click(screen.getByRole("button", { name: /p5-ativo/i }));
+    expect(screen.getByText(/RPM: 15/i)).toBeInTheDocument();
+
+    // Recolhe e reabre grupo de data Hoje
+    const hojeToggle = screen.getByRole("button", { name: /^Hoje/i });
+    await user.click(hojeToggle);
+    expect(screen.queryByText(/Revisão de cotas Groq/i)).not.toBeInTheDocument();
+    await user.click(hojeToggle);
+    expect(screen.getByText(/Revisão de cotas Groq/i)).toBeInTheDocument();
+
+    // Filtra por sensivel
+    await user.click(screen.getByRole("button", { name: /Filtrar conversas locais sensíveis/i }));
+    expect(screen.getByText(/Notas privadas financeiras/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Revisão de cotas Groq/i)).not.toBeInTheDocument();
+
+    // Busca sem resultado e limpa filtros
+    const searchInput = screen.getByRole("textbox", { name: /Buscar conversas/i });
+    await user.type(searchInput, "inexistente");
+    expect(screen.getByText(/Nenhuma conversa corresponde ao filtro/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Limpar filtros/i }));
+    expect(screen.getByText(/Revisão de cotas Groq/i)).toBeInTheDocument();
+
+    // Recolhe PC & Cotas
+    const quotasToggle = screen.getByRole("button", { name: /PC & Cotas/i });
+    expect(quotasToggle).toHaveAttribute("aria-expanded", "true");
+    await user.click(quotasToggle);
+    expect(quotasToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("p5-ativo")).not.toBeInTheDocument();
   });
 });

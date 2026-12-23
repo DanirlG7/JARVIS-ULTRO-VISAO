@@ -6,11 +6,14 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 1. Estado Atual do Git
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
-- **Base funcional validada:** `d329400` (`sprint7: ajusta responsividade mobile/tablet/notebook com 100dvh, header 2 linhas e footer z-10`)
+- **Base funcional validada:** commit atual (ponto de restauração acima de `6058821` / `d329400`: alinhamento `ComplexitySelect` + header em grid + sidebar interativa 3D + `QuotaReactorCard` + `PersonaOrb` no topo e na sidebar)
 - **Commits recentes (pontos de restauração):**
+  - `(atual)` — `ComplexitySelect` customizado, header `sm:grid-cols-[1fr_auto_1fr]`, `SidebarPanel` interativa (busca `<mark>`, thumb deslizante, grupos recolhíveis, spotlight/tilt 3D), `QuotaReactorCard` com `HoloCube` lazy e `PersonaOrb` 3D no topo e na sidebar
+  - `6058821` — Regra de rotação automática de chat e handoff
+  - `4605744` — Criação da regra de rotação e `HANDOFF_FRONTEND.md`
   - `d329400` — Responsividade 6 viewports (`100dvh`, `viewport-fit=cover`, header mobile 2 linhas, toolbar mobile compacta, footer `z-10`)
   - `33989a4` — Refino de partículas, code-splitting dos 13 módulos, `.org-hud` isolado, `@fontsource` local, skeleton HTML inline, banner offline zero-CLS, LCP/CWV medido
-  - `3ea6f04` — Select de complexidade centralizado (`appearance-none` + `ChevronDown`)
+  - `3ea6f04` — Select de complexidade centralizado (`appearance-none` + `ChevronDown`) *(substituído por `ComplexitySelect` popover)*
   - `0fc03ad` — Pills da barra do prompt alinhados em `h-8 rounded-full`
   - `a310f37` — Títulos principais sem ponto final (`J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`)
   - `482905d` — `ParticleTitle` centralizado em `top-[38%]` no modo zen
@@ -28,8 +31,10 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - **Mini célula 3D (`HoloCube.tsx`):** canvas HiDPI `36×36` com núcleo + 72 partículas em enxame.
 - **Layout principal:**
   - `100dvh` + `viewport-fit=cover` (App, PersonaThemeContext e skeleton em `index.html`).
-  - Header mobile em 2 linhas (`106px`, ícones esq., `PC WORK` dir., personas centralizadas embaixo, touch targets `>= 30px`).
-  - Toolbar do prompt mobile em 2 linhas (`172px`, `Normal ▼` à esq. e `2%`/`↑` à dir. na mesma linha).
+  - Header `sm:grid sm:grid-cols-[1fr_auto_1fr]` (`36px` desktop nos 3 grupos, `personaGroup` em `centerX: 501.99` / `502.00`); header mobile em 2 linhas (`40px` por bloco, personas centralizadas embaixo, touch targets `>= 30px`).
+  - Toolbar do prompt em `h-8 rounded-full` (`ComplexitySelect` popover em `PromptExtras.tsx`, sem seta nativa `▼` duplicada; `Paperclip`/`Mic` `min-w-[32px] rounded-full`); mobile em 2 linhas.
+  - `PersonaOrb` 3D (CSS puro em GPU, 3 geometrias dessincronizadas por `seed`) no seletor de persona do topo, no filtro da sidebar e em cada linha de conversa (respeita `prefers-reduced-motion: reduce`).
+  - Sidebar `Conversas` (`320px`, `w-[min(320px,calc(100vw-2rem))]` mobile) com busca `<mark>` + setas/`Enter`, toggle sensível, thumb deslizante em 1 linha (`Todas / Jarvis / Ultron / Visão`), grupos de data recolhíveis, spotlight no cursor, ação rápida `Comprimir memória` na conversa ativa e `QuotaReactorCard` (`PC & Cotas` recolhível, `HoloCube` lazy + anel orbital + provedores expansíveis com `pr-1.5`).
   - Footer com `relative z-10` (não ficar atrás de `MoonHorizon` `fixed z-0`).
   - Banner `Núcleo inacessível` / `401` como overlay `fixed top-16 z-30` (zero CLS).
   - Modo zen (`hideChat`) mantém `ParticleTitle` visível no centro exato (`top-[38%]`) sobre a esfera.
@@ -41,7 +46,11 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `index.html` — skeleton inline dentro de `<div id="root">`, `viewport-fit=cover`, Google Fonts só para `JetBrains Mono` + `Orbitron` (não-bloqueante).
 - `src/main.tsx` — imports locais `@fontsource/plus-jakarta-sans` (`400/500/600/700` latin) e `@fontsource/oxanium` (`500/600/700` latin).
 - `vite.config.ts` — proxies `/api` (`:8080`), `/monitor` (`:8765`), `/organizer` (`:8775`) removendo `Origin` + `manualChunks` (`react-vendor`, `icons`).
-- `src/components/ui/ruixen-moon-chat.tsx` — tela principal do chat (`1155` linhas).
+- `src/components/ui/ruixen-moon-chat.tsx` — tela principal do chat (`~1135` linhas).
+- `src/components/chat/PromptExtras.tsx` — `SlashCommandMenu`, `CommandPill`, `AttachmentChip`, `EffortBars`, `ComplexitySelect`, `ContextMeterPill`.
+- `src/components/ui/PersonaOrb.tsx` — emblemas 3D CSS puros em GPU por persona (`JARVIS`, `ULTRON`, `VISAO`).
+- `src/components/SidebarPanel.tsx` — painel interativo `Conversas` (busca `<mark>`, filtro deslizante, grupos recolhíveis, spotlight/tilt 3D).
+- `src/components/sidebar/QuotaReactorCard.tsx` — card reator 3D `PC & Cotas` com `HoloCube` lazy, anel orbital SVG e provedores expansíveis.
 - `src/components/ui/particle-utils.ts` — `seededRandom`, `lerpChannel`, `lerpRgb`, `mixRgb`, `toRgba`, `prefersReducedMotion`.
 - `src/components/ui/particle-sphere.tsx` — esfera 3D de fundo.
 - `src/components/ui/ParticleTitle.tsx` — título de partículas central.
@@ -57,11 +66,11 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 ---
 
 ## 4. Métricas Já Validadas
-- **Testes:** `10/10` Vitest (`src/test/ruixen-chat.test.tsx`).
-- **Build:** `tsc -b && vite build` limpo (`4.53s`).
-  - JS inicial: `247.41 kB` bruto / `77.52 kB` gzip (`index` `82.34` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
-  - JS lazy fora do boot: `~222.27 kB` bruto (`54.77 kB` gzip).
-  - CSS inicial: `57.71 kB` (`11.47 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
+- **Testes:** `11/11` Vitest (`src/test/ruixen-chat.test.tsx`).
+- **Build:** `tsc -b && vite build` limpo (`4.35s`).
+  - JS inicial: `266.84 kB` bruto / `82.59 kB` gzip (`index` `101.51` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
+  - JS lazy fora do boot: `~222.30 kB` bruto (`HoloCube` `4.09 kB` lazy também usado no `QuotaReactorCard`).
+  - CSS inicial: `65.57 kB` (`13.07 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
 - **LCP/CWV reais (Chrome headless `1440×900`, `vite preview`, cache off):**
   - Localhost aquecido: `TTFB 9 ms`, `FCP 92 ms`, `LCP 156 ms` (`<h1>J.A.R.V.I.S</h1>`), `CLS 0.0008`, `issues: []`.
   - Fast 3G + CPU 4×: `TTFB 152 ms`, `FCP 624 ms`, `LCP 1060 ms`, `CLS 0.0008`, `issues: []`.

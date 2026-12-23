@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
-  ChevronDown,
   Database,
   Eye,
   EyeOff,
@@ -29,8 +28,8 @@ import { type ChatBubble, MessageList } from "@/components/MessageList";
 import {
   AttachmentChip,
   CommandPill,
+  ComplexitySelect,
   ContextMeterPill,
-  EffortBars,
   PROMPT_COMMANDS,
   type PromptAttachment,
   type PromptCommand,
@@ -45,6 +44,7 @@ import {
 import { SidebarPanel } from "@/components/SidebarPanel";
 import { MoonHorizon } from "@/components/ui/moon-horizon";
 import { ParticleTitle } from "@/components/ui/ParticleTitle";
+import { PersonaOrb } from "@/components/ui/PersonaOrb";
 import { useAuth } from "@/context/AuthContext";
 import { type PersonaMode, usePersona } from "@/context/PersonaThemeContext";
 
@@ -709,7 +709,7 @@ export default function RuixenMoonChat() {
           onClick={() => fileInputRef.current?.click()}
           aria-label="Anexar texto ao prompt"
           title="Anexar arquivo de texto (.txt, .md, código)"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white"
         >
           <Paperclip className="h-4 w-4" />
         </button>
@@ -726,7 +726,7 @@ export default function RuixenMoonChat() {
               ? "Parar gravação"
               : "Ditar por voz (Whisper)"
           }
-          className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`inline-flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
             recording
               ? "bg-red-500 text-white"
               : "text-neutral-400 hover:bg-white/10 hover:text-white"
@@ -778,25 +778,11 @@ export default function RuixenMoonChat() {
           <span>RAG</span>
         </button>
 
-        <div className="relative inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] pl-2.5 pr-2 transition hover:border-white/20 sm:gap-2 sm:pl-3 sm:pr-2.5">
-          <EffortBars complexity={complexity} />
-          <select
-            aria-label="Nível de complexidade"
-            value={complexity}
-            onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
-            className="cursor-pointer appearance-none bg-transparent pr-4 text-[11.5px] leading-tight text-neutral-300 focus:outline-none"
-          >
-            {COMPLEXITIES.map((opt) => (
-              <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2 h-3 w-3 text-neutral-400 sm:right-2.5"
-          />
-        </div>
+        <ComplexitySelect
+          value={complexity}
+          options={COMPLEXITIES}
+          onChange={setComplexity}
+        />
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <ContextMeterPill
@@ -899,8 +885,11 @@ export default function RuixenMoonChat() {
         conversations={conversations}
         activeConversationId={activeConversationId}
         loadingConversations={loadingConversations}
+        onRefreshConversations={() => void loadConversations()}
         onNewConversation={startNewConversation}
         onSelectConversation={(conv) => void selectConversation(conv)}
+        onCompressConversation={() => void handleCompressMemory()}
+        compressing={compressing}
         quotas={quotas}
         loadingQuotas={loadingQuotas}
         onRefreshQuotas={() => void loadQuotas()}
@@ -909,14 +898,14 @@ export default function RuixenMoonChat() {
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         {/* Barra superior mínima */}
-        <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
-          <div className="order-1 flex items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md">
+        <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-4 sm:py-3">
+          <div className="order-1 inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md sm:h-9 sm:justify-self-start">
             <button
               type="button"
               onClick={() => setSidebarOpen((v) => !v)}
               aria-label="Alternar barra lateral"
               title="Conversas e Status"
-              className="rounded-lg p-1.5 text-neutral-300 transition hover:bg-white/10 hover:text-white"
+              className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-neutral-300 transition hover:bg-white/10 hover:text-white sm:h-[26px] sm:w-[26px]"
             >
               <PanelLeft className="h-4 w-4" />
             </button>
@@ -925,7 +914,7 @@ export default function RuixenMoonChat() {
               onClick={startNewConversation}
               aria-label="Nova conversa"
               title="Nova conversa"
-              className="rounded-lg p-1.5 text-neutral-300 transition hover:bg-white/10 hover:text-white"
+              className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-neutral-300 transition hover:bg-white/10 hover:text-white sm:h-[26px] sm:w-[26px]"
             >
               <FileText className="h-4 w-4" />
             </button>
@@ -935,7 +924,7 @@ export default function RuixenMoonChat() {
               aria-pressed={hideChat}
               aria-label={hideChat ? "Mostrar chat" : "Ocultar chat para observar células"}
               title={hideChat ? "Mostrar chat" : "Ocultar chat (observar células)"}
-              className={`rounded-lg p-1.5 transition ${
+              className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg transition sm:h-[26px] sm:w-[26px] ${
                 hideChat
                   ? "bg-white/15 text-white"
                   : "text-neutral-300 hover:bg-white/10 hover:text-white"
@@ -948,7 +937,7 @@ export default function RuixenMoonChat() {
           <div
             role="group"
             aria-label="Selecionar persona"
-            className="order-3 flex w-full items-center justify-center gap-1 rounded-full border border-white/10 bg-neutral-950/75 p-1 backdrop-blur-md sm:order-2 sm:w-auto"
+            className="order-3 flex h-10 w-full items-center justify-center gap-1 rounded-full border border-white/10 bg-neutral-950/75 p-1 backdrop-blur-md sm:order-2 sm:h-9 sm:w-auto sm:justify-self-center"
           >
             {PERSONAS.map((mode) => {
               const active = persona === mode;
@@ -958,38 +947,43 @@ export default function RuixenMoonChat() {
                   key={mode}
                   type="button"
                   onClick={() => handleSelectPersona(mode)}
-                  className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition sm:min-h-0 sm:flex-none sm:px-3 sm:text-xs ${
+                  className={`group inline-flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium leading-none transition sm:h-[26px] sm:flex-none sm:px-3 sm:text-xs ${
                     active
                       ? `${pTheme.accentPill} border`
                       : "border border-transparent text-neutral-400 hover:text-white"
                   }`}
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full ${pTheme.dotColor}`} />
+                  <PersonaOrb
+                    persona={mode}
+                    active={active}
+                    seed={PERSONAS.indexOf(mode) + 10}
+                    size={active ? "sm" : "xs"}
+                  />
                   {pTheme.shortName}
                 </button>
               );
             })}
           </div>
 
-          <div className="order-2 flex items-center gap-2 sm:order-3">
+          <div className="order-2 flex items-center gap-2 sm:order-3 sm:justify-self-end">
             {activeConversationId !== null && (
               <button
                 type="button"
                 onClick={() => void handleCompressMemory()}
                 disabled={compressing}
-                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-white/10 bg-neutral-950/75 px-3 py-1 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:text-white disabled:opacity-45 sm:min-h-0"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-neutral-950/75 px-3 text-xs leading-none text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:text-white disabled:opacity-45 sm:h-9"
               >
-                <Minimize2 className="h-3.5 w-3.5" />
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" />
                 <span>{compressing ? "Comprimindo..." : "Comprimir"}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="inline-flex min-h-[30px] items-center gap-2 rounded-full border border-white/10 bg-neutral-950/75 px-3 py-1 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 sm:min-h-0"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-neutral-950/75 px-3.5 text-xs leading-none text-neutral-300 backdrop-blur-md transition hover:border-white/25 sm:h-9"
             >
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-2 w-2 shrink-0 rounded-full ${
                   coreStatus === "online"
                     ? localOnline
                       ? "bg-emerald-400"
@@ -997,7 +991,7 @@ export default function RuixenMoonChat() {
                     : "bg-red-400"
                 }`}
               />
-              <span>
+              <span className="whitespace-nowrap">
                 {coreStatus === "offline"
                   ? "Núcleo offline"
                   : localOnline
