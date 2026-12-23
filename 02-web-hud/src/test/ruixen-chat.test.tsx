@@ -61,7 +61,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(screen.queryByLabelText(/Usuário/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Senha/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Entrar no chat/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^J\.A\.R\.V\.I\.S\.$/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^J\.A\.R\.V\.I\.S$/i })).toBeInTheDocument();
     expect(screen.queryByText(/Assistente operacional/i)).not.toBeInTheDocument();
 
     await waitFor(() => {
@@ -121,7 +121,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(screen.getByRole("button", { name: /Monitor do PC/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
-    expect(screen.getByRole("heading", { name: /^U\.L\.T\.R\.O\.N\.$/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^U\.L\.T\.R\.O\.N$/i })).toBeInTheDocument();
     expect(canvas).toHaveAttribute("data-persona-color", "ULTRON");
     expect(screen.getByRole("button", { name: /FinOps & Cotas/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Arena de Debate/i })).toBeInTheDocument();
@@ -290,7 +290,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     });
 
     render(<App />);
-    await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S\.$/i });
+    await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S$/i });
 
     await user.click(screen.getByRole("button", { name: /Alternar barra lateral/i }));
 
@@ -328,7 +328,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     });
 
     render(<App />);
-    await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S\.$/i });
+    await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S$/i });
 
     await user.click(screen.getByRole("button", { name: /^Local$/i }));
     const textarea = screen.getByPlaceholderText(/Digite sua solicitação/i);
