@@ -166,7 +166,7 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
           void onAppendAttachments(e.dataTransfer.files);
         }
       }}
-      className={`relative w-full max-w-3xl rounded-2xl border bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2 ${
+      className={`relative w-full max-w-[736px] rounded-2xl border bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2 ${
         isDraggingFiles ? "border-blue-400/70" : "border-white/10"
       }`}
     >
@@ -287,74 +287,82 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
             />
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-0.5 sm:gap-1.5">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Anexar texto ao prompt"
-              title="Anexar arquivo de texto (.txt, .md, código)"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white"
-            >
-              <Paperclip className="h-4 w-4" />
-            </button>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-0.5 sm:justify-between sm:gap-2">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Anexar texto ao prompt"
+                title="Anexar arquivo de texto (.txt, .md, código)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white"
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
 
-            <button
-              type="button"
-              onClick={onAudioToggle}
-              disabled={transcribing || sensitive}
-              aria-label="Ditar comando por voz"
-              title={
-                sensitive
-                  ? "Voz Whisper bloqueada em modo Local (ADR-011)"
-                  : recording
-                  ? "Parar gravação"
-                  : "Ditar por voz (Whisper)"
-              }
-              className={`inline-flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                recording
-                  ? "bg-red-500 text-white"
-                  : "text-neutral-400 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              {transcribing && <span className="font-mono text-[10px]">STT...</span>}
-            </button>
+              <button
+                type="button"
+                onClick={onAudioToggle}
+                disabled={transcribing || sensitive}
+                aria-label="Ditar comando por voz"
+                title={
+                  sensitive
+                    ? "Voz Whisper bloqueada em modo Local (ADR-011)"
+                    : recording
+                    ? "Parar gravação"
+                    : "Ditar por voz (Whisper)"
+                }
+                className={`inline-flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  recording
+                    ? "bg-red-500 text-white"
+                    : "text-neutral-400 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                {transcribing && <span className="font-mono text-[10px]">STT...</span>}
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={onToggleSensitive}
-              aria-pressed={sensitive}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-2.5 ${
-                sensitive
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                  : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
-              }`}
-            >
-              <Lock className="h-3 w-3" />
-              <span>Local</span>
-            </button>
+            <span aria-hidden="true" className="hidden h-4 w-px bg-white/[0.08] sm:block" />
 
-            <button
-              type="button"
-              onClick={onToggleRag}
-              aria-pressed={useRag}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-2.5 ${
-                useRag
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                  : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
-              }`}
-            >
-              <Database className="h-3 w-3" />
-              <span>RAG</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleSensitive}
+                aria-pressed={sensitive}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition ${
+                  sensitive
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+                }`}
+              >
+                <Lock className="h-3 w-3" />
+                <span>Local</span>
+              </button>
 
-            <ComplexitySelect
-              value={complexity}
-              options={COMPLEXITIES}
-              onChange={onComplexityChange}
-            />
+              <button
+                type="button"
+                onClick={onToggleRag}
+                aria-pressed={useRag}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition ${
+                  useRag
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                    : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+                }`}
+              >
+                <Database className="h-3 w-3" />
+                <span>RAG</span>
+              </button>
 
-            <div className="flex w-full items-center justify-between gap-1.5 sm:ml-auto sm:w-auto sm:justify-end">
+              <ComplexitySelect
+                value={complexity}
+                options={COMPLEXITIES}
+                onChange={onComplexityChange}
+              />
+            </div>
+
+            <span aria-hidden="true" className="hidden h-4 w-px bg-white/[0.08] sm:block" />
+
+            <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
               <div
                 role="group"
                 aria-label="Controles da conversa"

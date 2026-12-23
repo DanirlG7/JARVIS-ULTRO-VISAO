@@ -552,7 +552,7 @@ export default function RuixenMoonChat() {
   const statusAlerts = (
     <>
       {notice && (
-        <div className="mx-auto mb-2 w-full max-w-3xl rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 backdrop-blur-md">
+        <div className="mx-auto mb-2 w-full max-w-[736px] rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 backdrop-blur-md">
           {notice}
         </div>
       )}
@@ -560,7 +560,7 @@ export default function RuixenMoonChat() {
       {error && (
         <div
           role="alert"
-          className="mx-auto mb-2 flex w-full max-w-3xl items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200 backdrop-blur-md"
+          className="mx-auto mb-2 flex w-full max-w-[736px] items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200 backdrop-blur-md"
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
           <span>{error}</span>

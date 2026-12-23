@@ -118,8 +118,8 @@ export const PcStatusBadge3D: React.FC<PcStatusBadge3DProps> = ({
     const py = (e.clientY - rect.top) / Math.max(rect.height, 1);
     el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
     el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
-    el.style.setProperty("--rx", `${((0.5 - py) * 14).toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${((px - 0.5) * 16).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${((0.5 - py) * 10).toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${((px - 0.5) * 12).toFixed(2)}deg`);
   }
 
   function handlePointerLeave(e: React.PointerEvent<HTMLButtonElement>) {
@@ -144,7 +144,7 @@ export const PcStatusBadge3D: React.FC<PcStatusBadge3DProps> = ({
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
         style={{ "--node-rgb": info.rgb } as React.CSSProperties}
-        className={`node-status-3d node-status-3d--${info.mode} group flex h-8 w-full items-center justify-center gap-1.5 rounded-full border px-2.5 text-[10.5px] font-medium leading-none tracking-[0.03em] backdrop-blur-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 sm:rounded-xl sm:text-[11px]`}
+        className={`node-status-3d node-status-3d--${info.mode} group flex h-8 w-full items-center justify-center gap-1.5 rounded-full border px-2.5 text-[10.5px] font-medium leading-none tracking-[0.03em] backdrop-blur-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 sm:rounded-xl sm:text-[10.5px]`}
       >
         <span aria-hidden="true" className="node-gyro-3d shrink-0">
           <span className="node-gyro-ring node-gyro-ring--outer" />
@@ -154,7 +154,7 @@ export const PcStatusBadge3D: React.FC<PcStatusBadge3DProps> = ({
             <span className="node-signal-slash" />
           )}
         </span>
-        <span className="relative z-10 whitespace-nowrap font-hud">{info.label}</span>
+        <span className="relative z-10 whitespace-nowrap">{info.label}</span>
       </button>
 
       {open && (

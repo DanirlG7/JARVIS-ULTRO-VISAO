@@ -838,10 +838,10 @@ body,
 }
 @keyframes nodeOfflineBeacon {
   0%, 100% {
-    box-shadow: 0 0 8px rgba(var(--node-rgb, 248, 113, 113), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    border-color: rgba(var(--node-rgb, 248, 113, 113), 0.22);
   }
   50% {
-    box-shadow: 0 0 16px rgba(var(--node-rgb, 248, 113, 113), 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    border-color: rgba(var(--node-rgb, 248, 113, 113), 0.48);
   }
 }
 @keyframes nodePopoverEnter {
@@ -858,21 +858,16 @@ body,
   position: relative;
   overflow: hidden;
   transform-style: preserve-3d;
-  border-color: rgba(var(--node-rgb, 52, 211, 153), 0.34);
-  background: linear-gradient(
-    180deg,
-    rgba(var(--node-rgb, 52, 211, 153), 0.14),
-    rgba(0, 0, 0, 0.56)
-  );
-  color: rgb(229, 231, 235);
-  box-shadow:
-    0 0 12px rgba(var(--node-rgb, 52, 211, 153), 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+  color: rgb(203, 213, 225);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transform: perspective(420px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transition:
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.25s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.24s ease,
     color 0.2s ease;
 }
 .node-status-3d::before {
@@ -882,27 +877,28 @@ body,
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    120px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(var(--node-rgb, 52, 211, 153), 0.34),
+    110px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--node-rgb, 52, 211, 153), 0.16),
     transparent 70%
   );
   transition: opacity 0.2s ease;
 }
 .node-status-3d:hover {
-  border-color: rgba(var(--node-rgb, 52, 211, 153), 0.65);
-  color: #ffffff;
+  border-color: rgba(var(--node-rgb, 52, 211, 153), 0.38);
+  background: rgba(var(--node-rgb, 52, 211, 153), 0.06);
+  color: #f4f4f5;
   box-shadow:
-    0 8px 22px -8px rgba(var(--node-rgb, 52, 211, 153), 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    0 6px 18px -12px rgba(var(--node-rgb, 52, 211, 153), 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 .node-status-3d:hover::before {
   opacity: 1;
 }
 .node-status-3d:active {
-  transform: perspective(420px) scale(0.96);
+  transform: perspective(420px) scale(0.97);
 }
 .node-status-3d--offline {
-  animation: nodeOfflineBeacon 2.2s ease-in-out infinite;
+  animation: nodeOfflineBeacon 2.4s ease-in-out infinite;
 }
 .node-gyro-3d {
   position: relative;
@@ -921,29 +917,29 @@ body,
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  border: 1px solid rgba(var(--node-rgb, 52, 211, 153), 0.85);
+  border: 1px solid rgba(var(--node-rgb, 52, 211, 153), 0.62);
   will-change: transform;
 }
 .node-gyro-ring--outer {
   border-right-color: transparent;
-  animation: nodeGyroOuter 4.2s linear infinite;
+  animation: nodeGyroOuter 4.6s linear infinite;
 }
 .node-gyro-ring--inner {
   inset: 1.5px;
   border-bottom-color: transparent;
-  opacity: 0.7;
-  animation: nodeGyroInner 3.1s linear infinite;
+  opacity: 0.48;
+  animation: nodeGyroInner 3.5s linear infinite;
 }
 .node-gyro-core {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 4px;
-  height: 4px;
+  width: 3.5px;
+  height: 3.5px;
   border-radius: 9999px;
   background: rgb(var(--node-rgb, 52, 211, 153));
-  box-shadow: 0 0 8px rgba(var(--node-rgb, 52, 211, 153), 0.95);
-  animation: nodeCoreBeat 2s ease-in-out infinite;
+  box-shadow: 0 0 5px rgba(var(--node-rgb, 52, 211, 153), 0.68);
+  animation: nodeCoreBeat 2.4s ease-in-out infinite;
 }
 .node-gyro-3d--lg .node-gyro-core {
   width: 6px;

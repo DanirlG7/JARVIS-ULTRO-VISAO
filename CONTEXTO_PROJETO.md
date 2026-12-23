@@ -145,19 +145,18 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — dock completo unificado no `PromptComposer` com topo livre + `PcStatusBadge3D` interativo em `sprint/7-frontend`) -> próximo: **Validar aprovação visual / testar em hardware real (Safari iOS / Firefox / celular físico).**
+- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PcStatusBadge3D` discretizado no vidro escuro + toolbar esquerda simétrica em 3 grupos em `sprint/7-frontend`) -> próximo: **Confirmar aprovação visual / testar em hardware real (Safari iOS / Firefox / celular físico).**
 - **Sprint atual:** `Sprint 7 — Correções, Modularização e Validação Ao Vivo Completa (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - **Topo livre e controles unificados no composer (`PromptComposer.tsx` + `ChatHeader.tsx`):** `[Alternar barra lateral | Nova conversa | Ocultar chat]` movido para a barra inferior do composer entre `Normal` e `[2%] [↑]` (composer ampliado para `max-w-3xl`, alinhando com a largura dos chips de módulo); `ChatHeader.tsx` agora retorna `null` com chat visível e exibe apenas o botão flutuante `Mostrar chat` no modo zen (`hideChat=true`).
-  - **Status 3D do PC (`PcStatusBadge3D.tsx`):** encaixado como peça independente logo abaixo de `V.I.S.Ã.O` na coluna direita (`127×32px`, mesma largura do `PersonaSwitcher` `127×80px` e alinhado na base com a toolbar esquerda), com giroscópio 3D orbital em CSS puro, tilt/spotlight ao passar o mouse, estados distintos para `ONLINE` (esmeralda), `GAMING/ECO` (âmbar), `STANDBY / PC OFFLINE` (índigo tracejado) e `NÚCLEO OFF` (vermelho pulsante + risco diagonal no hover), popover interativo (`pc-cuiaba`, horário, `Atualizar`/`Reconectar`, `Cotas & PC`) e `prefers-reduced-motion`.
-  - **Validado:** **`14/14` testes Vitest** (incluindo ciclo offline -> online e popover do `PcStatusBadge3D`), **`tsc -b && vite build`** limpo em `4.89s` (`278.01 kB` JS inicial / `85.85 kB` gzip; CSS inicial `73.81 kB` / `14.52 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (`1637×904`, `1004×904`, `360×800`, popover aberto/fechado por `Escape`, modo zen e retorno, `0` erros de console, `0 px` overflow mobile).
+  - **`PcStatusBadge3D` discreto e coeso (`PcStatusBadge3D.tsx` + `index.css`):** removido o fundo verde gradiente/halo neon; agora usa vidro escuro neutro (`bg-white/[0.025]`, `border-white/10`), cor contida apenas no giroscópio 3D orbital e tilt/realce suaves no hover (`±10°/±12°`).
+  - **Toolbar simétrica sem buraco no meio (`PromptComposer.tsx` + `ruixen-moon-chat.tsx`):** composer ajustado para `max-w-[736px]` com 3 grupos lógicos e 2 divisores sutis (`[📎 | 🎤] │ [Local | RAG | Normal] │ [◧ 📄 👁 | 2% | ↑]`), produzindo espaçamentos quase idênticos (`24.81px` / `24.81px` / `25.00px` até a coluna direita) em 1 linha única no desktop; divisores ocultos no mobile (`0 px` overflow em `360×800`).
+  - **Validado:** **`14/14` testes Vitest**, **`tsc -b && vite build`** limpo em `4.87s` (`278.31 kB` JS inicial / `85.86 kB` gzip; CSS inicial `73.77 kB` / `14.52 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (`1004×904`, `1637×904`, `360×800`, `0` erros de console).
   - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
   - Labels internos de alguns módulos (`UltronModules.tsx`, `JarvisFilesModule.tsx`, etc.) ainda mantêm ponto final (`J.A.R.V.I.S.`); ajustar apenas se o usuário solicitar.
-  - Em mobile (`360×800`), a toolbar esquerda quebra em 3 linhas organizadas sem overflow horizontal (`0 px`).
   - `GET /api/health` gera um `net::ERR_ABORTED` inicial inofensivo no mount em dev (`StrictMode`), seguido de `200 OK`.
 - **Proximo passo exato:**
-  1. Confirmar aprovação visual com o usuário (ou ajustar detalhes finos de largura/espaçamento/estados).
+  1. Confirmar aprovação visual com o usuário.
   2. Testar em hardware real (Safari iOS / Firefox / celular físico — toque, FPS da esfera e teclado virtual).
   3. Enviar commits locais se desejado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
 - **Comandos para validar:**
@@ -165,4 +164,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
 - **Problemas e bloqueios:**
   - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `071508d` -> commit atual (`feat(sprint7): unifica controles no composer e adiciona PcStatusBadge3D`).
+- **Ultimo commit:** `41e64f3` -> commit atual (`style(sprint7): suaviza PcStatusBadge3D e equilibra barra do composer`).
