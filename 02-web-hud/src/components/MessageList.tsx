@@ -1,8 +1,9 @@
 import React from "react";
 import { AlertTriangle, Copy, Lock } from "lucide-react";
 import type { ExecutedAction } from "@/api/client";
-import { AgentExecutionCard, LiveThinkingPlan } from "@/components/chat/AgentExecutionCard";
+import { AgentExecutionCard } from "@/components/chat/AgentExecutionCard";
 import { CircuitLoader } from "@/components/ui/CircuitLoader";
+import { ParticleLoading } from "@/components/ui/ParticleLoading";
 import { type PersonaMode, usePersona } from "@/context/PersonaThemeContext";
 
 export type ChatBubble = {
@@ -35,6 +36,58 @@ interface MessageListProps {
   ) => void;
 }
 
+function renderInlineSegments(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={i}
+          className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[13px] text-sky-200"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedProse({ content }: { content: string }) {
+  const lines = content.split("\n");
+  return (
+    <div className="space-y-1.5 text-[15px] leading-relaxed text-neutral-100">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={idx} className="h-1" />;
+        }
+        if (/^[-*]\s+/.test(trimmed)) {
+          const itemText = trimmed.replace(/^[-*]\s+/, "");
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-white/40" />
+              <div className="min-w-0 flex-1">{renderInlineSegments(itemText)}</div>
+            </div>
+          );
+        }
+        return (
+          <p key={idx} className="whitespace-pre-wrap">
+            {renderInlineSegments(line)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export const MessageList: React.FC<MessageListProps> = ({
   messages,
   loadingMessages,
@@ -59,19 +112,20 @@ export const MessageList: React.FC<MessageListProps> = ({
       {messages.map((msg) => {
         const msgTheme = allThemes[msg.persona] || theme;
         const isUser = msg.role === "user";
+        const isFreshAssistant = !isUser && msg.id.startsWith("local-a-");
         return (
           <div
             key={msg.id}
-            className={`rounded-2xl border p-4 backdrop-blur-md ${
+            className={
               isUser
-                ? "ml-auto max-w-[88%] border-white/10 bg-neutral-900/85 text-neutral-100"
-                : "mr-auto max-w-[94%] border-white/10 bg-neutral-950/80 text-neutral-100"
-            }`}
+                ? "ml-auto max-w-[82%] rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-neutral-100 backdrop-blur-md"
+                : `mr-auto max-w-[94%] py-2 text-neutral-100 ${isFreshAssistant ? "msg-materialize" : ""}`
+            }
           >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 {!isUser && <span className={`h-2 w-2 rounded-full ${msgTheme.dotColor}`} />}
-                <span className={`font-medium ${isUser ? "text-neutral-300" : msgTheme.accentText}`}>
+                <span className={`font-medium ${isUser ? "text-neutral-400" : msgTheme.accentText}`}>
                   {isUser ? "Você" : msgTheme.shortName}
                 </span>
                 {msg.sensitive && (
@@ -82,24 +136,28 @@ export const MessageList: React.FC<MessageListProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-neutral-500">
-                {msg.provider && (
-                  <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-neutral-300">
-                    {msg.provider}
-                  </span>
-                )}
-                {typeof msg.tokensIn === "number" && typeof msg.tokensOut === "number" && (
-                  <span>
-                    {msg.tokensIn}+{msg.tokensOut} tok
-                  </span>
-                )}
-                {typeof msg.latencyMs === "number" && <span>{msg.latencyMs}ms</span>}
-              </div>
+              {!isUser && (
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-neutral-500">
+                  {msg.provider && (
+                    <span className="text-neutral-400">{msg.provider}</span>
+                  )}
+                  {typeof msg.tokensIn === "number" && typeof msg.tokensOut === "number" && (
+                    <span>
+                      · {msg.tokensIn}+{msg.tokensOut} tok
+                    </span>
+                  )}
+                  {typeof msg.latencyMs === "number" && <span>· {msg.latencyMs}ms</span>}
+                </div>
+              )}
             </div>
 
-            <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-100">
-              {msg.content}
-            </div>
+            {isUser ? (
+              <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-100">
+                {msg.content}
+              </div>
+            ) : (
+              <FormattedProse content={msg.content} />
+            )}
 
             {msg.provider === "manual-handoff" && (
               <div className="mt-3 flex justify-end">
@@ -132,7 +190,7 @@ export const MessageList: React.FC<MessageListProps> = ({
           </div>
         );
       })}
-      {sending && <LiveThinkingPlan />}
+      {sending && <ParticleLoading text="Loading..." />}
     </div>
   );
 };
