@@ -2,6 +2,8 @@
    ORGANIZADOR INTELIGENTE (jarvis-organizador 1:1 scoped under .org-hud)
    ========================================================================== */
 .org-hud {
+  min-width: 0;
+  max-width: 100%;
   font-family: var(--font-ui);
   color: var(--foreground);
 }
@@ -17,12 +19,16 @@
   background: var(--card);
 }
 .org-hud .org-card {
+  min-width: 0;
+  max-width: 100%;
   border-radius: 16px;
   border: 1px solid var(--card-border);
   background: var(--card);
   padding: 14px;
 }
 .org-hud .org-subcard {
+  min-width: 0;
+  max-width: 100%;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--content);
@@ -343,6 +349,14 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--primary);
+}
+@media (max-width: 640px) {
+  .org-hud .org-ceiling-marker {
+    left: auto;
+    right: 0;
+    transform: none;
+    align-items: flex-end;
+  }
 }
 .org-hud .org-ceiling-line {
   width: 2px;

@@ -238,12 +238,12 @@ export const MonitorMemoryTab: React.FC<MonitorMemoryTabProps> = ({
             value={memQuery}
             onChange={(e) => setMemQuery(e.target.value)}
             placeholder="Buscar app ou PID (ex: chrome, dwm, discord)..."
-            className="f-mono rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs text-[var(--foreground)] sm:col-span-5"
+            className="f-mono w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs text-[var(--foreground)] sm:col-span-5"
           />
           <select
             value={memSort}
             onChange={(e) => setMemSort(e.target.value as typeof memSort)}
-            className="f-hud rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 text-xs text-[var(--foreground)] sm:col-span-3"
+            className="f-hud w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 text-xs text-[var(--foreground)] sm:col-span-3"
           >
             <option value="ram">Ordenar: Maior RAM</option>
             <option value="vram">Ordenar: Maior VRAM</option>
@@ -253,7 +253,7 @@ export const MonitorMemoryTab: React.FC<MonitorMemoryTabProps> = ({
           <select
             value={memMinMb}
             onChange={(e) => setMemMinMb(Number(e.target.value))}
-            className="f-mono rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 text-xs text-[var(--foreground)] sm:col-span-2"
+            className="f-mono w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--content)] px-2.5 py-1.5 text-xs text-[var(--foreground)] sm:col-span-2"
           >
             <option value={0}>Mín: Todos</option>
             <option value={50}>Mín: 50 MB</option>
@@ -269,7 +269,7 @@ export const MonitorMemoryTab: React.FC<MonitorMemoryTabProps> = ({
               setMemQuery("");
               setDismissedKeys([]);
             }}
-            className="f-hud rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--primary)] sm:col-span-2"
+            className="f-hud w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--primary)] sm:col-span-2"
           >
             Limpar Filtro
           </button>

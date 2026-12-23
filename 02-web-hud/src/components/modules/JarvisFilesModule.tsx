@@ -125,8 +125,20 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
 
   const runPreview = useCallback(
     async (silent = false, overridePaths?: string[]) => {
+      const payload = buildPayload(overridePaths);
+      if (payload.paths.length === 0) {
+        if (!silent) {
+          setShowRootsConfig(true);
+          setBanner({
+            message:
+              "Informe ao menos uma pasta permitida (ALLOWED_ROOTS) antes de simular.",
+            tone: "warning",
+          });
+        }
+        return;
+      }
       try {
-        const res = await organizerApi.preview(buildPayload(overridePaths));
+        const res = await organizerApi.preview(payload);
         setPreview(res);
         setOffline(false);
         if (!silent) {
@@ -387,7 +399,7 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
   return (
     <section
       aria-label="Organizador Inteligente de Arquivos"
-      className="org-hud flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-[18px] border border-[#23232b] bg-[#09090b]/95 p-3 shadow-[0_24px_80px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+      className="org-hud flex max-h-full w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-[18px] border border-[#23232b] bg-[#09090b]/95 p-3 shadow-[0_24px_80px_rgba(0,0,0,0.85)] backdrop-blur-xl"
     >
       <div className="shrink-0 space-y-2.5">
         {/* TOPBAR */}
@@ -411,7 +423,7 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <div
               className={`org-status-pill ${offline || govPaused ? "paused" : ""}`}
               title="Estado em tempo real do governador e servico local"
@@ -638,7 +650,7 @@ export const JarvisFilesModule: React.FC<JarvisFilesModuleProps> = ({ onClose })
               </div>
               <div className="mt-0.5 text-[12px] text-zinc-200">{confirmBox.description}</div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
               <button type="button" onClick={() => setConfirmBox(null)} className="org-btn">
                 Cancelar
               </button>

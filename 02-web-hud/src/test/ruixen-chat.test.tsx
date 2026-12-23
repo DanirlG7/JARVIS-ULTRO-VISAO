@@ -733,6 +733,54 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(screen.queryByText(/Erro HTTP 500/i)).not.toBeInTheDocument();
   });
 
+  it("evita HTTP 422 ao clicar em Simular no Organizador sem ALLOWED_ROOTS configurado", async () => {
+    const user = userEvent.setup();
+    let previewCalled = false;
+
+    installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: "2026-12-21T21:00:00Z" }],
+          serverTimeCuiaba: "2026-12-21T21:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url === "/organizer/") {
+        return new Response('<meta name="organizer-token" content="tok" />', {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+      }
+      if (url.endsWith("/organizer/api/config")) {
+        return jsonResponse({
+          allowed_roots: [],
+          state: "ACTIVE",
+          in_place_onedrive: true,
+          cloud_mode: "in_place",
+          include_empty: false,
+        });
+      }
+      if (url.endsWith("/organizer/api/organizer/preview")) {
+        previewCalled = true;
+        return jsonResponse({ detail: "paths vazio" }, 422);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: /Organizador de Arquivos/i }));
+    await user.click(await screen.findByRole("button", { name: /^Simular$/i }));
+
+    expect(await screen.findByText(/Informe ao menos uma pasta permitida \(ALLOWED_ROOTS\)/i)).toBeInTheDocument();
+    expect(previewCalled).toBe(false);
+  });
+
   it("abre menu slash /codigo, exibe ContextMeterPill e Plano de Execucao unificado", async () => {
     const user = userEvent.setup();
 

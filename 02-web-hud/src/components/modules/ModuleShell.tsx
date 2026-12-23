@@ -39,7 +39,7 @@ export const ModuleShell: React.FC<ModuleShellProps> = ({
   return (
     <section
       aria-label={title}
-      className={`flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--background)]/92 shadow-2xl backdrop-blur-xl ${
+      className={`flex max-h-full w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--background)]/92 shadow-2xl backdrop-blur-xl ${
         gridBackdrop ? "hud-grid-bg" : ""
       }`}
     >
@@ -56,7 +56,7 @@ export const ModuleShell: React.FC<ModuleShellProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           {headerExtra}
           {onRefresh && (
             <button
@@ -84,7 +84,7 @@ export const ModuleShell: React.FC<ModuleShellProps> = ({
         </div>
       </header>
 
-      <div className="tab-panel-anim flex-1 min-h-0 space-y-4 overflow-y-auto p-4 text-xs text-[var(--foreground)]">
+      <div className="tab-panel-anim flex-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden p-3 text-xs text-[var(--foreground)] sm:p-4">
         {notice && (
           <div
             role="status"

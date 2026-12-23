@@ -607,7 +607,7 @@ export default function RuixenMoonChat() {
         username={username}
       />
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
         <ChatHeader
           persona={persona}
           allThemes={allThemes}
@@ -625,7 +625,7 @@ export default function RuixenMoonChat() {
           onCompressMemory={() => void handleCompressMemory()}
         />
 
-        <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pb-3">
           <CoreStatusBanners
             coreStatus={coreStatus}
             authBlocked={authBlocked}
@@ -642,8 +642,8 @@ export default function RuixenMoonChat() {
               />
             </div>
           ) : activeModule !== null ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-between pt-1 pb-1">
-              <div className="flex min-h-0 w-full flex-1 items-center justify-center py-2">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-between pt-1 pb-1">
+              <div className="flex min-h-0 min-w-0 w-full flex-1 items-center justify-center py-2">
                 <ModuleRouter
                   moduleId={activeModule}
                   onClose={() => setActiveModule(null)}

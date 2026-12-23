@@ -429,7 +429,9 @@ export const OrganizerOverviewTab: React.FC<OrganizerOverviewTabProps> = ({
                 </button>
               ))}
             </div>
-            <span className="font-mono truncate text-[11px] text-zinc-400">{zoneMessage}</span>
+            <span className="font-mono min-w-0 max-w-full break-words text-[11px] text-zinc-400">
+              {zoneMessage}
+            </span>
           </div>
 
           {/* 4 Disk Stat Tiles */}

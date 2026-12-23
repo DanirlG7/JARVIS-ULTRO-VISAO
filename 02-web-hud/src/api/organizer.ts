@@ -337,7 +337,19 @@ async function organizerRequest<T>(path: string, init: RequestInit = {}, retried
   }
 
   if (!resp.ok) {
-    const detail = typeof data?.detail === "string" ? data.detail : `Erro HTTP ${resp.status}`;
+    let detail = `Erro HTTP ${resp.status}`;
+    if (typeof data?.detail === "string" && data.detail.trim()) {
+      detail = data.detail;
+    } else if (Array.isArray(data?.detail)) {
+      const messages = data.detail
+        .map((item) =>
+          item && typeof item === "object" && "msg" in item
+            ? String((item as { msg?: unknown }).msg ?? "")
+            : "",
+        )
+        .filter(Boolean);
+      if (messages.length > 0) detail = messages.join(" · ");
+    }
     throw new OrganizerApiError(resp.status, detail);
   }
 
