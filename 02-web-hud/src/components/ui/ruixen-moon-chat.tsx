@@ -747,10 +747,10 @@ export default function RuixenMoonChat() {
               }
             }}
             aria-pressed={sensitive}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] leading-none transition ${
               sensitive
                 ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-white/10 bg-white/[0.03] text-neutral-400 hover:text-neutral-200"
+                : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
             }`}
           >
             <Lock className="h-3 w-3" />
@@ -768,23 +768,23 @@ export default function RuixenMoonChat() {
               }
             }}
             aria-pressed={useRag}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] leading-none transition ${
               useRag
                 ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                : "border-white/10 bg-white/[0.03] text-neutral-400 hover:text-neutral-200"
+                : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
             }`}
           >
             <Database className="h-3 w-3" />
             <span>RAG</span>
           </button>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
+          <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 transition hover:border-white/20">
             <EffortBars complexity={complexity} />
             <select
               aria-label="Nível de complexidade"
               value={complexity}
               onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
-              className="bg-transparent text-[11px] text-neutral-300 focus:outline-none"
+              className="h-full cursor-pointer bg-transparent py-0 text-[11.5px] leading-none text-neutral-300 focus:outline-none"
             >
               {COMPLEXITIES.map((opt) => (
                 <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
@@ -795,7 +795,7 @@ export default function RuixenMoonChat() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <ContextMeterPill
             tokensUsed={totalTokensUsed}
             canCompress={activeConversationId !== null}
@@ -807,16 +807,16 @@ export default function RuixenMoonChat() {
               type="button"
               onClick={handleStopSend}
               aria-label="Parar resposta"
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${theme.activeButton}`}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${theme.activeButton}`}
             >
-              <Square className="h-3.5 w-3.5 fill-current" />
+              <Square className="h-3 w-3 fill-current" />
             </button>
           ) : (
             <button
               type="submit"
               aria-label="Enviar mensagem"
               disabled={!canSend}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
             >
               <ArrowUp className="h-4 w-4" />
             </button>

@@ -277,7 +277,7 @@ export const ContextMeterPill: React.FC<{
         aria-label={`Contexto em ${pct}%`}
         title="Uso da janela de contexto"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2 font-mono text-[10.5px] transition hover:border-white/25 ${
+        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 font-mono text-[11px] leading-none transition hover:border-white/25 ${
           share >= compactAt ? "text-amber-300" : "text-neutral-300"
         }`}
       >
