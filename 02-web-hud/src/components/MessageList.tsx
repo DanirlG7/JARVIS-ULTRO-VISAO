@@ -125,9 +125,11 @@ export const MessageList: React.FC<MessageListProps> = ({
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 {!isUser && <span className={`h-2 w-2 rounded-full ${msgTheme.dotColor}`} />}
-                <span className={`font-medium ${isUser ? "text-neutral-400" : msgTheme.accentText}`}>
-                  {isUser ? "Você" : msgTheme.shortName}
-                </span>
+                {isUser ? (
+                  <span className="font-medium text-neutral-300">Você</span>
+                ) : (
+                  <ParticleLoading text={msgTheme.shortName} compact />
+                )}
                 {msg.sensitive && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">
                     <Lock className="h-2.5 w-2.5" />
