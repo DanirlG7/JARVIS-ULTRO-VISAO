@@ -48,6 +48,16 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: apiProxyConfig,
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            "react-vendor": ["react", "react-dom"],
+            icons: ["lucide-react"],
+          },
+        },
+      },
+    },
     test: {
       environment: "jsdom",
       globals: true,

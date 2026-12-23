@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import "./organizer/organizer.css";
 import { Folder, X } from "lucide-react";
 import {
   organizerApi,

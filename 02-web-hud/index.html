@@ -8,14 +8,48 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Oxanium:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>J.A.R.V.I.S. — Ecossistema Multi-IA</title>
   </head>
   <body class="bg-black text-white antialiased selection:bg-indigo-500/30 selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        style="position:relative;display:flex;min-height:100vh;width:100%;flex-direction:column;background:#000;color:#fff;font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow:hidden"
+      >
+        <div
+          aria-hidden="true"
+          style="position:fixed;left:50%;top:35%;width:190vw;min-width:1300px;max-width:2600px;aspect-ratio:1/1;transform:translateX(-50%);border-radius:9999px;background:radial-gradient(ellipse 60% 42% at 50% 0%,rgba(99,102,241,0.22) 0%,rgba(12,10,32,0.92) 24%,#020205 55%,#000 100%);box-shadow:0 -3px 22px rgba(214,220,255,0.85),0 -14px 68px rgba(114,96,255,0.72),0 -48px 150px rgba(79,70,229,0.42),inset 0 3px 28px rgba(214,220,255,0.85),inset 0 18px 85px rgba(114,96,255,0.72);pointer-events:none"
+        ></div>
+        <div
+          style="position:relative;z-index:1;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;padding:1rem;text-align:center"
+        >
+          <h1
+            style="margin:0;font-size:2.25rem;font-weight:600;line-height:1.1;letter-spacing:-0.025em;color:#fff"
+          >
+            J.A.R.V.I.S
+          </h1>
+        </div>
+        <div
+          aria-hidden="true"
+          style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:0 1rem 3rem"
+        >
+          <div
+            style="width:100%;max-width:42rem;height:6.5rem;border-radius:1rem;border:1px solid rgba(255,255,255,0.1);background:rgba(11,11,18,0.85)"
+          ></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

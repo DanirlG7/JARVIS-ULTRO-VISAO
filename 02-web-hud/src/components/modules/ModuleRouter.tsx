@@ -1,24 +1,72 @@
-import React from "react";
-import { JarvisFilesModule } from "@/components/modules/JarvisFilesModule";
-import { JarvisMonitorModule } from "@/components/modules/JarvisMonitorModule";
-import {
-  JarvisBriefingsModule,
-  JarvisRadarModule,
-  JarvisRoutinesModule,
-} from "@/components/modules/JarvisOpsModules";
+import React, { lazy, Suspense } from "react";
 import { type ModuleId } from "@/components/modules/moduleRegistry";
-import {
-  UltronDebateModule,
-  UltronFactoryModule,
-  UltronFinOpsModule,
-  UltronOverridesModule,
-} from "@/components/modules/UltronModules";
-import {
-  VisaoObsidianModule,
-  VisaoPreferencesModule,
-  VisaoProfilesModule,
-  VisaoRagModule,
-} from "@/components/modules/VisaoModules";
+import { CircuitLoader } from "@/components/ui/CircuitLoader";
+
+const JarvisFilesModule = lazy(() =>
+  import("@/components/modules/JarvisFilesModule").then((m) => ({
+    default: m.JarvisFilesModule,
+  }))
+);
+const JarvisMonitorModule = lazy(() =>
+  import("@/components/modules/JarvisMonitorModule").then((m) => ({
+    default: m.JarvisMonitorModule,
+  }))
+);
+const JarvisBriefingsModule = lazy(() =>
+  import("@/components/modules/JarvisOpsModules").then((m) => ({
+    default: m.JarvisBriefingsModule,
+  }))
+);
+const JarvisRadarModule = lazy(() =>
+  import("@/components/modules/JarvisOpsModules").then((m) => ({
+    default: m.JarvisRadarModule,
+  }))
+);
+const JarvisRoutinesModule = lazy(() =>
+  import("@/components/modules/JarvisOpsModules").then((m) => ({
+    default: m.JarvisRoutinesModule,
+  }))
+);
+const UltronDebateModule = lazy(() =>
+  import("@/components/modules/UltronModules").then((m) => ({
+    default: m.UltronDebateModule,
+  }))
+);
+const UltronFactoryModule = lazy(() =>
+  import("@/components/modules/UltronModules").then((m) => ({
+    default: m.UltronFactoryModule,
+  }))
+);
+const UltronFinOpsModule = lazy(() =>
+  import("@/components/modules/UltronModules").then((m) => ({
+    default: m.UltronFinOpsModule,
+  }))
+);
+const UltronOverridesModule = lazy(() =>
+  import("@/components/modules/UltronModules").then((m) => ({
+    default: m.UltronOverridesModule,
+  }))
+);
+const VisaoObsidianModule = lazy(() =>
+  import("@/components/modules/VisaoModules").then((m) => ({
+    default: m.VisaoObsidianModule,
+  }))
+);
+const VisaoPreferencesModule = lazy(() =>
+  import("@/components/modules/VisaoModules").then((m) => ({
+    default: m.VisaoPreferencesModule,
+  }))
+);
+const VisaoProfilesModule = lazy(() =>
+  import("@/components/modules/VisaoModules").then((m) => ({
+    default: m.VisaoProfilesModule,
+  }))
+);
+const VisaoRagModule = lazy(() =>
+  import("@/components/modules/VisaoModules").then((m) => ({
+    default: m.VisaoRagModule,
+  }))
+);
 
 interface ModuleRouterProps {
   moduleId: ModuleId;
@@ -31,32 +79,58 @@ export const ModuleRouter: React.FC<ModuleRouterProps> = ({
   onClose,
   onQuotasRefresh,
 }) => {
+  let content: React.ReactNode;
   switch (moduleId) {
     case "jarvis:monitor":
-      return <JarvisMonitorModule onClose={onClose} />;
+      content = <JarvisMonitorModule onClose={onClose} />;
+      break;
     case "jarvis:files":
-      return <JarvisFilesModule onClose={onClose} />;
+      content = <JarvisFilesModule onClose={onClose} />;
+      break;
     case "jarvis:radar":
-      return <JarvisRadarModule onClose={onClose} />;
+      content = <JarvisRadarModule onClose={onClose} />;
+      break;
     case "jarvis:briefings":
-      return <JarvisBriefingsModule onClose={onClose} />;
+      content = <JarvisBriefingsModule onClose={onClose} />;
+      break;
     case "jarvis:routines":
-      return <JarvisRoutinesModule onClose={onClose} />;
+      content = <JarvisRoutinesModule onClose={onClose} />;
+      break;
     case "ultron:finops":
-      return <UltronFinOpsModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
+      content = <UltronFinOpsModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
+      break;
     case "ultron:debate":
-      return <UltronDebateModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
+      content = <UltronDebateModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
+      break;
     case "ultron:overrides":
-      return <UltronOverridesModule onClose={onClose} />;
+      content = <UltronOverridesModule onClose={onClose} />;
+      break;
     case "ultron:factory":
-      return <UltronFactoryModule onClose={onClose} />;
+      content = <UltronFactoryModule onClose={onClose} />;
+      break;
     case "visao:obsidian":
-      return <VisaoObsidianModule onClose={onClose} />;
+      content = <VisaoObsidianModule onClose={onClose} />;
+      break;
     case "visao:rag":
-      return <VisaoRagModule onClose={onClose} />;
+      content = <VisaoRagModule onClose={onClose} />;
+      break;
     case "visao:preferences":
-      return <VisaoPreferencesModule onClose={onClose} />;
+      content = <VisaoPreferencesModule onClose={onClose} />;
+      break;
     case "visao:profiles":
-      return <VisaoProfilesModule onClose={onClose} />;
+      content = <VisaoProfilesModule onClose={onClose} />;
+      break;
   }
+
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full max-w-4xl px-2">
+          <CircuitLoader label="Carregando módulo..." />
+        </div>
+      }
+    >
+      {content}
+    </Suspense>
+  );
 };

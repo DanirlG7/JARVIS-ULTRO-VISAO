@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { lerpChannel, lerpRgb, seededRandom } from "@/components/ui/particle-utils";
+import { mixRgb, prefersReducedMotion, seededRandom, toRgba } from "@/components/ui/particle-utils";
 import { usePersona } from "@/context/PersonaThemeContext";
 
 interface ParticleTitleProps {
@@ -7,230 +7,187 @@ interface ParticleTitleProps {
   className?: string;
 }
 
-const PAD_X = 110;
-const PAD_Y = 90;
-
-const REWIND = 0.75; // dispersa o nome anterior ao trocar de agente
-const FORM = 2.0; // enxame converge formando o novo título
-const WAVE_EVERY = 9; // onda sutil de energia atravessa as letras
-
-interface TitleDot {
-  sx: number;
+interface Dot {
+  sx: number; // origem
   sy: number;
-  tx: number;
+  tx: number; // destino (letra)
   ty: number;
   delay: number;
   phase: number;
   size: number;
   toneMix: number;
-  highlightBias: number;
-  offsetX: number;
+  highlight: number;
+  offsetX: number; // desvio causado pelo mouse/toque
   offsetY: number;
 }
 
+interface Cloud {
+  dots: Dot[];
+  w: number;
+  h: number;
+}
+
+// ---------- Ajustes ----------
+const PAD_X = 110;
+const PAD_Y = 90;
+const REWIND = 0.75; // segundos para dispersar o nome anterior
+const FORM = 2; // segundos para formar o nome
+const WAVE_EVERY = 9; // intervalo da onda de brilho
+const SMALL_FONT = 28; // abaixo disso (px), vira texto normal depois de formar
+
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const easeOutCubic = (v: number) => 1 - Math.pow(1 - v, 3);
+const easeOut = (v: number) => 1 - Math.pow(1 - v, 3);
+
+// ---------- Cria as partículas a partir do formato das letras ----------
+function createCloud(title: HTMLElement, text: string): Cloud {
+  const w = title.offsetWidth + PAD_X * 2;
+  const h = title.offsetHeight + PAD_Y * 2;
+  const off = document.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const o = off.getContext("2d");
+  if (!o) return { dots: [], w, h };
+
+  const cs = getComputedStyle(title);
+  o.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  if ("letterSpacing" in o && cs.letterSpacing !== "normal") {
+    (o as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing;
+  }
+  o.textAlign = "center";
+  o.textBaseline = "middle";
+  o.fillText(text, w / 2, h / 2);
+  const data = o.getImageData(0, 0, w, h).data;
+
+  const rand = seededRandom(20261221 + text.length * 97);
+  const clusters = Array.from({ length: 14 }, () => {
+    const a = rand() * Math.PI * 2;
+    const r = 0.65 + rand() * 0.45;
+    return {
+      x: w / 2 + Math.cos(a) * (w * 0.46) * r,
+      y: h / 2 + Math.sin(a) * (h * 0.46) * r,
+    };
+  });
+
+  const dots: Dot[] = [];
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      if (data[(y * w + x) * 4 + 3] < 128) continue;
+      const cluster = clusters[Math.floor(rand() * clusters.length)];
+      const inSwarm = rand() < 0.72;
+      const angle = rand() * Math.PI * 2;
+      const dist = 0.55 + rand() * 0.45;
+      dots.push({
+        sx: inSwarm
+          ? cluster.x + (rand() - 0.5) * 44
+          : w / 2 + Math.cos(angle) * (w * 0.48) * dist,
+        sy: inSwarm
+          ? cluster.y + (rand() - 0.5) * 32
+          : h / 2 + Math.sin(angle) * (h * 0.48) * dist,
+        tx: x,
+        ty: y,
+        delay: (x / w) * 0.28 + rand() * 0.14,
+        phase: rand() * Math.PI * 2,
+        size: 1.05 + rand() * 0.75,
+        toneMix: rand(),
+        highlight: rand() > 0.35 ? 0.55 + rand() * 0.45 : 0.25,
+        offsetX: 0,
+        offsetY: 0,
+      });
+    }
+  }
+  return { dots, w, h };
+}
 
 export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = "" }) => {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const previousDots = useRef<TitleDot[]>([]);
+  const previousRef = useRef<Cloud | null>(null);
   const { persona, theme } = usePersona();
-  const targetColorsRef = useRef(theme.particleColors);
-  targetColorsRef.current = theme.particleColors;
+  const colorsRef = useRef(theme.particleColors);
+  colorsRef.current = theme.particleColors;
 
   useEffect(() => {
     const title = titleRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
-    if (!title || !canvas || !ctx) return;
+    if (!title || !canvas || !ctx || prefersReducedMotion()) return;
 
-    if (
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    const initial = targetColorsRef.current;
-    const activePrimary: [number, number, number] = [...initial.primary];
-    const activeSecondary: [number, number, number] = [...initial.secondary];
-    const activeHighlight: [number, number, number] = [...initial.highlight];
-
-    const pointer = {
-      x: -9999,
-      y: -9999,
-      active: false,
-    };
-
-    let dots: TitleDot[] = [];
-    let w = 0;
-    let h = 0;
-    let dpr = 1;
+    let cloud: Cloud = { dots: [], w: 0, h: 0 };
+    let phase: "rewind" | "form" | "settled" = "form";
     let raf = 0;
     let start = 0;
-    let phase: "rewinding" | "forming" | "settled" = "forming";
     let cancelled = false;
-    let formed = false;
+    let titleSize = "";
+    const pointer = { x: -9999, y: -9999 };
+
+    const isSmall = () => parseFloat(getComputedStyle(title).fontSize) < SMALL_FONT;
 
     const build = () => {
-      if (title.offsetWidth <= 0 || title.offsetHeight <= 0) return;
-      w = title.offsetWidth + PAD_X * 2;
-      h = title.offsetHeight + PAD_Y * 2;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
+      titleSize = `${title.offsetWidth}x${title.offsetHeight}`;
+      cloud = createCloud(title, text);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = cloud.w * dpr;
+      canvas.height = cloud.h * dpr;
+      canvas.style.width = `${cloud.w}px`;
+      canvas.style.height = `${cloud.h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const off = document.createElement("canvas");
-      off.width = w;
-      off.height = h;
-      const o = off.getContext("2d");
-      if (!o) return;
-
-      const cs = getComputedStyle(title);
-      o.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if ("letterSpacing" in o && cs.letterSpacing !== "normal") {
-        (o as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing;
-      }
-      o.textAlign = "center";
-      o.textBaseline = "middle";
-      o.fillStyle = "#ffffff";
-      o.fillText(text, w / 2, h / 2);
-
-      const data = o.getImageData(0, 0, w, h).data;
-      const rand = seededRandom(20261221 + text.length * 97);
-      const clusters = Array.from({ length: 14 }, () => {
-        const a = rand() * Math.PI * 2;
-        const r = 0.65 + rand() * 0.45;
-        return {
-          x: w / 2 + Math.cos(a) * (w * 0.46) * r,
-          y: h / 2 + Math.sin(a) * (h * 0.46) * r,
-        };
-      });
-
-      dots = [];
-      for (let y = 0; y < h; y += 2) {
-        for (let x = 0; x < w; x += 2) {
-          if (data[(y * w + x) * 4 + 3] < 128) continue;
-          const cluster = clusters[Math.floor(rand() * clusters.length)];
-          const inSwarm = rand() < 0.72;
-          const angle = rand() * Math.PI * 2;
-          const dist = 0.55 + rand() * 0.45;
-          dots.push({
-            sx: inSwarm
-              ? cluster.x + (rand() - 0.5) * 44
-              : w / 2 + Math.cos(angle) * (w * 0.48) * dist,
-            sy: inSwarm
-              ? cluster.y + (rand() - 0.5) * 32
-              : h / 2 + Math.sin(angle) * (h * 0.48) * dist,
-            tx: x,
-            ty: y,
-            delay: (x / w) * 0.28 + rand() * 0.14,
-            phase: rand() * Math.PI * 2,
-            size: 1.05 + rand() * 0.75,
-            toneMix: rand(),
-            highlightBias: rand() > 0.35 ? 0.55 + rand() * 0.45 : 0.25,
-            offsetX: 0,
-            offsetY: 0,
-          });
-        }
-      }
     };
 
-    const handlePointerMove = (ev: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      pointer.x = ev.clientX - rect.left;
-      pointer.y = ev.clientY - rect.top;
-      pointer.active =
-        pointer.x >= 0 && pointer.x <= w && pointer.y >= 0 && pointer.y <= h;
+    // texto pequeno: troca as partículas por texto de verdade, bem nítido
+    const showSolidText = () => {
+      const { primary, highlight } = colorsRef.current;
+      title.style.transition = "color 0.5s";
+      title.style.color = toRgba(mixRgb(primary, highlight, 0.65));
+      ctx.clearRect(0, 0, cloud.w, cloud.h);
     };
 
-    const handlePointerLeave = () => {
-      pointer.active = false;
-    };
+    const render = (list: Cloud, progress: number, elapsed: number, alpha: number) => {
+      const settled = phase === "settled";
+      const { primary, secondary, highlight } = colorsRef.current;
+      // centraliza nomes de larguras diferentes (rewind ao trocar de agente)
+      const shiftX = (cloud.w - list.w) / 2;
+      const shiftY = (cloud.h - list.h) / 2;
 
-    const renderList = (
-      list: TitleDot[],
-      progress: number,
-      elapsed: number,
-      globalAlpha: number,
-      isSettled: boolean
-    ) => {
-      if (w <= 0 || h <= 0) return;
-
-      const target = targetColorsRef.current;
-      lerpRgb(activePrimary, target.primary, 0.08);
-      lerpRgb(activeSecondary, target.secondary, 0.08);
-      lerpRgb(activeHighlight, target.highlight, 0.08);
-
-      // mesmo rastro suave e brilho aditivo da esfera de fundo
       ctx.globalCompositeOperation = "destination-out";
-      ctx.fillStyle = `rgba(0, 0, 0, ${isSettled ? 0.46 : 0.34})`;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = `rgba(0, 0, 0, ${settled ? 0.46 : 0.34})`;
+      ctx.fillRect(0, 0, cloud.w, cloud.h);
       ctx.globalCompositeOperation = "lighter";
 
-      const waveProgress = (elapsed % WAVE_EVERY) / 1.4;
-      const waveX = waveProgress <= 1 ? PAD_X - 40 + waveProgress * (w - PAD_X * 2 + 80) : -999;
-      const repelRadius = 54;
+      const wave = (elapsed % WAVE_EVERY) / 1.4;
+      const waveX = wave <= 1 ? PAD_X - 40 + wave * (cloud.w - PAD_X * 2 + 80) : -999;
 
-      for (const d of list) {
-        const p = easeOutCubic(clamp((progress - d.delay) / 0.62));
+      for (const d of list.dots) {
+        const p = easeOut(clamp((progress - d.delay) / 0.62));
         const swirlArc = (1 - p) * Math.sin(p * Math.PI * 1.5 + d.phase) * 18;
-        let x = d.sx + (d.tx - d.sx) * p + swirlArc * 0.45;
-        let y = d.sy + (d.ty - d.sy) * p - swirlArc * 0.35;
+        let x = d.sx + (d.tx - d.sx) * p + swirlArc * 0.45 + shiftX;
+        let y = d.sy + (d.ty - d.sy) * p - swirlArc * 0.35 + shiftY;
 
-        // micro-vibração nanorrobô contínua, bem contida quando formado para manter nitidez
-        const jitterAmp = isSettled ? 0.42 : 0.85;
-        const jx = Math.sin(elapsed * 9 + d.phase * 7) * jitterAmp;
-        const jy = Math.cos(elapsed * 11 + d.phase * 5) * jitterAmp;
-
-        if (isSettled && pointer.active) {
+        if (settled) {
           const dx = x - pointer.x;
           const dy = y - pointer.y;
-          const distSq = dx * dx + dy * dy;
-          if (distSq > 0.5 && distSq < repelRadius * repelRadius) {
-            const dist = Math.sqrt(distSq);
-            const force = (1 - dist / repelRadius) * 14;
-            d.offsetX += (dx / dist) * force * 0.25;
-            d.offsetY += (dy / dist) * force * 0.25;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 1 && dist < 54) {
+            const force = (1 - dist / 54) * 3.5;
+            d.offsetX += (dx / dist) * force;
+            d.offsetY += (dy / dist) * force;
           }
         }
-
         d.offsetX *= 0.84;
         d.offsetY *= 0.84;
-        x += jx + d.offsetX;
-        y += jy + d.offsetY;
 
-        const waveGlow =
-          waveX > 0 ? Math.max(0, 1 - Math.abs(x - waveX) / 46) : 0;
+        const jitter = settled ? 0.42 : 0.85;
+        x += d.offsetX + Math.sin(elapsed * 9 + d.phase * 7) * jitter;
+        y += d.offsetY + Math.cos(elapsed * 11 + d.phase * 5) * jitter;
 
-        let rCol = lerpChannel(activePrimary[0], activeSecondary[0], d.toneMix);
-        let gCol = lerpChannel(activePrimary[1], activeSecondary[1], d.toneMix);
-        let bCol = lerpChannel(activePrimary[2], activeSecondary[2], d.toneMix);
-
-        const hiMix = Math.min(1, d.highlightBias + waveGlow * 0.55);
-        rCol = lerpChannel(rCol, activeHighlight[0], hiMix);
-        gCol = lerpChannel(gCol, activeHighlight[1], hiMix);
-        bCol = lerpChannel(bCol, activeHighlight[2], hiMix);
-
-        const alpha = Math.min(
-          0.98,
-          (isSettled ? 0.72 + waveGlow * 0.26 : 0.65) * globalAlpha
-        );
-
-        const s = d.size * (1 + waveGlow * 0.25);
-        ctx.fillStyle = `rgba(${Math.round(rCol)}, ${Math.round(gCol)}, ${Math.round(bCol)}, ${alpha.toFixed(3)})`;
+        const glow = Math.max(0, 1 - Math.abs(x - waveX) / 46);
+        const base = mixRgb(primary, secondary, d.toneMix);
+        const color = mixRgb(base, highlight, Math.min(1, d.highlight + glow * 0.55));
+        const dotAlpha = Math.min(0.98, (settled ? 0.72 + glow * 0.26 : 0.65) * alpha);
+        const s = d.size * (1 + glow * 0.25);
+        ctx.fillStyle = toRgba(color, dotAlpha);
         ctx.fillRect(x - s / 2, y - s / 2, s, s);
 
-        // cintilação em cruz igual aos nanorrobôs do fundo
-        if (
-          isSettled &&
-          d.highlightBias > 0.72 &&
-          Math.sin(elapsed * 4.5 + d.phase * 11) > 0.96
-        ) {
+        if (settled && d.highlight > 0.72 && Math.sin(elapsed * 4.5 + d.phase * 11) > 0.96) {
           ctx.fillRect(x - s * 1.9, y - 0.25, s * 3.8, 0.5);
           ctx.fillRect(x - 0.25, y - s * 1.9, 0.5, s * 3.8);
         }
@@ -241,49 +198,61 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
       if (!start) start = now;
       const elapsed = (now - start) / 1000;
 
-      if (phase === "rewinding") {
+      if (phase === "rewind" && previousRef.current) {
         const t = clamp(elapsed / REWIND);
-        renderList(previousDots.current, 1 - t, elapsed, 1 - t * 0.45, false);
+        render(previousRef.current, 1 - t, elapsed, 1 - t * 0.45);
         if (t >= 1) {
-          phase = "forming";
+          phase = "form";
           start = now;
         }
-      } else if (phase === "forming") {
+      } else if (phase === "form") {
         const t = clamp(elapsed / FORM);
-        renderList(dots, t, elapsed, Math.min(1, 0.35 + t * 0.65), false);
+        render(cloud, t, elapsed, 0.35 + t * 0.6);
         if (t >= 1) {
           phase = "settled";
-          formed = true;
-          previousDots.current = dots;
+          previousRef.current = cloud;
+          if (isSmall()) return showSolidText();
         }
       } else {
-        renderList(dots, 1, elapsed, 1, true);
+        render(cloud, 1, elapsed, 0.95);
       }
-
       raf = requestAnimationFrame(tick);
     };
 
     const handleResize = () => {
+      // no celular a barra do navegador dispara resize: ignora se o título não mudou
+      if (`${title.offsetWidth}x${title.offsetHeight}` === titleSize) return;
       cancelAnimationFrame(raf);
       build();
       phase = "settled";
-      formed = true;
-      previousDots.current = dots;
-      start = performance.now();
-      raf = requestAnimationFrame(tick);
+      previousRef.current = cloud;
+      title.style.color = "transparent";
+      if (isSmall()) showSolidText();
+      else raf = requestAnimationFrame(tick);
     };
 
-    title.style.color = "transparent";
+    const handlePointerMove = (ev: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ev.clientX - rect.left;
+      pointer.y = ev.clientY - rect.top;
+    };
+    const releasePointer = () => {
+      pointer.x = pointer.y = -9999;
+    };
 
-    const fontsReady = document.fonts?.ready ?? Promise.resolve();
-    fontsReady.then(() => {
+    title.style.transition = "";
+
+    (document.fonts?.ready ?? Promise.resolve()).then(() => {
       if (cancelled) return;
       build();
+      if (cloud.dots.length > 0) {
+        title.style.color = "transparent";
+      }
+      phase = previousRef.current ? "rewind" : "form";
       window.addEventListener("resize", handleResize);
       window.addEventListener("pointermove", handlePointerMove, { passive: true });
-      window.addEventListener("pointerleave", handlePointerLeave);
-      phase = previousDots.current.length ? "rewinding" : "forming";
-      start = 0;
+      window.addEventListener("pointerup", releasePointer);
+      window.addEventListener("pointercancel", releasePointer);
       raf = requestAnimationFrame(tick);
     });
 
@@ -292,8 +261,9 @@ export const ParticleTitle: React.FC<ParticleTitleProps> = ({ text, className = 
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerleave", handlePointerLeave);
-      if (formed) previousDots.current = dots;
+      window.removeEventListener("pointerup", releasePointer);
+      window.removeEventListener("pointercancel", releasePointer);
+      title.style.transition = "";
       title.style.color = "";
     };
   }, [text, persona]);

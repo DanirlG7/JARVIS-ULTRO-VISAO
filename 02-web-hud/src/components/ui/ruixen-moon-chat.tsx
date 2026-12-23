@@ -1015,7 +1015,7 @@ export default function RuixenMoonChat() {
           {coreStatus === "offline" && (
             <div
               role="status"
-              className="mx-auto mb-3 w-full max-w-2xl rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 backdrop-blur-md"
+              className="pointer-events-auto fixed left-1/2 top-16 z-30 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 rounded-xl border border-red-500/30 bg-[#0b0b12]/90 p-3 text-xs text-red-200 shadow-xl backdrop-blur-md"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-medium">
@@ -1041,7 +1041,7 @@ export default function RuixenMoonChat() {
           {coreStatus === "online" && authBlocked && (
             <div
               role="alert"
-              className="mx-auto mb-3 w-full max-w-2xl rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200 backdrop-blur-md"
+              className="pointer-events-auto fixed left-1/2 top-16 z-30 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 rounded-xl border border-amber-500/35 bg-[#0b0b12]/90 p-3 text-xs text-amber-200 shadow-xl backdrop-blur-md"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-medium">

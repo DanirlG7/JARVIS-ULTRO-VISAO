@@ -111,7 +111,7 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.5 : 2);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
@@ -137,6 +137,8 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     window.addEventListener("pointerleave", handlePointerLeave);
+    window.addEventListener("pointerup", handlePointerLeave);
+    window.addEventListener("pointercancel", handlePointerLeave);
 
     const reducedMotion =
       typeof window.matchMedia === "function" &&
@@ -250,24 +252,39 @@ export const ParticleSphere: React.FC<ParticleSphereProps> = ({ compact = false 
       }
     };
 
+    let disposed = false;
+    let bootRafId = 0;
+
     if (reducedMotion) {
       renderFrame(false);
     } else {
       const tick = () => {
+        if (disposed) return;
         time += 0.014;
         renderFrame(true);
         rafId = window.requestAnimationFrame(tick);
       };
-      rafId = window.requestAnimationFrame(tick);
+      // deixa o 1º paint do DOM/HTML commitar antes do loop de 3500 partículas
+      bootRafId = window.requestAnimationFrame(() => {
+        if (!disposed) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      });
     }
 
     return () => {
+      disposed = true;
+      if (bootRafId) {
+        window.cancelAnimationFrame(bootRafId);
+      }
       if (rafId) {
         window.cancelAnimationFrame(rafId);
       }
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerleave", handlePointerLeave);
+      window.removeEventListener("pointerup", handlePointerLeave);
+      window.removeEventListener("pointercancel", handlePointerLeave);
     };
   }, []);
 

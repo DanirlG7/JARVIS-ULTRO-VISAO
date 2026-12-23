@@ -683,7 +683,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     expect(screen.queryByRole("heading", { name: /Resumo Geral/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Arena de Debate/i }));
-    await user.type(screen.getByPlaceholderText(/Migrar backup/i), "Separar modulos em pastas");
+    await user.type(await screen.findByPlaceholderText(/Migrar backup/i), "Separar modulos em pastas");
     await user.click(screen.getByRole("button", { name: /Iniciar Debate/i }));
     expect(await screen.findByText(/Seguir modularizacao com code splitting\./i)).toBeInTheDocument();
     expect(screen.getByText(/Opção A \/\/ J\.A\.R\.V\.I\.S\./i)).toBeInTheDocument();
