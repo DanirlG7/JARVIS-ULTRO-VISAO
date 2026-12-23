@@ -1061,7 +1061,7 @@ export default function RuixenMoonChat() {
           )}
 
           {hideChat ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+            <div className="pointer-events-none fixed left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 text-center">
               <ParticleTitle
                 key={heroSessionKey}
                 text={theme.title}
