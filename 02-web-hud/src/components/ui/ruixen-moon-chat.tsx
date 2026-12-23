@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  ChevronDown,
   Database,
   Eye,
   EyeOff,
@@ -778,13 +779,13 @@ export default function RuixenMoonChat() {
             <span>RAG</span>
           </button>
 
-          <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 transition hover:border-white/20">
+          <div className="relative inline-flex h-8 items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] pl-3 pr-2.5 transition hover:border-white/20">
             <EffortBars complexity={complexity} />
             <select
               aria-label="Nível de complexidade"
               value={complexity}
               onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
-              className="h-full cursor-pointer bg-transparent py-0 text-[11.5px] leading-none text-neutral-300 focus:outline-none"
+              className="cursor-pointer appearance-none bg-transparent pr-4 text-[11.5px] leading-tight text-neutral-300 focus:outline-none"
             >
               {COMPLEXITIES.map((opt) => (
                 <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
@@ -792,6 +793,10 @@ export default function RuixenMoonChat() {
                 </option>
               ))}
             </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 h-3 w-3 text-neutral-400"
+            />
           </div>
         </div>
 
