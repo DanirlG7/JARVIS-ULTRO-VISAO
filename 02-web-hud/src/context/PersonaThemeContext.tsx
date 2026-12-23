@@ -106,7 +106,7 @@ export const PersonaProvider: React.FC<{ children: React.ReactNode }> = ({ child
         allThemes: PERSONA_THEMES,
       }}
     >
-      <div data-persona={persona} className="min-h-screen bg-black text-white">
+      <div data-persona={persona} className="min-h-[100dvh] bg-black text-white">
         {children}
       </div>
     </PersonaContext.Provider>

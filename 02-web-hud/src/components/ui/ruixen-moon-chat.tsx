@@ -703,104 +703,102 @@ export default function RuixenMoonChat() {
         aria-label="Anexar arquivo de texto"
       />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Anexar texto ao prompt"
-            title="Anexar arquivo de texto (.txt, .md, código)"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <Paperclip className="h-4 w-4" />
-          </button>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Anexar texto ao prompt"
+          title="Anexar arquivo de texto (.txt, .md, código)"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white"
+        >
+          <Paperclip className="h-4 w-4" />
+        </button>
 
-          <button
-            type="button"
-            onClick={() => void handleAudioToggle()}
-            disabled={transcribing || sensitive}
-            aria-label="Ditar comando por voz"
-            title={
-              sensitive
-                ? "Voz Whisper bloqueada em modo Local (ADR-011)"
-                : recording
-                ? "Parar gravação"
-                : "Ditar por voz (Whisper)"
+        <button
+          type="button"
+          onClick={() => void handleAudioToggle()}
+          disabled={transcribing || sensitive}
+          aria-label="Ditar comando por voz"
+          title={
+            sensitive
+              ? "Voz Whisper bloqueada em modo Local (ADR-011)"
+              : recording
+              ? "Parar gravação"
+              : "Ditar por voz (Whisper)"
+          }
+          className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            recording
+              ? "bg-red-500 text-white"
+              : "text-neutral-400 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          {transcribing && <span className="font-mono text-[10px]">STT...</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            const next = !sensitive;
+            setSensitive(next);
+            if (!next && useRag) {
+              setUseRag(false);
+              setNotice("RAG Obsidian desativado ao sair do modo Local (ADR-011).");
             }
-            className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
-              recording
-                ? "bg-red-500 text-white"
-                : "text-neutral-400 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-            {transcribing && <span className="font-mono text-[10px]">STT...</span>}
-          </button>
+          }}
+          aria-pressed={sensitive}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-3 ${
+            sensitive
+              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+              : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+          }`}
+        >
+          <Lock className="h-3 w-3" />
+          <span>Local</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              const next = !sensitive;
-              setSensitive(next);
-              if (!next && useRag) {
-                setUseRag(false);
-                setNotice("RAG Obsidian desativado ao sair do modo Local (ADR-011).");
-              }
-            }}
-            aria-pressed={sensitive}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] leading-none transition ${
-              sensitive
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
-            }`}
-          >
-            <Lock className="h-3 w-3" />
-            <span>Local</span>
-          </button>
+        <button
+          type="button"
+          onClick={() => {
+            const next = !useRag;
+            setUseRag(next);
+            if (next && !sensitive) {
+              setSensitive(true);
+              setNotice("RAG Obsidian ativado: modo Local (Ollama) ligado pela ADR-011.");
+            }
+          }}
+          aria-pressed={useRag}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-3 ${
+            useRag
+              ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+              : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+          }`}
+        >
+          <Database className="h-3 w-3" />
+          <span>RAG</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              const next = !useRag;
-              setUseRag(next);
-              if (next && !sensitive) {
-                setSensitive(true);
-                setNotice("RAG Obsidian ativado: modo Local (Ollama) ligado pela ADR-011.");
-              }
-            }}
-            aria-pressed={useRag}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] leading-none transition ${
-              useRag
-                ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
-            }`}
+        <div className="relative inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] pl-2.5 pr-2 transition hover:border-white/20 sm:gap-2 sm:pl-3 sm:pr-2.5">
+          <EffortBars complexity={complexity} />
+          <select
+            aria-label="Nível de complexidade"
+            value={complexity}
+            onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
+            className="cursor-pointer appearance-none bg-transparent pr-4 text-[11.5px] leading-tight text-neutral-300 focus:outline-none"
           >
-            <Database className="h-3 w-3" />
-            <span>RAG</span>
-          </button>
-
-          <div className="relative inline-flex h-8 items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] pl-3 pr-2.5 transition hover:border-white/20">
-            <EffortBars complexity={complexity} />
-            <select
-              aria-label="Nível de complexidade"
-              value={complexity}
-              onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
-              className="cursor-pointer appearance-none bg-transparent pr-4 text-[11.5px] leading-tight text-neutral-300 focus:outline-none"
-            >
-              {COMPLEXITIES.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2.5 h-3 w-3 text-neutral-400"
-            />
-          </div>
+            {COMPLEXITIES.map((opt) => (
+              <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 h-3 w-3 text-neutral-400 sm:right-2.5"
+          />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <ContextMeterPill
             tokensUsed={totalTokensUsed}
             canCompress={activeConversationId !== null}
@@ -911,8 +909,8 @@ export default function RuixenMoonChat() {
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         {/* Barra superior mínima */}
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md">
+        <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
+          <div className="order-1 flex items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md">
             <button
               type="button"
               onClick={() => setSidebarOpen((v) => !v)}
@@ -950,7 +948,7 @@ export default function RuixenMoonChat() {
           <div
             role="group"
             aria-label="Selecionar persona"
-            className="flex items-center gap-1 rounded-full border border-white/10 bg-neutral-950/75 p-1 backdrop-blur-md"
+            className="order-3 flex w-full items-center justify-center gap-1 rounded-full border border-white/10 bg-neutral-950/75 p-1 backdrop-blur-md sm:order-2 sm:w-auto"
           >
             {PERSONAS.map((mode) => {
               const active = persona === mode;
@@ -960,7 +958,7 @@ export default function RuixenMoonChat() {
                   key={mode}
                   type="button"
                   onClick={() => handleSelectPersona(mode)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                  className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition sm:min-h-0 sm:flex-none sm:px-3 sm:text-xs ${
                     active
                       ? `${pTheme.accentPill} border`
                       : "border border-transparent text-neutral-400 hover:text-white"
@@ -973,13 +971,13 @@ export default function RuixenMoonChat() {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="order-2 flex items-center gap-2 sm:order-3">
             {activeConversationId !== null && (
               <button
                 type="button"
                 onClick={() => void handleCompressMemory()}
                 disabled={compressing}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-neutral-950/75 px-3 py-1 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:text-white disabled:opacity-45"
+                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-white/10 bg-neutral-950/75 px-3 py-1 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 hover:text-white disabled:opacity-45 sm:min-h-0"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
                 <span>{compressing ? "Comprimindo..." : "Comprimir"}</span>
@@ -988,7 +986,7 @@ export default function RuixenMoonChat() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-neutral-950/75 px-3 py-1 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25"
+              className="inline-flex min-h-[30px] items-center gap-2 rounded-full border border-white/10 bg-neutral-950/75 px-3 py-1 text-xs text-neutral-300 backdrop-blur-md transition hover:border-white/25 sm:min-h-0"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
