@@ -817,6 +817,184 @@ body,
     animation-name: personaEdgeShimmerY;
   }
 }
+/* 3D PC / Worker Node Status Badge & Gyro Micro-core */
+@keyframes nodeGyroOuter {
+  from { transform: rotateX(66deg) rotateY(14deg) rotateZ(0deg); }
+  to { transform: rotateX(66deg) rotateY(14deg) rotateZ(360deg); }
+}
+@keyframes nodeGyroInner {
+  from { transform: rotateX(24deg) rotateY(68deg) rotateZ(0deg); }
+  to { transform: rotateX(24deg) rotateY(68deg) rotateZ(-360deg); }
+}
+@keyframes nodeCoreBeat {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.88);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.22);
+    opacity: 1;
+  }
+}
+@keyframes nodeOfflineBeacon {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(var(--node-rgb, 248, 113, 113), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(var(--node-rgb, 248, 113, 113), 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+}
+@keyframes nodePopoverEnter {
+  from {
+    opacity: 0;
+    transform: perspective(600px) translateY(6px) rotateX(-8deg) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(600px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+.node-status-3d {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  border-color: rgba(var(--node-rgb, 52, 211, 153), 0.34);
+  background: linear-gradient(
+    180deg,
+    rgba(var(--node-rgb, 52, 211, 153), 0.14),
+    rgba(0, 0, 0, 0.56)
+  );
+  color: rgb(229, 231, 235);
+  box-shadow:
+    0 0 12px rgba(var(--node-rgb, 52, 211, 153), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transform: perspective(420px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    color 0.2s ease;
+}
+.node-status-3d::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    120px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--node-rgb, 52, 211, 153), 0.34),
+    transparent 70%
+  );
+  transition: opacity 0.2s ease;
+}
+.node-status-3d:hover {
+  border-color: rgba(var(--node-rgb, 52, 211, 153), 0.65);
+  color: #ffffff;
+  box-shadow:
+    0 8px 22px -8px rgba(var(--node-rgb, 52, 211, 153), 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.node-status-3d:hover::before {
+  opacity: 1;
+}
+.node-status-3d:active {
+  transform: perspective(420px) scale(0.96);
+}
+.node-status-3d--offline {
+  animation: nodeOfflineBeacon 2.2s ease-in-out infinite;
+}
+.node-gyro-3d {
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  perspective: 48px;
+  transform-style: preserve-3d;
+}
+.node-gyro-3d--lg {
+  width: 22px;
+  height: 22px;
+  perspective: 68px;
+}
+.node-gyro-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--node-rgb, 52, 211, 153), 0.85);
+  will-change: transform;
+}
+.node-gyro-ring--outer {
+  border-right-color: transparent;
+  animation: nodeGyroOuter 4.2s linear infinite;
+}
+.node-gyro-ring--inner {
+  inset: 1.5px;
+  border-bottom-color: transparent;
+  opacity: 0.7;
+  animation: nodeGyroInner 3.1s linear infinite;
+}
+.node-gyro-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgb(var(--node-rgb, 52, 211, 153));
+  box-shadow: 0 0 8px rgba(var(--node-rgb, 52, 211, 153), 0.95);
+  animation: nodeCoreBeat 2s ease-in-out infinite;
+}
+.node-gyro-3d--lg .node-gyro-core {
+  width: 6px;
+  height: 6px;
+}
+.node-status-3d--standby .node-gyro-ring--outer {
+  border-style: dashed;
+  animation-duration: 9s;
+}
+.node-status-3d--standby .node-gyro-ring--inner {
+  animation-duration: 7.5s;
+  opacity: 0.45;
+}
+.node-status-3d--paused .node-gyro-ring--outer {
+  border-radius: 3px;
+  animation-duration: 6s;
+}
+.node-status-3d--offline .node-gyro-ring--outer {
+  border-style: dashed;
+  border-right-color: rgba(var(--node-rgb, 248, 113, 113), 0.85);
+  animation: nodeGyroOuter 11s linear infinite;
+}
+.node-status-3d--offline .node-gyro-ring--inner {
+  border-radius: 2px;
+  animation: none;
+  transform: rotateX(24deg) rotateY(68deg);
+  opacity: 0.55;
+}
+.node-status-3d--offline .node-gyro-core {
+  animation-duration: 1.15s;
+}
+.node-status-3d:hover .node-gyro-ring--outer {
+  animation-duration: 1.9s;
+}
+.node-status-3d:hover .node-gyro-ring--inner {
+  animation-duration: 1.45s;
+}
+.node-signal-slash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: rgba(254, 202, 202, 0.92);
+  transform: translate(-50%, -50%) rotate(-40deg);
+  pointer-events: none;
+}
+.node-popover-enter {
+  animation: nodePopoverEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
   .circuit-skeleton,
   .circuit-trace-flow,
@@ -830,11 +1008,17 @@ body,
   .persona-dock-enter,
   .persona-pill-breathe,
   .persona-switch-ripple,
-  .persona-edge-shimmer {
+  .persona-edge-shimmer,
+  .node-status-3d--offline,
+  .node-gyro-ring,
+  .node-gyro-core,
+  .node-popover-enter {
     animation: none !important;
   }
   .persona-thumb-slide,
-  .persona-orb-slot {
+  .persona-orb-slot,
+  .node-status-3d {
+    transform: none !important;
     transition: none !important;
   }
   .persona-orb-ring--a {

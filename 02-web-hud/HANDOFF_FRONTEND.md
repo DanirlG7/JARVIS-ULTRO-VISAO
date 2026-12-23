@@ -8,7 +8,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
 - **Base funcional validada:** commit atual (ponto de restauração acima de `2b8168e`: todos os 13 módulos validados ao vivo com `:8080`, `:8765` e `:8775`, overflow mobile zerado `0 px` em `390×844` e guard `ALLOWED_ROOTS` vazio no Organizador)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — Empilha `PersonaSwitcher` verticalmente (`grid-rows-3`) na lateral direita do composer com `[2%] [↑]` puxados à esquerda
+  - `(atual)` — Unifica controles da conversa no `PromptComposer` (`max-w-3xl`), libera topo e adiciona `PcStatusBadge3D` abaixo dos agentes
+  - `071508d` — Empilha `PersonaSwitcher` verticalmente (`grid-rows-3`) na lateral direita do composer com `[2%] [↑]` puxados à esquerda
   - `a3bc51f` — Move seletor de personas para `PromptComposer` (`PersonaSwitcher.tsx`) com slider animado, remove ponto final e deixa `grid-cols-3` simétrico
   - `18c00f6` — Corrige overflow mobile (`Monitor`/`Organizador` `0 px` em `390×844`) e evita `HTTP 422` sem `ALLOWED_ROOTS`
   - `2b8168e` — Refatora `VisaoModules.tsx` (`1136` → `4` linhas barrel) em 4 submódulos sob `components/modules/visao/`
@@ -41,8 +42,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - **Mini célula 3D (`HoloCube.tsx`):** canvas HiDPI `36×36` com núcleo + 72 partículas em enxame.
 - **Layout principal:**
   - `100dvh` + `viewport-fit=cover` (App, PersonaThemeContext e skeleton em `index.html`).
-  - Header `flex items-center justify-between` em 1 linha (`36px` desktop / `40px` mobile: controles à esquerda e status/Comprimir à direita).
-  - Seletor de personas (`PersonaSwitcher.tsx`) na coluna direita do `PromptComposer` (`125×86px`, divisor `border-l`), empilhado verticalmente (`grid-rows-3`, `117×26px`/botão, orbs e labels no mesmo eixo vertical) com `[2%]` e `[↑]` puxados à esquerda na barra inferior em linha única; no mobile (`< 640px`), converte em linha `grid-cols-3` (`98×26px`). Sem ponto final (`J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`), com slider `translate3d` (`--active-idx`), barra de luz lateral/inferior (`--edge-rgb`), glow pulsante e ripple no clique (cores intactas).
+  - Topo livre sobre a esfera (`ChatHeader.tsx` retorna `null` com chat visível e exibe apenas o botão flutuante `Mostrar chat` quando `hideChat=true`).
+  - Composer `max-w-3xl` unificado: `[Alternar barra lateral | Nova conversa | Ocultar chat]` na barra inferior entre `Normal` e `[2%] [↑]`; coluna direita (`border-l`) com `PersonaSwitcher` (`127×80px`, `grid-rows-3` vertical desktop / `grid-cols-3` mobile, sem ponto final `J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`, slider `translate3d`, barra luminosa `--edge-rgb`, glow pulsante e ripple) + `PcStatusBadge3D` separado logo abaixo (`127×32px`, giroscópio 3D orbital, tilt/spotlight, estados `ONLINE`/`GAMING`/`ECO`/`STANDBY`/`OFFLINE` e popover interativo). Cores de `PersonaOrb`, `ParticleSphere` e `ParticleTitle` intactas.
   - Toolbar do prompt em `h-8 rounded-full` (`ComplexitySelect` popover em `PromptExtras.tsx`, sem seta nativa `▼` duplicada; `Paperclip`/`Mic` `min-w-[32px] rounded-full`); mobile em 2 linhas.
   - `PersonaOrb` 3D (CSS puro em GPU, 3 geometrias dessincronizadas por `seed`) no `PersonaSwitcher` do composer, no filtro da sidebar e em cada linha de conversa (respeita `prefers-reduced-motion: reduce`).
   - Sidebar `Conversas` (`320px`, `w-[min(320px,calc(100vw-2rem))]` mobile) com busca `<mark>` + setas/`Enter`, toggle sensível, thumb deslizante em 1 linha (`Todas / Jarvis / Ultron / Visão`), grupos de data recolhíveis, spotlight no cursor, ação rápida `Comprimir memória` na conversa ativa e `QuotaReactorCard` (`PC & Cotas` recolhível, `HoloCube` lazy + anel orbital + provedores expansíveis com `pr-1.5`).
@@ -58,8 +59,9 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `src/main.tsx` — imports locais `@fontsource/plus-jakarta-sans` (`400/500/600/700` latin) e `@fontsource/oxanium` (`500/600/700` latin).
 - `vite.config.ts` — proxies `/api` (`:8080`), `/monitor` (`:8765`), `/organizer` (`:8775`) removendo `Origin` + `manualChunks` (`react-vendor`, `icons`).
 - `src/components/ui/ruixen-moon-chat.tsx` — orquestrador principal do chat (`721` linhas, reduzido de `1165`).
-- `src/components/chat/ChatHeader.tsx` — barra superior `justify-between` com controles da conversa e status do PC.
-- `src/components/chat/PersonaSwitcher.tsx` — seletor simétrico `grid-cols-3` animado de personas dentro do composer.
+- `src/components/chat/ChatHeader.tsx` — botão flutuante `Mostrar chat` exibido apenas no modo zen (`hideChat=true`).
+- `src/components/chat/PersonaSwitcher.tsx` — seletor simétrico animado de personas (`grid-rows-3` desktop / `grid-cols-3` mobile) na lateral direita do composer.
+- `src/components/chat/PcStatusBadge3D.tsx` — badge 3D orbital interativo de status do PC/núcleo abaixo do `PersonaSwitcher` (popover + tilt + estados online/standby/offline).
 - `src/components/chat/CoreStatusBanners.tsx` — banners fixos `Núcleo inacessível` / `401` zero-CLS (`72` linhas).
 - `src/components/chat/PromptComposer.tsx` — card do prompt, menu slash, drag-and-drop, voz/Local/RAG/`ComplexitySelect`/`ContextMeterPill` (`361` linhas).
 - `src/components/chat/executeConfirmedAction.ts` — executor assíncrono de ações `CONFIRMATION_REQUIRED` (`75` linhas).

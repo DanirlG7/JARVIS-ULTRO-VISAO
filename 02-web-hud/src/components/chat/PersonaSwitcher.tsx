@@ -36,7 +36,7 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({
       data-testid="persona-switcher"
       className="persona-dock-enter relative w-full rounded-full border border-white/10 bg-black/55 p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-md sm:rounded-2xl"
     >
-      <div className="relative grid h-[26px] grid-cols-3 items-center sm:h-[78px] sm:grid-cols-1 sm:grid-rows-3">
+      <div className="relative grid h-[26px] grid-cols-3 items-center sm:h-[72px] sm:grid-cols-1 sm:grid-rows-3">
         <span
           aria-hidden="true"
           className="persona-thumb-slide persona-pill-breathe pointer-events-none absolute inset-y-0 left-0 w-1/3 overflow-hidden rounded-full border sm:inset-x-0 sm:bottom-auto sm:h-1/3 sm:w-full sm:rounded-xl"

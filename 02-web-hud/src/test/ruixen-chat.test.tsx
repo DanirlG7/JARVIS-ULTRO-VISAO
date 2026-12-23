@@ -67,6 +67,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await waitFor(() => {
       expect(screen.getByText(/Núcleo inacessível/i)).toBeInTheDocument();
     });
+    expect(screen.getByTestId("pc-status-badge")).toHaveAttribute("data-node-mode", "offline");
 
     online = true;
     await user.click(screen.getByRole("button", { name: /Reconectar/i }));
@@ -74,6 +75,13 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await waitFor(() => {
       expect(screen.queryByText(/Núcleo inacessível/i)).not.toBeInTheDocument();
     });
+    await waitFor(() => {
+      expect(screen.getByTestId("pc-status-badge")).toHaveAttribute("data-node-mode", "online");
+    });
+    await user.click(screen.getByTestId("pc-status-badge"));
+    expect(await screen.findByRole("dialog", { name: /Detalhes de conexão do PC/i })).toBeInTheDocument();
+    expect(screen.getByText(/pc-cuiaba/i)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: /Monitor do PC/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Organizador de Arquivos/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Radar de Urgências/i })).toBeInTheDocument();

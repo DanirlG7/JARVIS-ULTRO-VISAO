@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
-import { ArrowUp, Database, Lock, Mic, Paperclip, Square } from "lucide-react";
-import type { ComplexityLevel } from "@/api/client";
+import { ArrowUp, Database, Eye, EyeOff, FileText, Lock, Mic, PanelLeft, Paperclip, Square } from "lucide-react";
+import type { ComplexityLevel, NodeStatus } from "@/api/client";
+import { PcStatusBadge3D } from "@/components/chat/PcStatusBadge3D";
 import { PersonaSwitcher } from "@/components/chat/PersonaSwitcher";
 import {
   AttachmentChip,
@@ -12,6 +13,7 @@ import {
   type PromptCommand,
   SlashCommandMenu,
 } from "@/components/chat/PromptExtras";
+import type { CoreStatus } from "@/context/AuthContext";
 import type { PersonaMode, PersonaTheme } from "@/context/PersonaThemeContext";
 
 const COMPLEXITIES: Array<{ value: ComplexityLevel; label: string }> = [
@@ -25,6 +27,17 @@ interface PromptComposerProps {
   persona: PersonaMode;
   allThemes: Record<PersonaMode, PersonaTheme>;
   onSelectPersona: (mode: PersonaMode) => void;
+  hideChat: boolean;
+  coreStatus: CoreStatus;
+  localOnline: boolean | null;
+  primaryNode?: NodeStatus;
+  checkingHealth: boolean;
+  onToggleSidebar: () => void;
+  onOpenSidebar: () => void;
+  onNewConversation: () => void;
+  onToggleHideChat: () => void;
+  onRefreshStatus: () => void;
+  onReconnect: () => void;
   theme: PersonaTheme;
   input: string;
   onInputChange: (value: string) => void;
@@ -60,6 +73,17 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
   persona,
   allThemes,
   onSelectPersona,
+  hideChat,
+  coreStatus,
+  localOnline,
+  primaryNode,
+  checkingHealth,
+  onToggleSidebar,
+  onOpenSidebar,
+  onNewConversation,
+  onToggleHideChat,
+  onRefreshStatus,
+  onReconnect,
   theme,
   input,
   onInputChange,
@@ -142,7 +166,7 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
           void onAppendAttachments(e.dataTransfer.files);
         }
       }}
-      className={`relative w-full max-w-2xl rounded-2xl border bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2 ${
+      className={`relative w-full max-w-3xl rounded-2xl border bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2 ${
         isDraggingFiles ? "border-blue-400/70" : "border-white/10"
       }`}
     >
@@ -330,41 +354,87 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
               onChange={onComplexityChange}
             />
 
-            <div className="ml-auto flex items-center gap-1.5">
-              <ContextMeterPill
-                tokensUsed={totalTokensUsed}
-                canCompress={canCompress}
-                compressing={compressing}
-                onCompress={onCompressMemory}
-              />
-              {sending ? (
+            <div className="flex w-full items-center justify-between gap-1.5 sm:ml-auto sm:w-auto sm:justify-end">
+              <div
+                role="group"
+                aria-label="Controles da conversa"
+                className="inline-flex h-8 items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.03] px-1"
+              >
                 <button
                   type="button"
-                  onClick={onStopSend}
-                  aria-label="Parar resposta"
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${theme.activeButton}`}
+                  onClick={onToggleSidebar}
+                  aria-label="Alternar barra lateral"
+                  title="Conversas e Status"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white"
                 >
-                  <Square className="h-3 w-3 fill-current" />
+                  <PanelLeft className="h-3.5 w-3.5" />
                 </button>
-              ) : (
                 <button
-                  type="submit"
-                  aria-label="Enviar mensagem"
-                  disabled={!canSend}
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+                  type="button"
+                  onClick={onNewConversation}
+                  aria-label="Nova conversa"
+                  title="Nova conversa"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white"
                 >
-                  <ArrowUp className="h-4 w-4" />
+                  <FileText className="h-3.5 w-3.5" />
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={onToggleHideChat}
+                  aria-pressed={hideChat}
+                  aria-label={hideChat ? "Mostrar chat" : "Ocultar chat para observar células"}
+                  title={hideChat ? "Mostrar chat" : "Ocultar chat (observar células)"}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white"
+                >
+                  {hideChat ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <ContextMeterPill
+                  tokensUsed={totalTokensUsed}
+                  canCompress={canCompress}
+                  compressing={compressing}
+                  onCompress={onCompressMemory}
+                />
+                {sending ? (
+                  <button
+                    type="button"
+                    onClick={onStopSend}
+                    aria-label="Parar resposta"
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${theme.activeButton}`}
+                  >
+                    <Square className="h-3 w-3 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    aria-label="Enviar mensagem"
+                    disabled={!canSend}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center sm:w-[138px] sm:shrink-0 sm:border-l sm:border-white/[0.08] sm:pl-3">
+        <div className="flex flex-col gap-1.5 sm:w-[140px] sm:shrink-0 sm:justify-between sm:border-l sm:border-white/[0.08] sm:pl-3">
           <PersonaSwitcher
             persona={persona}
             allThemes={allThemes}
             onSelectPersona={onSelectPersona}
+          />
+          <PcStatusBadge3D
+            coreStatus={coreStatus}
+            localOnline={localOnline}
+            node={primaryNode}
+            checkingHealth={checkingHealth}
+            onRefreshStatus={() => onRefreshStatus()}
+            onReconnect={onReconnect}
+            onOpenSidebar={onOpenSidebar}
           />
         </div>
       </div>
