@@ -738,6 +738,64 @@ body,
 .group:hover .persona-orb-core {
   box-shadow: 0 0 8px var(--orb-c1), 0 0 14px var(--orb-c2);
 }
+@keyframes personaDockEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes personaPillBreathe {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.14);
+  }
+}
+@keyframes personaSwitchRipple {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+@keyframes personaEdgeShimmer {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scaleX(0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.04);
+  }
+}
+.persona-dock-enter {
+  animation: personaDockEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.persona-thumb-slide {
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.32s ease;
+  will-change: transform;
+}
+.persona-pill-breathe {
+  animation: personaPillBreathe 3.2s ease-in-out infinite;
+}
+.persona-switch-ripple {
+  animation: personaSwitchRipple 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.persona-edge-shimmer {
+  animation: personaEdgeShimmer 2.6s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .circuit-skeleton,
   .circuit-trace-flow,
@@ -747,8 +805,16 @@ body,
   .sidebar-active-rail,
   .sidebar-edge-light,
   .persona-orb-ring,
-  .persona-orb-core {
+  .persona-orb-core,
+  .persona-dock-enter,
+  .persona-pill-breathe,
+  .persona-switch-ripple,
+  .persona-edge-shimmer {
     animation: none !important;
+  }
+  .persona-thumb-slide,
+  .persona-orb-slot {
+    transition: none !important;
   }
   .persona-orb-ring--a {
     transform: rotateX(68deg) rotateY(16deg);

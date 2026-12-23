@@ -27,7 +27,7 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
   JARVIS: {
     mode: "JARVIS",
     title: "J.A.R.V.I.S",
-    shortName: "J.A.R.V.I.S.",
+    shortName: "J.A.R.V.I.S",
     subtitle: "Operacional",
     accentText: "text-indigo-300",
     accentPill: "border-indigo-400/40 bg-indigo-500/15 text-indigo-200",
@@ -45,7 +45,7 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
   ULTRON: {
     mode: "ULTRON",
     title: "U.L.T.R.O.N",
-    shortName: "U.L.T.R.O.N.",
+    shortName: "U.L.T.R.O.N",
     subtitle: "Auditoria evolutiva e FinOps",
     accentText: "text-red-300",
     accentPill: "border-red-400/40 bg-red-500/15 text-red-200",
@@ -63,7 +63,7 @@ const PERSONA_THEMES: Record<PersonaMode, PersonaTheme> = {
   VISAO: {
     mode: "VISAO",
     title: "V.I.S.Ã.O",
-    shortName: "V.I.S.Ã.O.",
+    shortName: "V.I.S.Ã.O",
     subtitle: "Síntese, consenso e memória RAG",
     accentText: "text-amber-300",
     accentPill: "border-amber-400/40 bg-amber-500/15 text-amber-200",

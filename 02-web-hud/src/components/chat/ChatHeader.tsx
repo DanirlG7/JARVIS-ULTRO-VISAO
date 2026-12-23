@@ -1,14 +1,8 @@
 import React from "react";
 import { Eye, EyeOff, FileText, Minimize2, PanelLeft } from "lucide-react";
-import { PersonaOrb } from "@/components/ui/PersonaOrb";
 import type { CoreStatus } from "@/context/AuthContext";
-import { type PersonaMode, type PersonaTheme } from "@/context/PersonaThemeContext";
-
-const PERSONAS: PersonaMode[] = ["JARVIS", "ULTRON", "VISAO"];
 
 interface ChatHeaderProps {
-  persona: PersonaMode;
-  allThemes: Record<PersonaMode, PersonaTheme>;
   hideChat: boolean;
   activeConversationId: number | null;
   compressing: boolean;
@@ -19,13 +13,10 @@ interface ChatHeaderProps {
   onOpenSidebar: () => void;
   onNewConversation: () => void;
   onToggleHideChat: () => void;
-  onSelectPersona: (mode: PersonaMode) => void;
   onCompressMemory: () => void;
 }
 
 export const ChatHeader: React.FC<ChatHeaderProps> = ({
-  persona,
-  allThemes,
   hideChat,
   activeConversationId,
   compressing,
@@ -36,11 +27,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onOpenSidebar,
   onNewConversation,
   onToggleHideChat,
-  onSelectPersona,
   onCompressMemory,
 }) => (
-  <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-4 sm:py-3">
-    <div className="order-1 inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md sm:h-9 sm:justify-self-start">
+  <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
+    <div className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-neutral-950/70 p-1 backdrop-blur-md sm:h-9">
       <button
         type="button"
         onClick={onToggleSidebar}
@@ -75,38 +65,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       </button>
     </div>
 
-    <div
-      role="group"
-      aria-label="Selecionar persona"
-      className="order-3 flex h-10 w-full items-center justify-center gap-1 rounded-full border border-white/10 bg-neutral-950/75 p-1 backdrop-blur-md sm:order-2 sm:h-9 sm:w-auto sm:justify-self-center"
-    >
-      {PERSONAS.map((mode) => {
-        const active = persona === mode;
-        const pTheme = allThemes[mode];
-        return (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => onSelectPersona(mode)}
-            className={`group inline-flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium leading-none transition sm:h-[26px] sm:flex-none sm:px-3 sm:text-xs ${
-              active
-                ? `${pTheme.accentPill} border`
-                : "border border-transparent text-neutral-400 hover:text-white"
-            }`}
-          >
-            <PersonaOrb
-              persona={mode}
-              active={active}
-              seed={PERSONAS.indexOf(mode) + 10}
-              size={active ? "sm" : "xs"}
-            />
-            {pTheme.shortName}
-          </button>
-        );
-      })}
-    </div>
-
-    <div className="order-2 flex items-center gap-2 sm:order-3 sm:justify-self-end">
+    <div className="flex items-center gap-2">
       {activeConversationId !== null && (
         <button
           type="button"

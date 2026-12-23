@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
 import { ArrowUp, Database, Lock, Mic, Paperclip, Square } from "lucide-react";
 import type { ComplexityLevel } from "@/api/client";
+import { PersonaSwitcher } from "@/components/chat/PersonaSwitcher";
 import {
   AttachmentChip,
   CommandPill,
@@ -11,7 +12,7 @@ import {
   type PromptCommand,
   SlashCommandMenu,
 } from "@/components/chat/PromptExtras";
-import type { PersonaTheme } from "@/context/PersonaThemeContext";
+import type { PersonaMode, PersonaTheme } from "@/context/PersonaThemeContext";
 
 const COMPLEXITIES: Array<{ value: ComplexityLevel; label: string }> = [
   { value: "LOW", label: "Low (Local)" },
@@ -21,6 +22,9 @@ const COMPLEXITIES: Array<{ value: ComplexityLevel; label: string }> = [
 ];
 
 interface PromptComposerProps {
+  persona: PersonaMode;
+  allThemes: Record<PersonaMode, PersonaTheme>;
+  onSelectPersona: (mode: PersonaMode) => void;
   theme: PersonaTheme;
   input: string;
   onInputChange: (value: string) => void;
@@ -53,6 +57,9 @@ interface PromptComposerProps {
 }
 
 export const PromptComposer: React.FC<PromptComposerProps> = ({
+  persona,
+  allThemes,
+  onSelectPersona,
   theme,
   input,
   onInputChange,
@@ -251,6 +258,14 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
         className="hidden"
         aria-label="Anexar arquivo de texto"
       />
+
+      <div className="mt-1.5 flex items-center justify-end">
+        <PersonaSwitcher
+          persona={persona}
+          allThemes={allThemes}
+          onSelectPersona={onSelectPersona}
+        />
+      </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2">
         <button

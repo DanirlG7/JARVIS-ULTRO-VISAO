@@ -118,16 +118,22 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     const canvas = await screen.findByTestId("persona-particles");
     expect(canvas).toHaveAttribute("data-persona-color", "JARVIS");
     expect(document.querySelector('[data-testid="particle-title-canvas"]')).toBeInTheDocument();
-    expect(document.querySelectorAll('header [data-orb-persona]').length).toBe(3);
+    expect(document.querySelectorAll('header [data-orb-persona]').length).toBe(0);
+    expect(document.querySelectorAll('form [data-orb-persona]').length).toBe(3);
+    const switcher = screen.getByTestId("persona-switcher");
+    expect(switcher).toHaveTextContent("J.A.R.V.I.SU.L.T.R.O.NV.I.S.Ã.O");
+    expect(screen.getByRole("button", { name: /^J\.A\.R\.V\.I\.S$/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Monitor do PC/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
+    await user.click(screen.getByRole("button", { name: /^U\.L\.T\.R\.O\.N$/i }));
+    expect(screen.getByRole("button", { name: /^U\.L\.T\.R\.O\.N$/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { name: /^U\.L\.T\.R\.O\.N$/i })).toBeInTheDocument();
     expect(canvas).toHaveAttribute("data-persona-color", "ULTRON");
     expect(screen.getByRole("button", { name: /FinOps & Cotas/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Arena de Debate/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /V\.I\.S\.Ã\.O\./i }));
+    await user.click(screen.getByRole("button", { name: /^V\.I\.S\.Ã\.O$/i }));
+    expect(screen.getByRole("button", { name: /^V\.I\.S\.Ã\.O$/i })).toHaveAttribute("aria-pressed", "true");
     expect(canvas).toHaveAttribute("data-persona-color", "VISAO");
     expect(screen.getByRole("button", { name: /Vaults Obsidian/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Busca RAG/i })).toBeInTheDocument();
@@ -692,7 +698,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
 
     expect(fetchSpy.mock.calls.some(([u]) => String(u).endsWith("/api/ask"))).toBe(false);
 
-    await user.click(screen.getByRole("button", { name: /U\.L\.T\.R\.O\.N\./i }));
+    await user.click(screen.getByRole("button", { name: /^U\.L\.T\.R\.O\.N$/i }));
     expect(screen.queryByRole("heading", { name: /Resumo Geral/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Arena de Debate/i }));

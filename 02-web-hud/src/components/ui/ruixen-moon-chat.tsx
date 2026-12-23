@@ -503,6 +503,9 @@ export default function RuixenMoonChat() {
 
   const promptCard = (
     <PromptComposer
+      persona={persona}
+      allThemes={allThemes}
+      onSelectPersona={handleSelectPersona}
       theme={theme}
       input={input}
       onInputChange={setInput}
@@ -609,8 +612,6 @@ export default function RuixenMoonChat() {
 
       <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
         <ChatHeader
-          persona={persona}
-          allThemes={allThemes}
           hideChat={hideChat}
           activeConversationId={activeConversationId}
           compressing={compressing}
@@ -621,7 +622,6 @@ export default function RuixenMoonChat() {
           onOpenSidebar={() => setSidebarOpen(true)}
           onNewConversation={startNewConversation}
           onToggleHideChat={() => setHideChat((v) => !v)}
-          onSelectPersona={handleSelectPersona}
           onCompressMemory={() => void handleCompressMemory()}
         />
 

@@ -145,29 +145,24 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — validação ao vivo de **todos os 13 módulos** com `:8080`, `:8765` e `:8775` reais + correção de overflow mobile e `HTTP 422` em `sprint/7-frontend`) -> próximo: **Testar em hardware real (Safari iOS / Firefox / celular físico) ou evoluir novas features da Sprint 7.**
+- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PersonaSwitcher` movido para dentro do `PromptComposer` acima da seta `[↑]` com animações e sem ponto final em `sprint/7-frontend`) -> próximo: **Refinar detalhes visuais pedidos pelo usuário ou testar em hardware real (Safari iOS / Firefox / celular físico).**
 - **Sprint atual:** `Sprint 7 — Correções, Modularização e Validação Ao Vivo Completa (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - **Refatoração dos 4 arquivos longos concluída e enviada (`86eebf6`..`2b8168e`):** `ruixen-moon-chat.tsx` (`1165` → `721`), `JarvisMonitorModule.tsx` (`1796` → `489`), `OrganizerTabsSecondary.tsx` (`1221` → `14` barrel) e `VisaoModules.tsx` (`1136` → `4` barrel); regra de rotação ajustada para `~60–80` turnos (`7c84cbc`).
-  - **Validação ao vivo de todos os 13 módulos reais:**
-    - `01-cloud-core` (`:8080`): `Radar de Urgências`, `Briefings & Inbox`, `Rotinas & Gmail`, `FinOps & Cotas`, `Arena de Debate`, `Overrides & Cobranças`, `Fábrica de Código` (`48/48` HTTP OK) e 4 módulos `V.I.S.Ã.O.` (`3` vaults, `266` chunks, `57` notas) — `0` erros.
-    - `jarvis-pc-monitor` (`:8765`, `AO VIVO · PC (:8765)`): sensores reais (`RX 6600` `13%` / `23 W` / `48°C` / `1045 RPM`, `Ryzen 5 5600` `37.6%` / `3501 MHz`, `RAM 91%` `14.6/15.9 GB`, `Disco C: 110 GB livres`, `44` processos), `50/50` HTTP `200`.
-    - `jarvis-organizador` (`:8775`, `C:\Users\danie\jarvis-organizador`, `ACTIVE · OneDrive + Local`): `Disco C:` `365.84/475.90 GB` (`76.9%`, `IDEAL`), `82` apps (`85.4 GB`), `OneDrive.exe` ativo, `9` abas verificadas.
-  - **Correções encontradas na validação ao vivo (`390×844` mobile + `:8775`):**
-    - **`0 px` de overflow mobile** (antes `604.81 px` no Monitor e `502.20 px` no Organizador `Resumo`): `min-w-0` nas flex columns de `ruixen-moon-chat.tsx` e `ModuleShell.tsx`, `overflow-x-hidden` no scroll de `ModuleShell`, `w-full min-w-0` nos filtros de `MonitorMemoryTab.tsx`, quebra de linha em `zoneMessage` (`OrganizerOverviewTab.tsx`), `min-width: 0; max-width: 100%` e reposicionamento mobile de `.org-ceiling-marker` em `organizer.css`.
-    - **Guard `ALLOWED_ROOTS` vazio (`JarvisFilesModule.tsx` + `organizer.ts`):** clicar em `Simular` com `paths: []` não dispara mais `POST /organizer/api/organizer/preview -> HTTP 422`; abre configuração de raízes com aviso amigável. `organizer.ts` também formata arrays `detail` do FastAPI.
-  - **Validado:** **`14/14` testes Vitest** (`src/test/ruixen-chat.test.tsx`), **`tsc -b && vite build`** limpo em `4.75s` (`269.14 kB` JS inicial / `83.57 kB` gzip; CSS inicial `65.81 kB` / `13.12 kB` gzip; `JarvisFilesModule.css` `9.22 kB` lazy) e revalidação mobile `390×844` com **`0 px` overflow**, **`0` erros de console** e **`0/50` falhas HTTP**.
-  - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`); decisões visuais travadas preservadas (`PersonaOrb`, `ParticleTitle`, `ParticleSphere`, `ComplexitySelect`, sidebar 3D).
+  - **Seletor de personas movido para o composer (`PersonaSwitcher.tsx`):** removido do `ChatHeader.tsx` (agora `justify-between`, 1 linha limpa) e posicionado dentro do `PromptComposer.tsx` alinhado à direita exatamente acima de `[2%] [↑]`, em `grid-cols-3` simétrico (`336px` desktop = `109.33px`/botão; `100%` mobile `360px` = `98px`/botão, `0 px` overflow).
+  - **Animações e simetria:** thumb deslizante (`translate3d` + `cubic-bezier(0.22,1,0.36,1)`), glow pulsante, ripple no clique de troca, linha de luz na base, escala suave do `PersonaOrb` em slot fixo (`h-3.5 w-3.5`) e suporte a `prefers-reduced-motion`; cores de `PersonaOrb`, `ParticleSphere` e `ParticleTitle` preservadas.
+  - **Remoção do ponto final:** `shortName` em `PersonaThemeContext.tsx` e rodapé de `App.tsx` atualizados para `J.A.R.V.I.S`, `U.L.T.R.O.N` e `V.I.S.Ã.O` (labels internos de módulos mantidos como estavam).
+  - **Validado:** **`14/14` testes Vitest** (`src/test/ruixen-chat.test.tsx`), **`tsc -b && vite build`** limpo em `4.94s` (`270.96 kB` JS inicial / `84.10 kB` gzip; CSS inicial `68.46 kB` / `13.56 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (desktop `1004×904` + mobile `360×800`, transições `JARVIS` -> `ULTRON` -> `VISAO` -> `JARVIS`, `header [data-orb-persona] = 0`, alinhamento exato à direita em `x=825` / `x=331`, `0` erros de console).
+  - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
-  - `RAM` física atingiu `91%` (`14.6 / 15.9 GB`) com IDE + Chrome + Docker + `:8765` + `:8775` simultâneos — recomendado encerrar daemons quando não estiver inspecionando telemetria ou configurar `ALLOWED_ROOTS` no `jarvis-organizador`.
-  - Em mobile (`390×844`), módulos extensos rolam com a página (sem overflow horizontal); desktop (`>= 640px`) mantém scroll interno fixo em `100dvh`.
+  - Labels internos de alguns módulos (`UltronModules.tsx`, `JarvisFilesModule.tsx`, etc.) ainda mantêm ponto final (`J.A.R.V.I.S.`); ajustar apenas se o usuário solicitar.
   - `GET /api/health` gera um `net::ERR_ABORTED` inicial inofensivo no mount em dev (`StrictMode`), seguido de `200 OK`.
 - **Proximo passo exato:**
-  1. Testar em hardware real (Safari iOS / Firefox / celular físico — toque, FPS da esfera e teclado virtual).
-  2. Enviar commit local se desejado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
+  1. Validar visualmente com o usuário o novo posicionamento/animações (ou ajustar ritmo/tamanho se desejar).
+  2. Testar em hardware real (Safari iOS / Firefox / celular físico — toque, FPS da esfera e teclado virtual).
+  3. Enviar commits locais se desejado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 6`
   - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
 - **Problemas e bloqueios:**
   - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `2b8168e` -> commit atual de correção mobile + guard `ALLOWED_ROOTS`.
+- **Ultimo commit:** `18c00f6` -> commit atual (`feat(sprint7): move seletor de personas para o composer com animacoes`).
