@@ -157,209 +157,215 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
         />
       )}
 
-      {(activeCommand || attachments.length > 0) && (
-        <ul aria-label="Anexos e comandos" className="mb-2 flex flex-wrap gap-1.5 px-1">
-          {activeCommand && (
-            <CommandPill
-              command={activeCommand}
-              onRemove={() => {
-                onSelectCommand(null);
-                textareaRef.current?.focus();
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-0">
+        <div className="flex min-w-0 flex-1 flex-col justify-between sm:pr-3">
+          <div>
+            {(activeCommand || attachments.length > 0) && (
+              <ul aria-label="Anexos e comandos" className="mb-2 flex flex-wrap gap-1.5 px-1">
+                {activeCommand && (
+                  <CommandPill
+                    command={activeCommand}
+                    onRemove={() => {
+                      onSelectCommand(null);
+                      textareaRef.current?.focus();
+                    }}
+                  />
+                )}
+                {attachments.map((att) => (
+                  <AttachmentChip
+                    key={att.id}
+                    attachment={att}
+                    onRemove={() => onRemoveAttachment(att.id)}
+                  />
+                ))}
+              </ul>
+            )}
+
+            <textarea
+              ref={textareaRef}
+              rows={isCompactRows ? 1 : 2}
+              maxLength={16000}
+              value={input}
+              aria-controls={slashOpen ? slashMenuId : undefined}
+              aria-activedescendant={
+                slashOpen ? `${slashMenuId}-${slashMatches[activeSlashIdx].id}` : undefined
+              }
+              onBlur={() => setSlashDismissed(true)}
+              onFocus={() => setSlashDismissed(false)}
+              onChange={(e) => {
+                onInputChange(e.target.value);
+                setSlashDismissed(false);
+                setSlashIndex(0);
               }}
+              onPaste={(e) => {
+                if (e.clipboardData.files.length > 0) {
+                  e.preventDefault();
+                  void onAppendAttachments(e.clipboardData.files);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (slashOpen) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setSlashIndex((activeSlashIdx + 1) % slashMatches.length);
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setSlashIndex((activeSlashIdx - 1 + slashMatches.length) % slashMatches.length);
+                    return;
+                  }
+                  if (e.key === "Enter" || e.key === "Tab") {
+                    e.preventDefault();
+                    pickSlashCommand(slashMatches[activeSlashIdx]);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setSlashDismissed(true);
+                    return;
+                  }
+                }
+                if (input === "" && e.key === "ArrowUp" && lastSentRef.current) {
+                  e.preventDefault();
+                  onInputChange(lastSentRef.current);
+                  return;
+                }
+                if (input === "" && e.key === "Backspace" && activeCommand) {
+                  e.preventDefault();
+                  onSelectCommand(null);
+                  return;
+                }
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  onSend();
+                } else if (e.key === "Escape" && sending) {
+                  e.preventDefault();
+                  onStopSend();
+                }
+              }}
+              placeholder={
+                sending
+                  ? "Processando resposta... Esc para parar"
+                  : `Digite sua solicitação para ${theme.shortName} (ou / para comandos)...`
+              }
+              className="w-full resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-neutral-100 placeholder-neutral-500 focus:outline-none"
             />
-          )}
-          {attachments.map((att) => (
-            <AttachmentChip
-              key={att.id}
-              attachment={att}
-              onRemove={() => onRemoveAttachment(att.id)}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.md,.json,.csv,.log,.yml,.yaml,.ts,.tsx,.py,.java"
+              onChange={(e) => void handleAttachFile(e)}
+              className="hidden"
+              aria-label="Anexar arquivo de texto"
             />
-          ))}
-        </ul>
-      )}
+          </div>
 
-      <textarea
-        ref={textareaRef}
-        rows={isCompactRows ? 1 : 2}
-        maxLength={16000}
-        value={input}
-        aria-controls={slashOpen ? slashMenuId : undefined}
-        aria-activedescendant={
-          slashOpen ? `${slashMenuId}-${slashMatches[activeSlashIdx].id}` : undefined
-        }
-        onBlur={() => setSlashDismissed(true)}
-        onFocus={() => setSlashDismissed(false)}
-        onChange={(e) => {
-          onInputChange(e.target.value);
-          setSlashDismissed(false);
-          setSlashIndex(0);
-        }}
-        onPaste={(e) => {
-          if (e.clipboardData.files.length > 0) {
-            e.preventDefault();
-            void onAppendAttachments(e.clipboardData.files);
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (slashOpen) {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSlashIndex((activeSlashIdx + 1) % slashMatches.length);
-              return;
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSlashIndex((activeSlashIdx - 1 + slashMatches.length) % slashMatches.length);
-              return;
-            }
-            if (e.key === "Enter" || e.key === "Tab") {
-              e.preventDefault();
-              pickSlashCommand(slashMatches[activeSlashIdx]);
-              return;
-            }
-            if (e.key === "Escape") {
-              e.preventDefault();
-              setSlashDismissed(true);
-              return;
-            }
-          }
-          if (input === "" && e.key === "ArrowUp" && lastSentRef.current) {
-            e.preventDefault();
-            onInputChange(lastSentRef.current);
-            return;
-          }
-          if (input === "" && e.key === "Backspace" && activeCommand) {
-            e.preventDefault();
-            onSelectCommand(null);
-            return;
-          }
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            onSend();
-          } else if (e.key === "Escape" && sending) {
-            e.preventDefault();
-            onStopSend();
-          }
-        }}
-        placeholder={
-          sending
-            ? "Processando resposta... Esc para parar"
-            : `Digite sua solicitação para ${theme.shortName} (ou / para comandos)...`
-        }
-        className="w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-neutral-100 placeholder-neutral-500 focus:outline-none"
-      />
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".txt,.md,.json,.csv,.log,.yml,.yaml,.ts,.tsx,.py,.java"
-        onChange={(e) => void handleAttachFile(e)}
-        className="hidden"
-        aria-label="Anexar arquivo de texto"
-      />
-
-      <div className="mt-1.5 flex items-center justify-end">
-        <PersonaSwitcher
-          persona={persona}
-          allThemes={allThemes}
-          onSelectPersona={onSelectPersona}
-        />
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2">
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          aria-label="Anexar texto ao prompt"
-          title="Anexar arquivo de texto (.txt, .md, código)"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white"
-        >
-          <Paperclip className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onAudioToggle}
-          disabled={transcribing || sensitive}
-          aria-label="Ditar comando por voz"
-          title={
-            sensitive
-              ? "Voz Whisper bloqueada em modo Local (ADR-011)"
-              : recording
-              ? "Parar gravação"
-              : "Ditar por voz (Whisper)"
-          }
-          className={`inline-flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
-            recording
-              ? "bg-red-500 text-white"
-              : "text-neutral-400 hover:bg-white/10 hover:text-white"
-          }`}
-        >
-          {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-          {transcribing && <span className="font-mono text-[10px]">STT...</span>}
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSensitive}
-          aria-pressed={sensitive}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-3 ${
-            sensitive
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-              : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
-          }`}
-        >
-          <Lock className="h-3 w-3" />
-          <span>Local</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleRag}
-          aria-pressed={useRag}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-3 ${
-            useRag
-              ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-              : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
-          }`}
-        >
-          <Database className="h-3 w-3" />
-          <span>RAG</span>
-        </button>
-
-        <ComplexitySelect
-          value={complexity}
-          options={COMPLEXITIES}
-          onChange={onComplexityChange}
-        />
-
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <ContextMeterPill
-            tokensUsed={totalTokensUsed}
-            canCompress={canCompress}
-            compressing={compressing}
-            onCompress={onCompressMemory}
-          />
-          {sending ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-0.5 sm:gap-1.5">
             <button
               type="button"
-              onClick={onStopSend}
-              aria-label="Parar resposta"
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${theme.activeButton}`}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Anexar texto ao prompt"
+              title="Anexar arquivo de texto (.txt, .md, código)"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white"
             >
-              <Square className="h-3 w-3 fill-current" />
+              <Paperclip className="h-4 w-4" />
             </button>
-          ) : (
+
             <button
-              type="submit"
-              aria-label="Enviar mensagem"
-              disabled={!canSend}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+              type="button"
+              onClick={onAudioToggle}
+              disabled={transcribing || sensitive}
+              aria-label="Ditar comando por voz"
+              title={
+                sensitive
+                  ? "Voz Whisper bloqueada em modo Local (ADR-011)"
+                  : recording
+                  ? "Parar gravação"
+                  : "Ditar por voz (Whisper)"
+              }
+              className={`inline-flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                recording
+                  ? "bg-red-500 text-white"
+                  : "text-neutral-400 hover:bg-white/10 hover:text-white"
+              }`}
             >
-              <ArrowUp className="h-4 w-4" />
+              {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+              {transcribing && <span className="font-mono text-[10px]">STT...</span>}
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={onToggleSensitive}
+              aria-pressed={sensitive}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-2.5 ${
+                sensitive
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                  : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+              }`}
+            >
+              <Lock className="h-3 w-3" />
+              <span>Local</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleRag}
+              aria-pressed={useRag}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] leading-none transition sm:px-2.5 ${
+                useRag
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                  : "border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-neutral-200"
+              }`}
+            >
+              <Database className="h-3 w-3" />
+              <span>RAG</span>
+            </button>
+
+            <ComplexitySelect
+              value={complexity}
+              options={COMPLEXITIES}
+              onChange={onComplexityChange}
+            />
+
+            <div className="ml-auto flex items-center gap-1.5">
+              <ContextMeterPill
+                tokensUsed={totalTokensUsed}
+                canCompress={canCompress}
+                compressing={compressing}
+                onCompress={onCompressMemory}
+              />
+              {sending ? (
+                <button
+                  type="button"
+                  onClick={onStopSend}
+                  aria-label="Parar resposta"
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${theme.activeButton}`}
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  aria-label="Enviar mensagem"
+                  disabled={!canSend}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center sm:w-[138px] sm:shrink-0 sm:border-l sm:border-white/[0.08] sm:pl-3">
+          <PersonaSwitcher
+            persona={persona}
+            allThemes={allThemes}
+            onSelectPersona={onSelectPersona}
+          />
         </div>
       </div>
 

@@ -8,7 +8,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
 - **Base funcional validada:** commit atual (ponto de restauração acima de `2b8168e`: todos os 13 módulos validados ao vivo com `:8080`, `:8765` e `:8775`, overflow mobile zerado `0 px` em `390×844` e guard `ALLOWED_ROOTS` vazio no Organizador)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — Move seletor de personas para `PromptComposer` (`PersonaSwitcher.tsx`) com slider animado, remove ponto final e deixa `grid-cols-3` simétrico
+  - `(atual)` — Empilha `PersonaSwitcher` verticalmente (`grid-rows-3`) na lateral direita do composer com `[2%] [↑]` puxados à esquerda
+  - `a3bc51f` — Move seletor de personas para `PromptComposer` (`PersonaSwitcher.tsx`) com slider animado, remove ponto final e deixa `grid-cols-3` simétrico
   - `18c00f6` — Corrige overflow mobile (`Monitor`/`Organizador` `0 px` em `390×844`) e evita `HTTP 422` sem `ALLOWED_ROOTS`
   - `2b8168e` — Refatora `VisaoModules.tsx` (`1136` → `4` linhas barrel) em 4 submódulos sob `components/modules/visao/`
   - `ae33d06` — Refatora `OrganizerTabsSecondary.tsx` (`1221` → `14` linhas barrel) em 3 submódulos
@@ -41,7 +42,7 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - **Layout principal:**
   - `100dvh` + `viewport-fit=cover` (App, PersonaThemeContext e skeleton em `index.html`).
   - Header `flex items-center justify-between` em 1 linha (`36px` desktop / `40px` mobile: controles à esquerda e status/Comprimir à direita).
-  - Seletor de personas (`PersonaSwitcher.tsx`) dentro do `PromptComposer`, alinhado à direita logo acima de `[2%] [↑]`, em `grid-cols-3` simétrico (`336px` desktop / `100%` mobile), sem ponto final (`J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`), com slider `translate3d`, glow pulsante, ripple no clique e linha de luz na base (cores de `PersonaOrb`, `ParticleSphere` e `ParticleTitle` intactas).
+  - Seletor de personas (`PersonaSwitcher.tsx`) na coluna direita do `PromptComposer` (`125×86px`, divisor `border-l`), empilhado verticalmente (`grid-rows-3`, `117×26px`/botão, orbs e labels no mesmo eixo vertical) com `[2%]` e `[↑]` puxados à esquerda na barra inferior em linha única; no mobile (`< 640px`), converte em linha `grid-cols-3` (`98×26px`). Sem ponto final (`J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`), com slider `translate3d` (`--active-idx`), barra de luz lateral/inferior (`--edge-rgb`), glow pulsante e ripple no clique (cores intactas).
   - Toolbar do prompt em `h-8 rounded-full` (`ComplexitySelect` popover em `PromptExtras.tsx`, sem seta nativa `▼` duplicada; `Paperclip`/`Mic` `min-w-[32px] rounded-full`); mobile em 2 linhas.
   - `PersonaOrb` 3D (CSS puro em GPU, 3 geometrias dessincronizadas por `seed`) no `PersonaSwitcher` do composer, no filtro da sidebar e em cada linha de conversa (respeita `prefers-reduced-motion: reduce`).
   - Sidebar `Conversas` (`320px`, `w-[min(320px,calc(100vw-2rem))]` mobile) com busca `<mark>` + setas/`Enter`, toggle sensível, thumb deslizante em 1 linha (`Todas / Jarvis / Ultron / Visão`), grupos de data recolhíveis, spotlight no cursor, ação rápida `Comprimir memória` na conversa ativa e `QuotaReactorCard` (`PC & Cotas` recolhível, `HoloCube` lazy + anel orbital + provedores expansíveis com `pr-1.5`).

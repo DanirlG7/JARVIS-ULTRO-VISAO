@@ -145,19 +145,18 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PersonaSwitcher` movido para dentro do `PromptComposer` acima da seta `[↑]` com animações e sem ponto final em `sprint/7-frontend`) -> próximo: **Refinar detalhes visuais pedidos pelo usuário ou testar em hardware real (Safari iOS / Firefox / celular físico).**
+- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PersonaSwitcher` empilhado verticalmente na lateral direita do `PromptComposer` com `[2%] [↑]` puxados para a esquerda em `sprint/7-frontend`) -> próximo: **Validar com o usuário / testar em hardware real (Safari iOS / Firefox / celular físico).**
 - **Sprint atual:** `Sprint 7 — Correções, Modularização e Validação Ao Vivo Completa (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
 - **Concluido nesta sessao:**
-  - **Seletor de personas movido para o composer (`PersonaSwitcher.tsx`):** removido do `ChatHeader.tsx` (agora `justify-between`, 1 linha limpa) e posicionado dentro do `PromptComposer.tsx` alinhado à direita exatamente acima de `[2%] [↑]`, em `grid-cols-3` simétrico (`336px` desktop = `109.33px`/botão; `100%` mobile `360px` = `98px`/botão, `0 px` overflow).
-  - **Animações e simetria:** thumb deslizante (`translate3d` + `cubic-bezier(0.22,1,0.36,1)`), glow pulsante, ripple no clique de troca, linha de luz na base, escala suave do `PersonaOrb` em slot fixo (`h-3.5 w-3.5`) e suporte a `prefers-reduced-motion`; cores de `PersonaOrb`, `ParticleSphere` e `ParticleTitle` preservadas.
-  - **Remoção do ponto final:** `shortName` em `PersonaThemeContext.tsx` e rodapé de `App.tsx` atualizados para `J.A.R.V.I.S`, `U.L.T.R.O.N` e `V.I.S.Ã.O` (labels internos de módulos mantidos como estavam).
-  - **Validado:** **`14/14` testes Vitest** (`src/test/ruixen-chat.test.tsx`), **`tsc -b && vite build`** limpo em `4.94s` (`270.96 kB` JS inicial / `84.10 kB` gzip; CSS inicial `68.46 kB` / `13.56 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (desktop `1004×904` + mobile `360×800`, transições `JARVIS` -> `ULTRON` -> `VISAO` -> `JARVIS`, `header [data-orb-persona] = 0`, alinhamento exato à direita em `x=825` / `x=331`, `0` erros de console).
+  - **Seletor de personas movido e empilhado na direita (`PersonaSwitcher.tsx` + `PromptComposer.tsx`):** removido do `ChatHeader.tsx` (1 linha limpa `justify-between`) e encaixado na coluna direita do composer (`125×86px`, `border-l` sutil) em `grid-rows-3` vertical (`117×26px` por persona), enquanto `[2%]` e `[↑]` foram puxados para a esquerda junto à barra de controles em 1 linha única. No mobile (`< 640px`), converte em linha horizontal `grid-cols-3` (`98×26px` em `360px`, `0 px` overflow).
+  - **Alinhamento, animações e nomes limpos:** orbs centrados no mesmo eixo (`x=721.0` em `1004w`) e textos alinhados (`x=734.0`), thumb deslizante vertical/horizontal via CSS (`--active-idx`), barra luminosa lateral/inferior (`--edge-rgb`), glow pulsante, ripple no clique e `prefers-reduced-motion`; `shortName` e rodapé sem ponto final (`J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`); cores de `PersonaOrb`, `ParticleSphere` e `ParticleTitle` intactas.
+  - **Validado:** **`14/14` testes Vitest**, **`tsc -b && vite build`** limpo em `5.29s` (`271.35 kB` JS inicial / `84.23 kB` gzip; CSS inicial `69.79 kB` / `13.86 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (`1637×904`, `1004×904`, `360×800`, transições `JARVIS` -> `ULTRON` -> `VISAO` -> `JARVIS`, `0` erros de console).
   - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`).
 - **Achados e pontos de atencao (Regra 6):**
   - Labels internos de alguns módulos (`UltronModules.tsx`, `JarvisFilesModule.tsx`, etc.) ainda mantêm ponto final (`J.A.R.V.I.S.`); ajustar apenas se o usuário solicitar.
   - `GET /api/health` gera um `net::ERR_ABORTED` inicial inofensivo no mount em dev (`StrictMode`), seguido de `200 OK`.
 - **Proximo passo exato:**
-  1. Validar visualmente com o usuário o novo posicionamento/animações (ou ajustar ritmo/tamanho se desejar).
+  1. Confirmar aprovação visual do dock vertical com o usuário (ou ajustar detalhes finos).
   2. Testar em hardware real (Safari iOS / Firefox / celular físico — toque, FPS da esfera e teclado virtual).
   3. Enviar commits locais se desejado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
 - **Comandos para validar:**
@@ -165,4 +164,4 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
   - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
 - **Problemas e bloqueios:**
   - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `18c00f6` -> commit atual (`feat(sprint7): move seletor de personas para o composer com animacoes`).
+- **Ultimo commit:** `a3bc51f` -> commit atual (`style(sprint7): empilha seletor de personas na lateral direita do composer`).

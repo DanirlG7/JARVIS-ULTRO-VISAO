@@ -776,10 +776,21 @@ body,
     transform: scaleX(1.04);
   }
 }
+@keyframes personaEdgeShimmerY {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scaleY(0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.04);
+  }
+}
 .persona-dock-enter {
   animation: personaDockEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .persona-thumb-slide {
+  transform: translate3d(calc(var(--active-idx, 0) * 100%), 0, 0);
   transition:
     transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.3s ease,
@@ -794,7 +805,17 @@ body,
   animation: personaSwitchRipple 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .persona-edge-shimmer {
+  background: linear-gradient(90deg, transparent, rgba(var(--edge-rgb, 56, 189, 248), 0.95), transparent);
   animation: personaEdgeShimmer 2.6s ease-in-out infinite;
+}
+@media (min-width: 640px) {
+  .persona-thumb-slide {
+    transform: translate3d(0, calc(var(--active-idx, 0) * 100%), 0);
+  }
+  .persona-edge-shimmer {
+    background: linear-gradient(180deg, transparent, rgba(var(--edge-rgb, 56, 189, 248), 0.95), transparent);
+    animation-name: personaEdgeShimmerY;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .circuit-skeleton,
