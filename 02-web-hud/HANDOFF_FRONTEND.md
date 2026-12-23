@@ -6,9 +6,10 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 1. Estado Atual do Git
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
-- **Base funcional validada:** commit atual (ponto de restauração acima de `6058821` / `d329400`: alinhamento `ComplexitySelect` + header em grid + sidebar interativa 3D + `QuotaReactorCard` + `PersonaOrb` no topo e na sidebar)
+- **Base funcional validada:** commit atual (ponto de restauração acima de `98f7fde`: correção offline `HTTP 500` do Organizador, deduplicação de `/monitor/`, `AbortSignal` real em `/api/ask` e `selectConversation`, bolha `Você` `min-w-[112px]`, teclado na sidebar ignorando grupos recolhidos, `aria-activedescendant` em `ComplexitySelect` e rotação do `ULTRON` sob `prefers-reduced-motion`)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — `ComplexitySelect` customizado, header `sm:grid-cols-[1fr_auto_1fr]`, `SidebarPanel` interativa (busca `<mark>`, thumb deslizante, grupos recolhíveis, spotlight/tilt 3D), `QuotaReactorCard` com `HoloCube` lazy e `PersonaOrb` 3D no topo e na sidebar
+  - `(atual)` — Revisão ao vivo + correções de proxy offline `:8775`, dedupe `:8765`, abort real, bolha `Você` e teclado/a11y
+  - `98f7fde` — `ComplexitySelect` customizado, header `sm:grid-cols-[1fr_auto_1fr]`, `SidebarPanel` interativa (busca `<mark>`, thumb deslizante, grupos recolhíveis, spotlight/tilt 3D), `QuotaReactorCard` com `HoloCube` lazy e `PersonaOrb` 3D no topo e na sidebar
   - `6058821` — Regra de rotação automática de chat e handoff
   - `4605744` — Criação da regra de rotação e `HANDOFF_FRONTEND.md`
   - `d329400` — Responsividade 6 viewports (`100dvh`, `viewport-fit=cover`, header mobile 2 linhas, toolbar mobile compacta, footer `z-10`)
@@ -61,16 +62,16 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `src/components/modules/organizer/organizer.css` — CSS `.org-hud` isolado (só baixa ao abrir o Organizador).
 - `src/context/PersonaThemeContext.tsx` — temas e paletas RGB por persona.
 - `src/context/AuthContext.tsx` — polling `/api/health` + `/api/auth/me`.
-- `src/test/ruixen-chat.test.tsx` — suíte Vitest (`10/10` passando).
+- `src/test/ruixen-chat.test.tsx` — suíte Vitest (`13/13` passando).
 
 ---
 
 ## 4. Métricas Já Validadas
-- **Testes:** `11/11` Vitest (`src/test/ruixen-chat.test.tsx`).
-- **Build:** `tsc -b && vite build` limpo (`4.35s`).
-  - JS inicial: `266.84 kB` bruto / `82.59 kB` gzip (`index` `101.51` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
+- **Testes:** `13/13` Vitest (`src/test/ruixen-chat.test.tsx`).
+- **Build:** `tsc -b && vite build` limpo (`4.47s`).
+  - JS inicial: `267.52 kB` bruto / `82.82 kB` gzip (`index` `102.19` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
   - JS lazy fora do boot: `~222.30 kB` bruto (`HoloCube` `4.09 kB` lazy também usado no `QuotaReactorCard`).
-  - CSS inicial: `65.57 kB` (`13.07 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
+  - CSS inicial: `65.68 kB` (`13.09 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
 - **LCP/CWV reais (Chrome headless `1440×900`, `vite preview`, cache off):**
   - Localhost aquecido: `TTFB 9 ms`, `FCP 92 ms`, `LCP 156 ms` (`<h1>J.A.R.V.I.S</h1>`), `CLS 0.0008`, `issues: []`.
   - Fast 3G + CPU 4×: `TTFB 152 ms`, `FCP 624 ms`, `LCP 1060 ms`, `CLS 0.0008`, `issues: []`.
@@ -113,7 +114,7 @@ git -c http.sslBackend=openssl push origin sprint/7-frontend
 ## 7. Prompt Pronto para o Novo Chat
 ```text
 Leia `CONTEXTO_PROJETO.md` e `02-web-hud/HANDOFF_FRONTEND.md` antes de agir.
-Estamos na branch `sprint/7-frontend` (base `d329400`).
+Estamos na branch `sprint/7-frontend` (base `98f7fde` + commit atual).
 Mantenha todas as decisões visuais travadas na seção 2 do handoff e não mexa em `01-cloud-core/` nem `03-local-worker/`.
 Objetivo desta sessão: [descreva aqui a próxima tarefa do frontend].
 ```

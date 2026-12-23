@@ -92,6 +92,7 @@ export default function RuixenMoonChat() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaChunksRef = useRef<BlobPart[]>([]);
+  const selectConvAbortRef = useRef<AbortController | null>(null);
 
   const isHeroView = messages.length === 0 && !loadingMessages;
   const localOnline = quotas?.localOnline ?? null;
@@ -142,6 +143,10 @@ export default function RuixenMoonChat() {
   }
 
   async function selectConversation(conv: ConversationSummary) {
+    selectConvAbortRef.current?.abort();
+    const controller = new AbortController();
+    selectConvAbortRef.current = controller;
+
     setError(null);
     setActiveModule(null);
     setActiveConversationId(conv.id);
@@ -154,7 +159,8 @@ export default function RuixenMoonChat() {
     }
     setLoadingMessages(true);
     try {
-      const history: MessageSummary[] = await hudApi.listMessages(conv.id);
+      const history: MessageSummary[] = await hudApi.listMessages(conv.id, controller.signal);
+      if (controller.signal.aborted) return;
       setMessages(
         history.map((m) => ({
           id: `db-${m.id}`,
@@ -169,14 +175,21 @@ export default function RuixenMoonChat() {
         setSidebarOpen(false);
       }
     } catch (err) {
+      if (controller.signal.aborted) return;
       handleApiError(err);
       setError(err instanceof Error ? err.message : "Falha ao carregar mensagens.");
     } finally {
-      setLoadingMessages(false);
+      if (selectConvAbortRef.current === controller) {
+        selectConvAbortRef.current = null;
+        setLoadingMessages(false);
+      }
     }
   }
 
   function startNewConversation() {
+    selectConvAbortRef.current?.abort();
+    selectConvAbortRef.current = null;
+    setLoadingMessages(false);
     setActiveModule(null);
     setActiveConversationId(null);
     setHeroSessionKey((prev) => prev + 1);
@@ -264,6 +277,8 @@ export default function RuixenMoonChat() {
     const finalMessage = [cmdPrefix + trimmed, attachmentBlock].filter(Boolean).join("\n\n").trim();
 
     lastSentRef.current = trimmed;
+    selectConvAbortRef.current?.abort();
+    selectConvAbortRef.current = null;
     const controller = new AbortController();
     abortSendRef.current = controller;
 
@@ -286,15 +301,18 @@ export default function RuixenMoonChat() {
     setAttachments([]);
 
     try {
-      const res = await hudApi.ask({
-        persona,
-        message: finalMessage,
-        complexity,
-        sensitive,
-        conversationId: activeConversationId,
-        allowPersonaHandoff: true,
-        useRag,
-      });
+      const res = await hudApi.ask(
+        {
+          persona,
+          message: finalMessage,
+          complexity,
+          sensitive,
+          conversationId: activeConversationId,
+          allowPersonaHandoff: true,
+          useRag,
+        },
+        controller.signal
+      );
       if (controller.signal.aborted) return;
 
       setActiveConversationId(res.conversationId);

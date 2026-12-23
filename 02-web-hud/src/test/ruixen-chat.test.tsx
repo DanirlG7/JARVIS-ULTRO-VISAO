@@ -709,7 +709,8 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
         });
       }
       if (url.startsWith("/organizer")) {
-        return jsonResponse({ error: "Bad Gateway" }, 502);
+        // Proxy Vite devolve HTTP 500 com corpo vazio quando a porta 8775 recusa conexao
+        return new Response("", { status: 500, headers: { "Content-Type": "text/plain" } });
       }
       return jsonResponse({}, 404);
     });
@@ -717,6 +718,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     render(<App />);
     await user.click(await screen.findByRole("button", { name: /Organizador de Arquivos/i }));
     expect(await screen.findByText(/OFFLINE \(8775\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Erro HTTP 500/i)).not.toBeInTheDocument();
   });
 
   it("abre menu slash /codigo, exibe ContextMeterPill e Plano de Execucao unificado", async () => {
@@ -756,6 +758,7 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await user.click(complexityBtn);
     const listbox = await screen.findByRole("listbox", { name: /Níveis de complexidade/i });
     expect(listbox).toBeInTheDocument();
+    expect(complexityBtn).toHaveAttribute("aria-activedescendant");
     await user.click(screen.getByRole("option", { name: /Critical \(Dossiê\)/i }));
     expect(complexityBtn).toHaveTextContent("Critical (Dossiê)");
     expect(screen.queryByRole("listbox", { name: /Níveis de complexidade/i })).not.toBeInTheDocument();
@@ -859,5 +862,111 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await user.click(quotasToggle);
     expect(quotasToggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("p5-ativo")).not.toBeInTheDocument();
+  });
+
+  it("aborta /api/ask ao clicar em Parar resposta e deduplica fetch de token do monitor offline", async () => {
+    const user = userEvent.setup();
+    let askSignal: AbortSignal | undefined;
+    let monitorRootCalls = 0;
+
+    installFetchMock((url, init) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: "2026-12-22T21:00:00Z" }],
+          serverTimeCuiaba: "2026-12-22T21:00:00-04:00",
+          providers: [],
+        });
+      }
+      if (url.endsWith("/api/ask")) {
+        askSignal = init?.signal ?? undefined;
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        });
+      }
+      if (url === "/monitor/") {
+        monitorRootCalls += 1;
+        return new Response("", { status: 500, headers: { "Content-Type": "text/plain" } });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    const textarea = await screen.findByPlaceholderText(/Digite sua solicitação/i);
+    await user.type(textarea, "Teste abort");
+    await user.click(screen.getByRole("button", { name: /Enviar mensagem/i }));
+
+    const stopBtn = await screen.findByRole("button", { name: /Parar resposta/i });
+    expect(askSignal?.aborted).toBe(false);
+    await user.click(stopBtn);
+
+    expect(askSignal?.aborted).toBe(true);
+    expect(screen.queryByText(/Núcleo inacessível/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Monitor do PC/i }));
+    await screen.findByText(/PREVIEW · :8765 OFFLINE/i);
+    expect(monitorRootCalls).toBe(1);
+  });
+
+  it("navegacao por teclado na busca da sidebar ignora grupos recolhidos", async () => {
+    const user = userEvent.setup();
+    const todayIso = new Date().toISOString();
+    const oldIso = "2026-11-01T12:00:00Z";
+    const requestedConvIds: string[] = [];
+
+    installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) {
+        return jsonResponse([
+          { id: 10, title: "Conversa Hoje", persona: "JARVIS", containsSensitive: false, createdAt: todayIso },
+          { id: 11, title: "Conversa Antiga", persona: "JARVIS", containsSensitive: false, createdAt: oldIso },
+        ]);
+      }
+      if (url.endsWith("/api/conversations/10/messages")) {
+        requestedConvIds.push("10");
+        return jsonResponse([]);
+      }
+      if (url.endsWith("/api/conversations/11/messages")) {
+        requestedConvIds.push("11");
+        return jsonResponse([
+          { id: 1, role: "user", persona: "JARVIS", content: "oi", tokensIn: null, tokensOut: null, createdAt: oldIso },
+        ]);
+      }
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: todayIso }],
+          serverTimeCuiaba: todayIso,
+          providers: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S$/i });
+    await user.click(screen.getByRole("button", { name: /Alternar barra lateral/i }));
+
+    const hojeToggle = await screen.findByRole("button", { name: /^Hoje/i });
+    await user.click(hojeToggle);
+    expect(screen.queryByText("Conversa Hoje")).not.toBeInTheDocument();
+
+    const searchInput = screen.getByRole("textbox", { name: /Buscar conversas/i });
+    await user.click(searchInput);
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    await screen.findByText("oi");
+    expect(requestedConvIds).toEqual(["11"]);
   });
 });

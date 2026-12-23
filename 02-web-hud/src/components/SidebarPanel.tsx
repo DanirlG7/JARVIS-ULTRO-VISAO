@@ -167,6 +167,14 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
     })).filter((section) => section.items.length > 0);
   }, [filteredConversations]);
 
+  const visibleConversations = useMemo(
+    () =>
+      groupedConversations.flatMap((section) =>
+        collapsedGroups[section.label] ? [] : section.items.map((item) => item.conv)
+      ),
+    [groupedConversations, collapsedGroups]
+  );
+
   function clearFilters() {
     setSearch("");
     setPersonaFilter("ALL");
@@ -184,26 +192,29 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
 
   function toggleGroup(label: DateGroupLabel) {
     setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
+    setFocusedConvIdx(-1);
   }
 
   function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (filteredConversations.length === 0) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setFocusedConvIdx((prev) => (prev + 1) % filteredConversations.length);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setFocusedConvIdx((prev) =>
-        prev <= 0 ? filteredConversations.length - 1 : prev - 1
-      );
-    } else if (e.key === "Enter" && focusedConvIdx >= 0) {
-      e.preventDefault();
-      const target = filteredConversations[focusedConvIdx];
-      if (target) onSelectConversation(target);
-    } else if (e.key === "Escape" && search) {
+    if (e.key === "Escape" && search) {
       e.stopPropagation();
       setSearch("");
       setFocusedConvIdx(-1);
+      return;
+    }
+    if (visibleConversations.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setFocusedConvIdx((prev) => (prev + 1) % visibleConversations.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setFocusedConvIdx((prev) =>
+        prev <= 0 ? visibleConversations.length - 1 : prev - 1
+      );
+    } else if (e.key === "Enter" && focusedConvIdx >= 0) {
+      e.preventDefault();
+      const target = visibleConversations[focusedConvIdx];
+      if (target) onSelectConversation(target);
     }
   }
 
@@ -344,7 +355,10 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
               aria-pressed={onlySensitive}
               aria-label="Filtrar conversas locais sensíveis"
               title="Mostrar apenas conversas locais (sensíveis)"
-              onClick={() => setOnlySensitive((prev) => !prev)}
+              onClick={() => {
+                setOnlySensitive((prev) => !prev);
+                setFocusedConvIdx(-1);
+              }}
               className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition ${
                 onlySensitive
                   ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.28)]"
@@ -380,7 +394,10 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
             <button
               type="button"
               aria-pressed={personaFilter === "ALL"}
-              onClick={() => setPersonaFilter("ALL")}
+              onClick={() => {
+                setPersonaFilter("ALL");
+                setFocusedConvIdx(-1);
+              }}
               className={`relative z-10 inline-flex h-6 items-center justify-center rounded-full px-1 text-[11px] font-medium leading-none transition ${
                 personaFilter === "ALL" ? "text-white" : "text-neutral-400 hover:text-neutral-200"
               }`}
@@ -396,7 +413,10 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
                   type="button"
                   aria-pressed={active}
                   aria-label={`Filtrar por ${pTheme.shortName}`}
-                  onClick={() => setPersonaFilter(active ? "ALL" : mode)}
+                  onClick={() => {
+                    setPersonaFilter(active ? "ALL" : mode);
+                    setFocusedConvIdx(-1);
+                  }}
                   className={`relative z-10 inline-flex h-6 items-center justify-center gap-1 rounded-full px-1 text-[11px] font-medium leading-none transition ${
                     active ? "text-white" : "text-neutral-400 hover:text-neutral-200"
                   }`}
@@ -485,7 +505,9 @@ export const SidebarPanel: React.FC<SidebarPanelProps> = ({
                       <ul className="mt-0.5 space-y-1">
                         {section.items.map(({ conv, timeLabel, flatIndex }) => {
                           const isSelected = conv.id === activeConversationId;
-                          const isKeyboardFocus = flatIndex === focusedConvIdx;
+                          const isKeyboardFocus =
+                            focusedConvIdx >= 0 &&
+                            visibleConversations[focusedConvIdx]?.id === conv.id;
                           const personaInfo = allThemes[conv.persona as PersonaMode] || allThemes.JARVIS;
                           const [rr, rg, rb] = personaInfo.particleColors.primary;
                           const isCompressed = Boolean(conv.compressedSummary);

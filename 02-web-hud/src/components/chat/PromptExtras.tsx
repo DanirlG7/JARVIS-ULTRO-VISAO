@@ -304,6 +304,11 @@ export const ComplexitySelect: React.FC<{
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={panelId}
+        aria-activedescendant={
+          open && options[highlightedIdx]
+            ? `${panelId}-opt-${options[highlightedIdx].value}`
+            : undefined
+        }
         onClick={toggleMenu}
         onKeyDown={handleTriggerKeyDown}
         className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 text-[11.5px] leading-none text-neutral-300 transition hover:border-white/20 hover:text-neutral-100 sm:gap-2 sm:px-3"
@@ -331,6 +336,7 @@ export const ComplexitySelect: React.FC<{
             return (
               <li
                 key={opt.value}
+                id={`${panelId}-opt-${opt.value}`}
                 role="option"
                 aria-selected={isSelected}
                 onMouseDown={(e) => e.preventDefault()}

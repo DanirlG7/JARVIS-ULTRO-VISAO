@@ -608,7 +608,10 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
       signal,
     });
-  } catch {
+  } catch (err) {
+    if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+      throw err;
+    }
     throw new CoreOfflineError();
   }
 
@@ -682,8 +685,8 @@ export const hudApi = {
     return request<AuthMeResponse>("/api/auth/me", { signal });
   },
 
-  ask(payload: AskRequest): Promise<AskResponse> {
-    return request<AskResponse>("/api/ask", { method: "POST", body: payload });
+  ask(payload: AskRequest, signal?: AbortSignal): Promise<AskResponse> {
+    return request<AskResponse>("/api/ask", { method: "POST", body: payload, signal });
   },
 
   listConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {

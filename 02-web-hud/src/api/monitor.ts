@@ -137,30 +137,42 @@ export class MonitorOfflineError extends Error {
 }
 
 let cachedMonitorToken: string | null = null;
+let monitorTokenPromise: Promise<string> | null = null;
 
 async function fetchMonitorToken(forceRefresh = false): Promise<string> {
   if (cachedMonitorToken && !forceRefresh) {
     return cachedMonitorToken;
   }
+  if (monitorTokenPromise && !forceRefresh) {
+    return monitorTokenPromise;
+  }
 
-  let res: Response;
+  monitorTokenPromise = (async () => {
+    let res: Response;
+    try {
+      res = await fetch("/monitor/", { headers: { Accept: "text/html" } });
+    } catch {
+      throw new MonitorOfflineError();
+    }
+
+    if (!res.ok) {
+      throw new MonitorOfflineError();
+    }
+
+    const html = await res.text();
+    const match = html.match(/<meta\s+name="monitor-token"\s+content="([^"]+)"/i);
+    if (!match || !match[1]) {
+      throw new MonitorOfflineError("Token de sessão do jarvis-pc-monitor não encontrado.");
+    }
+    cachedMonitorToken = match[1];
+    return cachedMonitorToken;
+  })();
+
   try {
-    res = await fetch("/monitor/", { headers: { Accept: "text/html" } });
-  } catch {
-    throw new MonitorOfflineError();
+    return await monitorTokenPromise;
+  } finally {
+    monitorTokenPromise = null;
   }
-
-  if (!res.ok) {
-    throw new MonitorOfflineError();
-  }
-
-  const html = await res.text();
-  const match = html.match(/<meta\s+name="monitor-token"\s+content="([^"]+)"/i);
-  if (!match || !match[1]) {
-    throw new MonitorOfflineError("Token de sessão do jarvis-pc-monitor não encontrado.");
-  }
-  cachedMonitorToken = match[1];
-  return cachedMonitorToken;
 }
 
 async function monitorRequest<T>(

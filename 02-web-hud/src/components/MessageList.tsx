@@ -118,11 +118,11 @@ export const MessageList: React.FC<MessageListProps> = ({
             key={msg.id}
             className={
               isUser
-                ? "ml-auto w-fit max-w-[78%] rounded-[22px] border border-white/25 bg-gradient-to-b from-white/[0.14] via-white/[0.07] to-white/[0.04] px-4 py-2.5 text-neutral-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_12px_32px_-10px_rgba(0,0,0,0.65)] backdrop-blur-2xl backdrop-saturate-150"
+                ? "ml-auto w-fit min-w-[112px] max-w-[78%] rounded-[22px] border border-white/25 bg-gradient-to-b from-white/[0.14] via-white/[0.07] to-white/[0.04] px-4 py-2 text-neutral-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_12px_32px_-10px_rgba(0,0,0,0.65)] backdrop-blur-2xl backdrop-saturate-150"
                 : `mr-auto max-w-[94%] py-2 text-neutral-100 ${isFreshAssistant ? "msg-materialize" : ""}`
             }
           >
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className={`${isUser ? "mb-1" : "mb-1.5"} flex flex-wrap items-center justify-between gap-2 text-xs`}>
               <div className="flex items-center gap-2">
                 {!isUser && <span className={`h-2 w-2 rounded-full ${msgTheme.dotColor}`} />}
                 {isUser ? (

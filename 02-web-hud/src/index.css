@@ -759,6 +759,9 @@ body,
   .persona-orb-core {
     transform: translate(-50%, -50%);
   }
+  .persona-orb--ultron .persona-orb-core {
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
   .sidebar-interactive-row,
   .sidebar-interactive-row:hover,
   .sidebar-interactive-row:active,

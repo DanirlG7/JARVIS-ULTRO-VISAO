@@ -322,7 +322,11 @@ async function organizerRequest<T>(path: string, init: RequestInit = {}, retried
     data = null;
   }
 
-  if (resp.status === 502 || resp.status === 504) {
+  if (
+    resp.status === 502 ||
+    resp.status === 504 ||
+    (data === null && (resp.status >= 500 || resp.status === 0))
+  ) {
     throw new OrganizerOfflineError();
   }
 
