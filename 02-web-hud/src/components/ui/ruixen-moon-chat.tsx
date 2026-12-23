@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   Database,
+  Eye,
+  EyeOff,
   FileText,
   Lock,
   Mic,
@@ -193,6 +195,7 @@ export default function RuixenMoonChat() {
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [attachments, setAttachments] = useState<PromptAttachment[]>([]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [hideChat, setHideChat] = useState(false);
   const lastSentRef = useRef("");
   const abortSendRef = useRef<AbortController | null>(null);
   const slashMenuId = React.useId();
@@ -923,6 +926,20 @@ export default function RuixenMoonChat() {
             >
               <FileText className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => setHideChat((v) => !v)}
+              aria-pressed={hideChat}
+              aria-label={hideChat ? "Mostrar chat" : "Ocultar chat para observar células"}
+              title={hideChat ? "Mostrar chat" : "Ocultar chat (observar células)"}
+              className={`rounded-lg p-1.5 transition ${
+                hideChat
+                  ? "bg-white/15 text-white"
+                  : "text-neutral-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {hideChat ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            </button>
           </div>
 
           <div
@@ -989,7 +1006,11 @@ export default function RuixenMoonChat() {
         </header>
 
         {/* Área central */}
-        <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
+        <div
+          className={`flex min-h-0 flex-1 flex-col px-4 pb-3 transition-all duration-300 ${
+            hideChat ? "pointer-events-none scale-[0.98] opacity-0" : "opacity-100"
+          }`}
+        >
           {coreStatus === "offline" && (
             <div
               role="status"

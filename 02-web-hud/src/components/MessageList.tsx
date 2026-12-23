@@ -118,7 +118,7 @@ export const MessageList: React.FC<MessageListProps> = ({
             key={msg.id}
             className={
               isUser
-                ? "ml-auto max-w-[82%] rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-neutral-100 backdrop-blur-md"
+                ? "ml-auto w-fit max-w-[78%] rounded-[22px] border border-white/25 bg-gradient-to-b from-white/[0.14] via-white/[0.07] to-white/[0.04] px-4 py-2.5 text-neutral-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_12px_32px_-10px_rgba(0,0,0,0.65)] backdrop-blur-2xl backdrop-saturate-150"
                 : `mr-auto max-w-[94%] py-2 text-neutral-100 ${isFreshAssistant ? "msg-materialize" : ""}`
             }
           >

@@ -749,5 +749,9 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     const ctxBtn = screen.getByRole("button", { name: /Contexto em/i });
     await user.click(ctxBtn);
     expect(await screen.findByText(/Janela de Contexto/i)).toBeInTheDocument();
+
+    const zenBtn = screen.getByRole("button", { name: /Ocultar chat para observar células/i });
+    await user.click(zenBtn);
+    expect(screen.getByRole("button", { name: /Mostrar chat/i })).toHaveAttribute("aria-pressed", "true");
   });
 });
