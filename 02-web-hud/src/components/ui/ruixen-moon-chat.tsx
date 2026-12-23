@@ -23,6 +23,16 @@ import {
   type QuotasResponse,
 } from "@/api/client";
 import { type ChatBubble, MessageList } from "@/components/MessageList";
+import {
+  AttachmentChip,
+  CommandPill,
+  ContextMeterPill,
+  EffortBars,
+  PROMPT_COMMANDS,
+  type PromptAttachment,
+  type PromptCommand,
+  SlashCommandMenu,
+} from "@/components/chat/PromptExtras";
 import { ModuleRouter } from "@/components/modules/ModuleRouter";
 import {
   isModuleForPersona,
@@ -178,15 +188,80 @@ export default function RuixenMoonChat() {
     setActiveModule((prev) => (prev && !isModuleForPersona(prev, mode) ? null : prev));
   }
 
+  const [activeCommand, setActiveCommand] = useState<PromptCommand | null>(null);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [attachments, setAttachments] = useState<PromptAttachment[]>([]);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const lastSentRef = useRef("");
+  const abortSendRef = useRef<AbortController | null>(null);
+  const slashMenuId = React.useId();
+
   function toggleModule(id: ModuleId) {
     setError(null);
     setActiveModule((prev) => (prev === id ? null : id));
   }
 
+  async function appendAttachments(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    const next: PromptAttachment[] = [];
+    for (const file of list) {
+      if (file.size > 256_000) {
+        setError("Arquivo acima de 256 KB. Cole apenas o trecho relevante ou use o worker local.");
+        continue;
+      }
+      const isImage = file.type.startsWith("image/");
+      let textContent: string | undefined;
+      let previewUrl: string | undefined;
+      if (isImage) {
+        previewUrl = URL.createObjectURL(file);
+      } else {
+        try {
+          textContent = (await file.text()).slice(0, 12000);
+        } catch {
+          textContent = undefined;
+        }
+      }
+      next.push({
+        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        size: file.size,
+        isImage,
+        previewUrl,
+        textContent,
+      });
+    }
+    if (next.length > 0) {
+      setAttachments((prev) => [...prev, ...next]);
+      textareaRef.current?.focus();
+    }
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((a) => a.id !== id);
+    });
+  }
+
   async function handleSend(e?: React.FormEvent) {
     e?.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || sending) return;
+    if ((!trimmed && attachments.length === 0 && !activeCommand) || sending) return;
+
+    const attachmentBlock = attachments
+      .map((a) =>
+        a.textContent ? `[Arquivo: ${a.name}]\n${a.textContent}` : `[Anexo: ${a.name} (${a.size} B)]`
+      )
+      .join("\n\n");
+    const cmdPrefix = activeCommand ? `${activeCommand.prefix}\n` : "";
+    const finalMessage = [cmdPrefix + trimmed, attachmentBlock].filter(Boolean).join("\n\n").trim();
+
+    lastSentRef.current = trimmed;
+    const controller = new AbortController();
+    abortSendRef.current = controller;
 
     setActiveModule(null);
     setError(null);
@@ -195,22 +270,28 @@ export default function RuixenMoonChat() {
       id: `local-u-${Date.now()}`,
       role: "user",
       persona,
-      content: trimmed,
+      content: finalMessage,
       sensitive,
     };
     setMessages((prev) => [...prev, optimistic]);
     setInput("");
+    setActiveCommand(null);
+    attachments.forEach((a) => {
+      if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+    });
+    setAttachments([]);
 
     try {
       const res = await hudApi.ask({
         persona,
-        message: trimmed,
+        message: finalMessage,
         complexity,
         sensitive,
         conversationId: activeConversationId,
         allowPersonaHandoff: true,
         useRag,
       });
+      if (controller.signal.aborted) return;
 
       setActiveConversationId(res.conversationId);
       setMessages((prev) => [
@@ -233,6 +314,7 @@ export default function RuixenMoonChat() {
       void loadConversations();
       void loadQuotas();
     } catch (err) {
+      if (controller.signal.aborted) return;
       handleApiError(err);
       setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       setInput(trimmed);
@@ -244,27 +326,26 @@ export default function RuixenMoonChat() {
         setError(err instanceof Error ? err.message : "Erro ao enviar solicitação.");
       }
     } finally {
-      setSending(false);
+      if (abortSendRef.current === controller) {
+        abortSendRef.current = null;
+        setSending(false);
+      }
     }
   }
 
+  function handleStopSend() {
+    abortSendRef.current?.abort();
+    abortSendRef.current = null;
+    setSending(false);
+    textareaRef.current?.focus();
+  }
+
   async function handleAttachFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      await appendAttachments(files);
+    }
     e.target.value = "";
-    if (!file) return;
-    if (file.size > 128_000) {
-      setError("Arquivo acima de 128 KB. Cole apenas o trecho relevante ou use o worker local.");
-      return;
-    }
-    try {
-      const text = await file.text();
-      const snippet = text.slice(0, 12000);
-      const header = `[Arquivo: ${file.name}]\n`;
-      setInput((prev) => (prev ? `${prev.trimEnd()}\n\n${header}${snippet}` : `${header}${snippet}`));
-      textareaRef.current?.focus();
-    } catch {
-      setError("Não foi possível ler o arquivo selecionado como texto.");
-    }
   }
 
   async function handleAudioToggle() {
@@ -456,24 +537,156 @@ export default function RuixenMoonChat() {
     }
   }
 
+  const slashQuery =
+    !activeCommand && input.startsWith("/") && !/\s/.test(input)
+      ? input.slice(1).toLowerCase()
+      : null;
+  const slashMatches =
+    slashQuery === null
+      ? []
+      : PROMPT_COMMANDS.filter((c) => c.label.toLowerCase().includes(slashQuery));
+  const slashOpen = slashMatches.length > 0 && !slashDismissed;
+  const activeSlashIdx = Math.min(slashIndex, Math.max(0, slashMatches.length - 1));
+
+  function pickSlashCommand(cmd: PromptCommand) {
+    setActiveCommand(cmd);
+    setInput("");
+    setSlashIndex(0);
+    textareaRef.current?.focus();
+  }
+
+  const totalTokensUsed = messages.reduce(
+    (acc, m) => acc + (m.tokensIn || 0) + (m.tokensOut || 0),
+    0
+  );
+  const canSend = (Boolean(input.trim()) || attachments.length > 0 || activeCommand !== null) && !sending;
+
   const promptCard = (
     <form
       onSubmit={handleSend}
-      className={`w-full max-w-2xl rounded-2xl border border-white/10 bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2`}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setIsDraggingFiles(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsDraggingFiles(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setIsDraggingFiles(false);
+          void appendAttachments(e.dataTransfer.files);
+        }
+      }}
+      className={`relative w-full max-w-2xl rounded-2xl border bg-[#0b0b12]/85 p-3 shadow-2xl backdrop-blur-xl transition ${theme.ringFocus} focus-within:ring-2 ${
+        isDraggingFiles ? "border-blue-400/70" : "border-white/10"
+      }`}
     >
+      {slashOpen && (
+        <SlashCommandMenu
+          id={slashMenuId}
+          commands={slashMatches}
+          query={slashQuery ?? ""}
+          activeIndex={activeSlashIdx}
+          onHover={setSlashIndex}
+          onSelect={pickSlashCommand}
+        />
+      )}
+
+      {(activeCommand || attachments.length > 0) && (
+        <ul aria-label="Anexos e comandos" className="mb-2 flex flex-wrap gap-1.5 px-1">
+          {activeCommand && (
+            <CommandPill
+              command={activeCommand}
+              onRemove={() => {
+                setActiveCommand(null);
+                textareaRef.current?.focus();
+              }}
+            />
+          )}
+          {attachments.map((att) => (
+            <AttachmentChip
+              key={att.id}
+              attachment={att}
+              onRemove={() => removeAttachment(att.id)}
+            />
+          ))}
+        </ul>
+      )}
+
       <textarea
         ref={textareaRef}
         rows={isHeroView && activeModule === null ? 2 : 1}
         maxLength={16000}
         value={input}
-        onChange={(e) => setInput(e.target.value)}
+        aria-controls={slashOpen ? slashMenuId : undefined}
+        aria-activedescendant={
+          slashOpen ? `${slashMenuId}-${slashMatches[activeSlashIdx].id}` : undefined
+        }
+        onBlur={() => setSlashDismissed(true)}
+        onFocus={() => setSlashDismissed(false)}
+        onChange={(e) => {
+          setInput(e.target.value);
+          setSlashDismissed(false);
+          setSlashIndex(0);
+        }}
+        onPaste={(e) => {
+          if (e.clipboardData.files.length > 0) {
+            e.preventDefault();
+            void appendAttachments(e.clipboardData.files);
+          }
+        }}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (slashOpen) {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setSlashIndex((activeSlashIdx + 1) % slashMatches.length);
+              return;
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setSlashIndex((activeSlashIdx - 1 + slashMatches.length) % slashMatches.length);
+              return;
+            }
+            if (e.key === "Enter" || e.key === "Tab") {
+              e.preventDefault();
+              pickSlashCommand(slashMatches[activeSlashIdx]);
+              return;
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setSlashDismissed(true);
+              return;
+            }
+          }
+          if (input === "" && e.key === "ArrowUp" && lastSentRef.current) {
+            e.preventDefault();
+            setInput(lastSentRef.current);
+            return;
+          }
+          if (input === "" && e.key === "Backspace" && activeCommand) {
+            e.preventDefault();
+            setActiveCommand(null);
+            return;
+          }
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             void handleSend();
+          } else if (e.key === "Escape" && sending) {
+            e.preventDefault();
+            handleStopSend();
           }
         }}
-        placeholder={`Digite sua solicitação para ${theme.shortName}...`}
+        placeholder={
+          sending
+            ? "Processando resposta... Esc para parar"
+            : `Digite sua solicitação para ${theme.shortName} (ou / para comandos)...`
+        }
         className="w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-neutral-100 placeholder-neutral-500 focus:outline-none"
       />
 
@@ -562,29 +775,60 @@ export default function RuixenMoonChat() {
             <span>RAG</span>
           </button>
 
-          <select
-            aria-label="Nível de complexidade"
-            value={complexity}
-            onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
-            className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-neutral-300 focus:border-white/25 focus:outline-none"
-          >
-            {COMPLEXITIES.map((opt) => (
-              <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
+            <EffortBars complexity={complexity} />
+            <select
+              aria-label="Nível de complexidade"
+              value={complexity}
+              onChange={(e) => setComplexity(e.target.value as ComplexityLevel)}
+              className="bg-transparent text-[11px] text-neutral-300 focus:outline-none"
+            >
+              {COMPLEXITIES.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-neutral-950 text-white">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <button
-          type="submit"
-          aria-label="Enviar mensagem"
-          disabled={sending || !input.trim()}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
-        >
-          <ArrowUp className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <ContextMeterPill
+            tokensUsed={totalTokensUsed}
+            canCompress={activeConversationId !== null}
+            compressing={compressing}
+            onCompress={() => void handleCompressMemory()}
+          />
+          {sending ? (
+            <button
+              type="button"
+              onClick={handleStopSend}
+              aria-label="Parar resposta"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${theme.activeButton}`}
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label="Enviar mensagem"
+              disabled={!canSend}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${theme.activeButton}`}
+            >
+              <ArrowUp className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
+
+      {isDraggingFiles && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-2xl border border-dashed border-blue-400/60 bg-[#0b0b12]/90 font-mono text-xs text-blue-300"
+        >
+          Solte os arquivos para anexar ao prompt
+        </div>
+      )}
     </form>
   );
 
@@ -853,6 +1097,7 @@ export default function RuixenMoonChat() {
                 <MessageList
                   messages={messages}
                   loadingMessages={loadingMessages}
+                  sending={sending}
                   copiedId={copiedId}
                   confirmingActionKey={confirmingActionKey}
                   onCopy={(id, content) => void handleCopy(id, content)}

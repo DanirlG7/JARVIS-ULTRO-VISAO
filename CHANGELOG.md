@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes e entregas deste projeto serão documentadas neste arquivo.
 
+## [0.15.4] - 2026-12-22
+### Adicionado (Sprint 7 — Unificação de Componentes IA no Chat `sprint/7-frontend`)
+- **Compositor Inteligente (`02-web-hud/src/components/chat/PromptExtras.tsx` & `ruixen-moon-chat.tsx`):**
+  - Menu de comandos rápidos `/` (`/resumo`, `/codigo`, `/finops`, `/obsidian`, `/plano`) com navegação por teclado (`↑`/`↓`/`↵`/`Esc`), `CommandPill` removível, suporte a drag-and-drop e `Ctrl+V` de arquivos/imagens com `AttachmentChip`, recuperação da última mensagem via `↑`, barras de esforço (`EffortBars`), botão **Enviar ↔ Parar** (`Esc`) e medidor de janela de contexto (`ContextMeterPill`) com breakdown e botão `Comprimir memória`.
+- **Execução & Pensamento (`02-web-hud/src/components/chat/AgentExecutionCard.tsx` & `MessageList.tsx`):**
+  - Unificados `AIPlan`, `AITodo` e `AIStackTrace` em `AgentExecutionCard` (barra segmentada na cor da persona, etapas numeradas com status, bloco de erro detalhado e confirmações ADR-019) + `LiveThinkingPlan` durante o envio.
+- **Verificação:** `tsc -b && vite build` limpo e `10/10` testes Vitest passando.
+
 ## [0.15.3] - 2026-12-22
 ### Alterado (Sprint 7 — Títulos em Partículas/Moléculas em Todos os Módulos `sprint/7-frontend`)
 - **`ParticleTitle` (`02-web-hud/src/components/ui/ParticleTitle.tsx`):** adicionado suporte a `as="h1" | "h2"` e modo `compact` (amostragem `1px` e padding reduzido) com `opacity: 0` no texto base, mantendo acessibilidade e nitidez nos cabeçalhos de módulo.

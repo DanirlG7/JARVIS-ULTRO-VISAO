@@ -1,6 +1,7 @@
 import React from "react";
-import { AlertTriangle, Copy, Lock, Wrench } from "lucide-react";
+import { AlertTriangle, Copy, Lock } from "lucide-react";
 import type { ExecutedAction } from "@/api/client";
+import { AgentExecutionCard, LiveThinkingPlan } from "@/components/chat/AgentExecutionCard";
 import { CircuitLoader } from "@/components/ui/CircuitLoader";
 import { type PersonaMode, usePersona } from "@/context/PersonaThemeContext";
 
@@ -22,6 +23,7 @@ export type ChatBubble = {
 interface MessageListProps {
   messages: ChatBubble[];
   loadingMessages: boolean;
+  sending?: boolean;
   copiedId: string | null;
   confirmingActionKey: string | null;
   onCopy: (id: string, content: string) => void;
@@ -36,6 +38,7 @@ interface MessageListProps {
 export const MessageList: React.FC<MessageListProps> = ({
   messages,
   loadingMessages,
+  sending = false,
   copiedId,
   confirmingActionKey,
   onCopy,
@@ -119,94 +122,17 @@ export const MessageList: React.FC<MessageListProps> = ({
             )}
 
             {msg.actionsExecuted && msg.actionsExecuted.length > 0 && (
-              <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
-                {msg.actionsExecuted.map((action, idx) => {
-                  const needsConfirm =
-                    action.status === "CONFIRMATION_REQUIRED" && Boolean(action.data?.confirmType);
-                  const actionKey = `${msg.id}-${idx}`;
-                  const busy = confirmingActionKey === actionKey;
-                  const confirmType = String(action.data?.confirmType || "");
-
-                  return (
-                    <div
-                      key={actionKey}
-                      className={`rounded-xl border px-3 py-2.5 font-mono text-[11px] ${
-                        needsConfirm
-                          ? "border-amber-500/40 bg-amber-500/[0.06] text-neutral-100"
-                          : "border-white/10 bg-black/40 text-neutral-400"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Wrench className="h-3 w-3 shrink-0 text-neutral-400" />
-                        <span
-                          className={
-                            action.status === "OK"
-                              ? "font-semibold text-emerald-400"
-                              : needsConfirm
-                              ? "font-semibold text-amber-300"
-                              : "text-neutral-300"
-                          }
-                        >
-                          [{action.status}]
-                        </span>
-                        <span className="font-semibold text-neutral-200">{action.tool}:</span>
-                        <span>{action.detail}</span>
-                      </div>
-
-                      {needsConfirm && (
-                        <div className="mt-2.5 space-y-2">
-                          {(confirmType === "OBSIDIAN_NOTE" || confirmType === "OBSIDIAN_DAILY") &&
-                            typeof action.data?.content === "string" && (
-                              <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-lg border border-white/10 bg-black/60 p-2 text-[11px] text-neutral-200">
-                                {action.data.content}
-                              </pre>
-                            )}
-                          <div className="flex flex-wrap items-center gap-2">
-                            {confirmType === "WORKER_TASK" && (
-                              <button
-                                type="button"
-                                disabled={Boolean(confirmingActionKey)}
-                                onClick={() => onConfirmAction(msg.id, idx, action, "dry_run")}
-                                className="rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-200 transition hover:bg-indigo-500/25 disabled:opacity-50"
-                              >
-                                {busy ? "Processando..." : "Simular (dry_run)"}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={Boolean(confirmingActionKey)}
-                              onClick={() => onConfirmAction(msg.id, idx, action, "execute")}
-                              className="rounded-lg border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
-                            >
-                              {busy
-                                ? "Confirmando..."
-                                : confirmType === "WORKER_TASK"
-                                ? "Confirmar execução real"
-                                : confirmType === "OBSIDIAN_NOTE"
-                                ? "Salvar no Obsidian"
-                                : confirmType === "OBSIDIAN_DAILY"
-                                ? "Salvar na Nota Diária"
-                                : "Confirmar e executar"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(confirmingActionKey)}
-                              onClick={() => onConfirmAction(msg.id, idx, action, "cancel")}
-                              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-neutral-400 transition hover:text-white disabled:opacity-50"
-                            >
-                              Recusar
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <AgentExecutionCard
+                msgId={msg.id}
+                actions={msg.actionsExecuted}
+                confirmingActionKey={confirmingActionKey}
+                onConfirmAction={onConfirmAction}
+              />
             )}
           </div>
         );
       })}
+      {sending && <LiveThinkingPlan />}
     </div>
   );
 };

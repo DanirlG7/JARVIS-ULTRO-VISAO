@@ -717,4 +717,37 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await user.click(await screen.findByRole("button", { name: /Organizador de Arquivos/i }));
     expect(await screen.findByText(/OFFLINE \(8775\)/i)).toBeInTheDocument();
   });
+
+  it("abre menu slash /codigo, exibe ContextMeterPill e Plano de Execucao unificado", async () => {
+    const user = userEvent.setup();
+
+    installFetchMock((url) => {
+      if (url.endsWith("/api/health")) return jsonResponse({ ok: true });
+      if (url.endsWith("/api/auth/me")) {
+        return jsonResponse({ username: "daniel", role: "ADMIN", authEnabled: false });
+      }
+      if (url.endsWith("/api/conversations")) return jsonResponse([]);
+      if (url.endsWith("/api/quotas")) {
+        return jsonResponse({
+          localOnline: true,
+          nodes: [{ nodeName: "pc-cuiaba", state: "IDLE", online: true, lastSeen: "2026-12-22T21:00:00Z" }],
+          serverTimeCuiaba: "2026-12-22T21:00:00-04:00",
+          providers: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    const textarea = await screen.findByPlaceholderText(/Digite sua solicitação/i);
+    await user.type(textarea, "/cod");
+    expect(await screen.findByRole("listbox", { name: /Comandos rápidos/i })).toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: /Remover comando codigo/i })).toBeInTheDocument();
+
+    const ctxBtn = screen.getByRole("button", { name: /Contexto em/i });
+    await user.click(ctxBtn);
+    expect(await screen.findByText(/Janela de Contexto/i)).toBeInTheDocument();
+  });
 });
