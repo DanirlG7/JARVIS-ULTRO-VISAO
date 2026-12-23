@@ -1,0 +1,110 @@
+# Handoff — Frontend (`02-web-hud`)
+
+Documento de transição para abrir um **novo chat de frontend** sem perder contexto, decisões visuais ou métricas já validadas.
+
+---
+
+## 1. Estado Atual do Git
+- **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
+- **Base funcional validada:** `d329400` (`sprint7: ajusta responsividade mobile/tablet/notebook com 100dvh, header 2 linhas e footer z-10`)
+- **Commits recentes (pontos de restauração):**
+  - `d329400` — Responsividade 6 viewports (`100dvh`, `viewport-fit=cover`, header mobile 2 linhas, toolbar mobile compacta, footer `z-10`)
+  - `33989a4` — Refino de partículas, code-splitting dos 13 módulos, `.org-hud` isolado, `@fontsource` local, skeleton HTML inline, banner offline zero-CLS, LCP/CWV medido
+  - `3ea6f04` — Select de complexidade centralizado (`appearance-none` + `ChevronDown`)
+  - `0fc03ad` — Pills da barra do prompt alinhados em `h-8 rounded-full`
+  - `a310f37` — Títulos principais sem ponto final (`J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O`)
+  - `482905d` — `ParticleTitle` centralizado em `top-[38%]` no modo zen
+- **Nota de push no Windows:** `schannel` falha com `SEC_E_UNTRUSTED_ROOT`. Usar `git -c http.sslBackend=openssl push origin sprint/7-frontend` (mantém verificação TLS estrita; **nunca** desativar `sslVerify`).
+- **Fronteira de escopo:** não alterar `01-cloud-core/` nem `03-local-worker/` sem necessidade expressa registrada em `docs/DECISOES.md`.
+
+---
+
+## 2. Decisões Visuais Travadas (Não Desfazer)
+- **Acesso direto local:** sem tela de login (`HUD_AUTH_ENABLED=false` em `docker-compose.pc.yml`, ADR-025).
+- **Título central (`ParticleTitle.tsx`):** manter aparência **branca + azul brilhante** (`lighter`, 14 clusters `inSwarm = 0.72`, `swirlArc`, onda de brilho e cintilação em cruz) + correções mantidas: `shiftX/shiftY` no rewind, ignorar `resize` mobile quando o título não muda, `pointerup`/`pointercancel`, `SMALL_FONT < 28px` virando texto sólido, e `title.style.color = "transparent"` apenas após `build()` com pontos prontos.
+- **Títulos das personas:** `J.A.R.V.I.S`, `U.L.T.R.O.N`, `V.I.S.Ã.O` (sem ponto final).
+- **`ParticleLoading.tsx`:** modo `compact` (nome acima da resposta) forma em `0.8s`, vira texto sólido nítido e para o `requestAnimationFrame`.
+- **`ParticleSphere` (`particle-sphere.tsx`):** `3500` desktop / `2000` mobile, `dpr` `1.5` no mobile (`2` no desktop), boot adiado 1 `rAF`, `pointerup`/`pointercancel`, cores por persona vindas de `PersonaThemeContext.tsx`.
+- **Mini célula 3D (`HoloCube.tsx`):** canvas HiDPI `36×36` com núcleo + 72 partículas em enxame.
+- **Layout principal:**
+  - `100dvh` + `viewport-fit=cover` (App, PersonaThemeContext e skeleton em `index.html`).
+  - Header mobile em 2 linhas (`106px`, ícones esq., `PC WORK` dir., personas centralizadas embaixo, touch targets `>= 30px`).
+  - Toolbar do prompt mobile em 2 linhas (`172px`, `Normal ▼` à esq. e `2%`/`↑` à dir. na mesma linha).
+  - Footer com `relative z-10` (não ficar atrás de `MoonHorizon` `fixed z-0`).
+  - Banner `Núcleo inacessível` / `401` como overlay `fixed top-16 z-30` (zero CLS).
+  - Modo zen (`hideChat`) mantém `ParticleTitle` visível no centro exato (`top-[38%]`) sobre a esfera.
+- **Módulos inline por persona (ADR-026 / ADR-027):** abrem no palco central (sem barra lateral fixa); **Organizador de Arquivos** é port 1:1 do `jarvis-organizador` (10 abas, CSS escopado em `organizer.css` sob `.org-hud`, scroll interno sem vazar).
+
+---
+
+## 3. Mapa de Arquivos Principais
+- `index.html` — skeleton inline dentro de `<div id="root">`, `viewport-fit=cover`, Google Fonts só para `JetBrains Mono` + `Orbitron` (não-bloqueante).
+- `src/main.tsx` — imports locais `@fontsource/plus-jakarta-sans` (`400/500/600/700` latin) e `@fontsource/oxanium` (`500/600/700` latin).
+- `vite.config.ts` — proxies `/api` (`:8080`), `/monitor` (`:8765`), `/organizer` (`:8775`) removendo `Origin` + `manualChunks` (`react-vendor`, `icons`).
+- `src/components/ui/ruixen-moon-chat.tsx` — tela principal do chat (`1155` linhas).
+- `src/components/ui/particle-utils.ts` — `seededRandom`, `lerpChannel`, `lerpRgb`, `mixRgb`, `toRgba`, `prefersReducedMotion`.
+- `src/components/ui/particle-sphere.tsx` — esfera 3D de fundo.
+- `src/components/ui/ParticleTitle.tsx` — título de partículas central.
+- `src/components/ui/ParticleLoading.tsx` — `Loading...` + nome compacto.
+- `src/components/ui/CircuitLoader.tsx` — loader PCB (fallback de `Suspense` e carregamento de mensagens/módulos).
+- `src/components/cockpit/HoloCube.tsx` — mini célula 3D dos módulos.
+- `src/components/modules/ModuleRouter.tsx` — `React.lazy` + `Suspense` para os 13 módulos.
+- `src/components/modules/organizer/organizer.css` — CSS `.org-hud` isolado (só baixa ao abrir o Organizador).
+- `src/context/PersonaThemeContext.tsx` — temas e paletas RGB por persona.
+- `src/context/AuthContext.tsx` — polling `/api/health` + `/api/auth/me`.
+- `src/test/ruixen-chat.test.tsx` — suíte Vitest (`10/10` passando).
+
+---
+
+## 4. Métricas Já Validadas
+- **Testes:** `10/10` Vitest (`src/test/ruixen-chat.test.tsx`).
+- **Build:** `tsc -b && vite build` limpo (`4.53s`).
+  - JS inicial: `247.41 kB` bruto / `77.52 kB` gzip (`index` `82.34` + `react-vendor` `133.93` + `icons` `31.40`) — caiu de `464.72 kB` / `123.74 kB` gzip.
+  - JS lazy fora do boot: `~222.27 kB` bruto (`54.77 kB` gzip).
+  - CSS inicial: `57.71 kB` (`11.47 kB` gzip); `JarvisFilesModule.css` `9.02 kB` lazy.
+- **LCP/CWV reais (Chrome headless `1440×900`, `vite preview`, cache off):**
+  - Localhost aquecido: `TTFB 9 ms`, `FCP 92 ms`, `LCP 156 ms` (`<h1>J.A.R.V.I.S</h1>`), `CLS 0.0008`, `issues: []`.
+  - Fast 3G + CPU 4×: `TTFB 152 ms`, `FCP 624 ms`, `LCP 1060 ms`, `CLS 0.0008`, `issues: []`.
+- **Responsividade real (Chrome headless, 6 viewports):**
+  - `360×800`, `390×844`, `768×1024`, `1280×720`, `1366×768`, `1440×900`: `horizOverflowPx: 0`, `vertOverflowPx: 0`, `clippedControls: []`, `smallButtons: []` nos dois celulares.
+- **Dependências (`package.json`):** apenas `react`, `react-dom`, `lucide-react`, `@fontsource/plus-jakarta-sans`, `@fontsource/oxanium`.
+
+---
+
+## 5. Comandos Úteis
+```powershell
+# Dev local (http://127.0.0.1:5173)
+npm --prefix 02-web-hud run dev
+
+# Testes e build
+npm --prefix 02-web-hud test
+npm --prefix 02-web-hud run build
+
+# Preview de produção (http://127.0.0.1:4173) — usar para medir performance
+npm --prefix 02-web-hud run preview
+
+# Push no Windows evitando erro schannel
+git -c http.sslBackend=openssl push origin sprint/7-frontend
+```
+
+---
+
+## 6. Backlog e Pendências Conhecidas
+1. **Validar módulos com serviços reais ativos:** `jarvis-pc-monitor` (`:8765`) e `jarvis-organizador` (`:8775`) — conferir layout e scroll em desktop e mobile.
+2. **Testar em hardware real:** Safari iOS (WebKit), Firefox e celular físico (toque, FPS da esfera, aquecimento e barra/teclado virtual).
+3. **Refatorar arquivos longos (1 commit por arquivo, sem mudar visual):**
+   - `src/components/modules/JarvisMonitorModule.tsx` (`1796` linhas)
+   - `src/components/modules/organizer/OrganizerTabsSecondary.tsx` (`1221` linhas)
+   - `src/components/ui/ruixen-moon-chat.tsx` (`1155` linhas)
+   - `src/components/modules/VisaoModules.tsx` (`1136` linhas)
+4. **Pendências antigas do repositório (fora do frontend):** rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
+
+---
+
+## 7. Prompt Pronto para o Novo Chat
+```text
+Leia `CONTEXTO_PROJETO.md` e `02-web-hud/HANDOFF_FRONTEND.md` antes de agir.
+Estamos na branch `sprint/7-frontend` (base `d329400`).
+Mantenha todas as decisões visuais travadas na seção 2 do handoff e não mexa em `01-cloud-core/` nem `03-local-worker/`.
+Objetivo desta sessão: [descreva aqui a próxima tarefa do frontend].
+```
