@@ -856,7 +856,7 @@ export default function RuixenMoonChat() {
   );
 
   const personaModules = PERSONA_MODULES[persona];
-  const isCompactBackdrop = !isHeroView || activeModule !== null;
+  const isCompactBackdrop = !hideChat && (!isHeroView || activeModule !== null);
 
   const moduleChips = (
     <nav
@@ -1006,11 +1006,7 @@ export default function RuixenMoonChat() {
         </header>
 
         {/* Área central */}
-        <div
-          className={`flex min-h-0 flex-1 flex-col px-4 pb-3 transition-all duration-300 ${
-            hideChat ? "pointer-events-none scale-[0.98] opacity-0" : "opacity-100"
-          }`}
-        >
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
           {coreStatus === "offline" && (
             <div
               role="status"
@@ -1064,7 +1060,15 @@ export default function RuixenMoonChat() {
             </div>
           )}
 
-          {activeModule !== null ? (
+          {hideChat ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+              <ParticleTitle
+                key={heroSessionKey}
+                text={theme.title}
+                className="text-4xl font-semibold tracking-tight text-white sm:text-5xl"
+              />
+            </div>
+          ) : activeModule !== null ? (
             <div className="flex min-h-0 flex-1 flex-col items-center justify-between pt-1 pb-1">
               <div className="flex min-h-0 w-full flex-1 items-center justify-center py-2">
                 <ModuleRouter
