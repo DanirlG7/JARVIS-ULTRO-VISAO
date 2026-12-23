@@ -332,13 +332,25 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await screen.findByRole("heading", { name: /^J\.A\.R\.V\.I\.S$/i });
 
     await user.click(screen.getByRole("button", { name: /^Local$/i }));
+    const fileInput = screen.getByLabelText(/Anexar arquivo de texto/i);
+    const noteFile = new File(["valor=123"], "fatura.txt", { type: "text/plain" });
+    await user.upload(fileInput, noteFile);
+    expect(await screen.findByText("fatura.txt")).toBeInTheDocument();
+
     const textarea = screen.getByPlaceholderText(/Digite sua solicitação/i);
+    await user.type(textarea, "/cod");
+    await screen.findByRole("listbox", { name: /Comandos rápidos/i });
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: /Remover comando codigo/i })).toBeInTheDocument();
+
     await user.type(textarea, "Dados privados da fatura");
     await user.click(screen.getByRole("button", { name: /Enviar mensagem/i }));
 
     await screen.findByRole("alert");
     expect(screen.getByRole("alert")).toHaveTextContent(/Bloqueio fail-closed \(503\)/i);
     expect(screen.getByPlaceholderText(/Digite sua solicitação/i)).toHaveValue("Dados privados da fatura");
+    expect(screen.getByRole("button", { name: /Remover comando codigo/i })).toBeInTheDocument();
+    expect(screen.getByText("fatura.txt")).toBeInTheDocument();
   });
 
   it("abre Monitor do PC inline sem enviar mensagem ao chat e trata monitor offline", async () => {

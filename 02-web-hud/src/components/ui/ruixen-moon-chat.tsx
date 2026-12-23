@@ -263,17 +263,26 @@ export default function RuixenMoonChat() {
     });
   }
 
+  function revokeAttachmentUrls(list: PromptAttachment[]) {
+    list.forEach((a) => {
+      if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+    });
+  }
+
   async function handleSend(e?: React.FormEvent) {
     e?.preventDefault();
     const trimmed = input.trim();
     if ((!trimmed && attachments.length === 0 && !activeCommand) || sending) return;
 
-    const attachmentBlock = attachments
+    const sentCommand = activeCommand;
+    const sentAttachments = attachments;
+
+    const attachmentBlock = sentAttachments
       .map((a) =>
         a.textContent ? `[Arquivo: ${a.name}]\n${a.textContent}` : `[Anexo: ${a.name} (${a.size} B)]`
       )
       .join("\n\n");
-    const cmdPrefix = activeCommand ? `${activeCommand.prefix}\n` : "";
+    const cmdPrefix = sentCommand ? `${sentCommand.prefix}\n` : "";
     const finalMessage = [cmdPrefix + trimmed, attachmentBlock].filter(Boolean).join("\n\n").trim();
 
     lastSentRef.current = trimmed;
@@ -295,9 +304,6 @@ export default function RuixenMoonChat() {
     setMessages((prev) => [...prev, optimistic]);
     setInput("");
     setActiveCommand(null);
-    attachments.forEach((a) => {
-      if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
-    });
     setAttachments([]);
 
     try {
@@ -313,6 +319,7 @@ export default function RuixenMoonChat() {
         },
         controller.signal
       );
+      revokeAttachmentUrls(sentAttachments);
       if (controller.signal.aborted) return;
 
       setActiveConversationId(res.conversationId);
@@ -336,10 +343,21 @@ export default function RuixenMoonChat() {
       void loadConversations();
       void loadQuotas();
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        revokeAttachmentUrls(sentAttachments);
+        return;
+      }
       handleApiError(err);
       setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-      setInput(trimmed);
+      setInput((prev) => (prev.trim() ? prev : trimmed));
+      if (sentCommand) {
+        setActiveCommand((prev) => prev ?? sentCommand);
+      }
+      if (sentAttachments.length > 0) {
+        setAttachments((prev) =>
+          prev.length > 0 ? [...sentAttachments, ...prev] : sentAttachments
+        );
+      }
       if (err instanceof ApiError && err.status === 503 && sensitive) {
         setError(
           "Bloqueio fail-closed (503): dado sensível exige worker/Ollama local ativo (IDLE/WORK/ACTIVE). Nada foi enviado para nuvem externa."
