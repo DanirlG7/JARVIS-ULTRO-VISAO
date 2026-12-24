@@ -6,9 +6,10 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 
 ## 1. Estado Atual do Git
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
-- **Base funcional validada:** commit atual (ponto de restauração acima de `2b8168e`: todos os 13 módulos validados ao vivo com `:8080`, `:8765` e `:8775`, overflow mobile zerado `0 px` em `390×844` e guard `ALLOWED_ROOTS` vazio no Organizador)
+- **Base funcional validada:** commit atual (Open Finance & FinOps V2 fullscreen `ultron:finops` em `sprint/7-frontend`, `22/22` Vitest, `vite build` `4.54s`)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — Adiciona syntax highlighting colorido sem deps (`codeHighlight.ts`), numeração de linhas, `Quebrar` e animações de chegada na resposta do chat
+  - `(atual)` — Adiciona overlay fullscreen **Open Finance & FinOps V2** (`ultron:finops`) em obsidian monocromático, `MoneyText` tabular-nums, `Orçamentos` 2 colunas com slider `.of-range`, `Investimentos` com donut `6px`, 6 estados simuláveis, `forceSensitive: true` (ADR-011) e telemetria real de `/api/quotas`
+  - `77d9597` — Adiciona syntax highlighting colorido sem deps (`codeHighlight.ts`), numeração de linhas, `Quebrar` e animações de chegada na resposta do chat
   - `7406e38` — Centraliza placeholder do `PromptComposer` e adiciona renderização rica de relatórios (`markdownParser`, `ReportMarkdown`, `reportExport`) com tabelas GFM, checklists animados, callouts, timeline, código e export `.md`/PDF
   - `7e7ef7b` — Unifica `PC WORK` (`embedded`) no mesmo bloco de vidro dos agentes com divisor `h-px` e alinhamento de `1px` corrigido (`px-[9px]`)
   - `88782e2` — Suaviza `PcStatusBadge3D` para vidro escuro discreto e equilibra barra esquerda em 3 grupos simétricos (`max-w-[736px]`)
@@ -92,6 +93,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `src/components/modules/organizer/organizer.css` — CSS `.org-hud` isolado (só baixa ao abrir o Organizador).
 - `src/context/PersonaThemeContext.tsx` — temas e paletas RGB por persona.
 - `src/context/AuthContext.tsx` — polling `/api/health` + `/api/auth/me`.
+- `src/components/modules/ultron/` — overlay fullscreen `ultron:finops` (`UltronOpenFinanceOverlay.tsx`, `OpenFinanceOverviewTab.tsx`, `OpenFinanceLedgerTabs.tsx`, `OpenFinanceWealthAndFinOpsTabs.tsx`, `OpenFinanceCharts.tsx`, `OpenFinanceStateBanner.tsx`, `openFinanceMockData.ts`).
+- `src/test/ultron-open-finance.test.tsx` — suíte Vitest (`3/3`) do overlay Open Finance & FinOps V2 (abas/teclado/revogação/privacidade/estados/ADR-011).
 - `src/test/ruixen-chat.test.tsx` — suíte Vitest (`14/14` passando).
 
 ---

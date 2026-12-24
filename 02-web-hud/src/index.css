@@ -1115,7 +1115,221 @@ body,
 .code-header-sheen {
   animation: codeHeaderSheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
 }
+
+/* Open Finance Luxury Dark Fintech & Ambient Motion */
+.of-glass {
+  background: linear-gradient(180deg, rgba(16, 16, 20, 0.78) 0%, rgba(10, 10, 13, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.068);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 18px 42px -24px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.of-glass-subtle {
+  background: rgba(255, 255, 255, 0.022);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+.of-horizon-arc {
+  background: radial-gradient(
+    ellipse 44% 24% at 50% 0%,
+    rgba(190, 24, 56, 0.1) 0%,
+    rgba(127, 29, 29, 0.03) 40%,
+    transparent 70%
+  );
+  box-shadow:
+    0 -1px 12px rgba(255, 255, 255, 0.08),
+    0 -1px 28px rgba(225, 29, 72, 0.12),
+    0 -14px 72px rgba(159, 18, 57, 0.08);
+  animation: ofHorizonBreathe 16s ease-in-out infinite;
+}
+.of-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--of-range-col, #e4e4e7) 0%,
+    var(--of-range-col, #e4e4e7) var(--of-range-pct, 50%),
+    rgba(255, 255, 255, 0.1) var(--of-range-pct, 50%),
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+.of-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: transparent;
+}
+.of-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #fafafa;
+  border: 2px solid #09090c;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease;
+}
+.of-range::-webkit-slider-thumb:hover,
+.of-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12), 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+.of-range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #fafafa;
+  border: 2px solid #09090c;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+.of-range::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.of-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--of-range-col, #e4e4e7);
+}
+.of-num {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.025em;
+}
+@keyframes ofHorizonBreathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 0.96;
+    transform: translateX(-50%) scale(1.018);
+  }
+}
+@keyframes ofPortalEnter {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(20px);
+  }
+}
+@keyframes ofPortalExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes ofStageRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes ofPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@keyframes ofBarGrow {
+  from {
+    transform: scaleY(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+@keyframes ofLineDraw {
+  from {
+    stroke-dashoffset: 1000;
+    opacity: 0.4;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes ofArcSweep {
+  from {
+    opacity: 0.15;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.of-portal-enter {
+  animation: ofPortalEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.of-portal-exit {
+  animation: ofPortalExit 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+}
+.of-stage-rise {
+  animation: ofStageRise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.of-panel-enter {
+  animation: ofPanelEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.of-bar-grow {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: ofBarGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.of-line-draw {
+  stroke-dasharray: 1000;
+  animation: ofLineDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+.of-arc-sweep {
+  transform-origin: center;
+  animation: ofArcSweep 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.of-nav-thumb {
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .of-horizon-arc,
+  .of-portal-enter,
+  .of-portal-exit,
+  .of-stage-rise,
+  .of-panel-enter,
+  .of-bar-grow,
+  .of-line-draw,
+  .of-arc-sweep,
   .circuit-skeleton,
   .circuit-trace-flow,
   .msg-materialize,
@@ -1147,7 +1361,8 @@ body,
   .persona-thumb-slide,
   .persona-orb-slot,
   .node-status-3d,
-  .report-progress-bar {
+  .report-progress-bar,
+  .of-nav-thumb {
     transform: none !important;
     transition: none !important;
   }

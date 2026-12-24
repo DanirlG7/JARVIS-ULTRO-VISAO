@@ -17,6 +17,7 @@ import type { PromptAttachment, PromptCommand } from "@/components/chat/PromptEx
 import { type ChatBubble, MessageList } from "@/components/MessageList";
 import { ModuleRouter } from "@/components/modules/ModuleRouter";
 import {
+  getModuleMeta,
   isModuleForPersona,
   type ModuleId,
   PERSONA_MODULES,
@@ -188,6 +189,17 @@ export default function RuixenMoonChat() {
   function toggleModule(id: ModuleId) {
     setError(null);
     setActiveModule((prev) => (prev === id ? null : id));
+  }
+
+  function handleSendPromptToChat(text: string, opts?: { forceSensitive?: boolean }) {
+    setError(null);
+    setActiveModule(null);
+    if (opts?.forceSensitive) {
+      setSensitive(true);
+      setNotice("Modo Local (Ollama) ativado automaticamente para proteger dados financeiros (ADR-011).");
+    }
+    setInput(text);
+    window.setTimeout(() => textareaRef.current?.focus(), 0);
   }
 
   async function appendAttachments(files: FileList | File[]) {
@@ -570,7 +582,9 @@ export default function RuixenMoonChat() {
   );
 
   const personaModules = PERSONA_MODULES[persona];
-  const isCompactBackdrop = !hideChat && (!isHeroView || activeModule !== null);
+  const isFullscreenModule =
+    activeModule !== null && Boolean(getModuleMeta(activeModule).fullscreen);
+  const isCompactBackdrop = !hideChat && (!isHeroView || (activeModule !== null && !isFullscreenModule));
 
   const moduleChips = (
     <nav
@@ -643,13 +657,14 @@ export default function RuixenMoonChat() {
                 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl"
               />
             </div>
-          ) : activeModule !== null ? (
+          ) : activeModule !== null && !isFullscreenModule ? (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-between pt-1 pb-1">
               <div className="flex min-h-0 min-w-0 w-full flex-1 items-center justify-center py-2">
                 <ModuleRouter
                   moduleId={activeModule}
                   onClose={() => setActiveModule(null)}
                   onQuotasRefresh={() => void loadQuotas()}
+                  onSendPromptToChat={handleSendPromptToChat}
                 />
               </div>
 
@@ -718,6 +733,15 @@ export default function RuixenMoonChat() {
           )}
         </div>
       </div>
+
+      {isFullscreenModule && activeModule !== null && (
+        <ModuleRouter
+          moduleId={activeModule}
+          onClose={() => setActiveModule(null)}
+          onQuotasRefresh={() => void loadQuotas()}
+          onSendPromptToChat={handleSendPromptToChat}
+        />
+      )}
     </div>
   );
 }

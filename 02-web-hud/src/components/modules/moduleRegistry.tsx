@@ -38,6 +38,7 @@ export interface ModuleDef {
   title: string;
   subtitle: string;
   icon: React.ReactNode;
+  fullscreen?: boolean;
 }
 
 export const PERSONA_MODULES: Record<PersonaMode, ModuleDef[]> = {
@@ -88,9 +89,10 @@ export const PERSONA_MODULES: Record<PersonaMode, ModuleDef[]> = {
       id: "ultron:finops",
       persona: "ULTRON",
       label: "FinOps & Cotas",
-      title: "Auditoria FinOps & Cotas",
-      subtitle: "Consumo por provedor, burn-rate, janela 24h/7d e nós locais disponíveis",
+      title: "Central Open Finance & FinOps IA",
+      subtitle: "Overlay fullscreen com Open Finance (demo) e telemetria real de cotas/provedores",
       icon: <Gauge className="h-3.5 w-3.5" />,
+      fullscreen: true,
     },
     {
       id: "ultron:debate",

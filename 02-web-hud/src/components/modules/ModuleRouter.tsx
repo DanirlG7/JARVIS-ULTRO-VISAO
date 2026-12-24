@@ -38,8 +38,8 @@ const UltronFactoryModule = lazy(() =>
   }))
 );
 const UltronFinOpsModule = lazy(() =>
-  import("@/components/modules/UltronModules").then((m) => ({
-    default: m.UltronFinOpsModule,
+  import("@/components/modules/ultron/UltronOpenFinanceOverlay").then((m) => ({
+    default: m.UltronOpenFinanceOverlay,
   }))
 );
 const UltronOverridesModule = lazy(() =>
@@ -72,12 +72,14 @@ interface ModuleRouterProps {
   moduleId: ModuleId;
   onClose: () => void;
   onQuotasRefresh?: () => void;
+  onSendPromptToChat?: (prompt: string, opts?: { forceSensitive?: boolean }) => void;
 }
 
 export const ModuleRouter: React.FC<ModuleRouterProps> = ({
   moduleId,
   onClose,
   onQuotasRefresh,
+  onSendPromptToChat,
 }) => {
   let content: React.ReactNode;
   switch (moduleId) {
@@ -97,7 +99,13 @@ export const ModuleRouter: React.FC<ModuleRouterProps> = ({
       content = <JarvisRoutinesModule onClose={onClose} />;
       break;
     case "ultron:finops":
-      content = <UltronFinOpsModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
+      content = (
+        <UltronFinOpsModule
+          onClose={onClose}
+          onQuotasRefresh={onQuotasRefresh}
+          onSendPromptToChat={onSendPromptToChat}
+        />
+      );
       break;
     case "ultron:debate":
       content = <UltronDebateModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
