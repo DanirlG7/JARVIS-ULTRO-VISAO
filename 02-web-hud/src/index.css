@@ -1007,6 +1007,30 @@ body,
 .node-popover-enter {
   animation: nodePopoverEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* Report Markdown: animated checkboxes, copy pop & progress rail */
+@keyframes reportCheckDraw {
+  from { stroke-dashoffset: 18; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes reportCheckPop {
+  0% { transform: scale(0.75); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.report-check-stroke {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 0;
+  animation: reportCheckDraw 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.report-check-box-on {
+  animation: reportCheckPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.report-check-pop {
+  animation: reportCheckPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.report-progress-bar {
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+}
 @media (prefers-reduced-motion: reduce) {
   .circuit-skeleton,
   .circuit-trace-flow,
@@ -1024,12 +1048,16 @@ body,
   .node-status-3d--offline,
   .node-gyro-ring,
   .node-gyro-core,
-  .node-popover-enter {
+  .node-popover-enter,
+  .report-check-stroke,
+  .report-check-box-on,
+  .report-check-pop {
     animation: none !important;
   }
   .persona-thumb-slide,
   .persona-orb-slot,
-  .node-status-3d {
+  .node-status-3d,
+  .report-progress-bar {
     transform: none !important;
     transition: none !important;
   }

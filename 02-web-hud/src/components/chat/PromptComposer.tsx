@@ -183,7 +183,7 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-0">
         <div className="flex min-w-0 flex-1 flex-col justify-between sm:pr-3">
-          <div>
+          <div className="flex flex-1 flex-col justify-center">
             {(activeCommand || attachments.length > 0) && (
               <ul aria-label="Anexos e comandos" className="mb-2 flex flex-wrap gap-1.5 px-1">
                 {activeCommand && (
@@ -205,77 +205,110 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
               </ul>
             )}
 
-            <textarea
-              ref={textareaRef}
-              rows={isCompactRows ? 1 : 2}
-              maxLength={16000}
-              value={input}
-              aria-controls={slashOpen ? slashMenuId : undefined}
-              aria-activedescendant={
-                slashOpen ? `${slashMenuId}-${slashMatches[activeSlashIdx].id}` : undefined
-              }
-              onBlur={() => setSlashDismissed(true)}
-              onFocus={() => setSlashDismissed(false)}
-              onChange={(e) => {
-                onInputChange(e.target.value);
-                setSlashDismissed(false);
-                setSlashIndex(0);
-              }}
-              onPaste={(e) => {
-                if (e.clipboardData.files.length > 0) {
-                  e.preventDefault();
-                  void onAppendAttachments(e.clipboardData.files);
+            <div className="group relative flex min-h-[54px] flex-1 items-center">
+              {!input && (
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 flex items-center justify-center gap-1.5 px-2 text-center text-[13px] tracking-[0.01em] transition-opacity duration-200 ${
+                    sending
+                      ? "text-neutral-400"
+                      : "text-neutral-500/90 group-focus-within:opacity-55"
+                  }`}
+                >
+                  {sending ? (
+                    <span className="truncate">Processando resposta... Esc para parar</span>
+                  ) : (
+                    <>
+                      <span className="truncate">
+                        Fale com{" "}
+                        <span className={`font-medium ${theme.accentText} opacity-85`}>
+                          {theme.shortName}
+                        </span>
+                      </span>
+                      <span className="hidden items-center gap-1.5 text-neutral-500/75 sm:inline-flex">
+                        <span className="text-neutral-600">·</span>
+                        <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-[1px] font-mono text-[10px] leading-tight text-neutral-400">
+                          /
+                        </kbd>
+                        <span>comandos</span>
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <textarea
+                ref={textareaRef}
+                rows={isCompactRows ? 1 : 2}
+                maxLength={16000}
+                value={input}
+                aria-controls={slashOpen ? slashMenuId : undefined}
+                aria-activedescendant={
+                  slashOpen ? `${slashMenuId}-${slashMatches[activeSlashIdx].id}` : undefined
                 }
-              }}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (slashOpen) {
-                  if (e.key === "ArrowDown") {
+                onBlur={() => setSlashDismissed(true)}
+                onFocus={() => setSlashDismissed(false)}
+                onChange={(e) => {
+                  onInputChange(e.target.value);
+                  setSlashDismissed(false);
+                  setSlashIndex(0);
+                }}
+                onPaste={(e) => {
+                  if (e.clipboardData.files.length > 0) {
                     e.preventDefault();
-                    setSlashIndex((activeSlashIdx + 1) % slashMatches.length);
+                    void onAppendAttachments(e.clipboardData.files);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (slashOpen) {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setSlashIndex((activeSlashIdx + 1) % slashMatches.length);
+                      return;
+                    }
+                    if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setSlashIndex((activeSlashIdx - 1 + slashMatches.length) % slashMatches.length);
+                      return;
+                    }
+                    if (e.key === "Enter" || e.key === "Tab") {
+                      e.preventDefault();
+                      pickSlashCommand(slashMatches[activeSlashIdx]);
+                      return;
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setSlashDismissed(true);
+                      return;
+                    }
+                  }
+                  if (input === "" && e.key === "ArrowUp" && lastSentRef.current) {
+                    e.preventDefault();
+                    onInputChange(lastSentRef.current);
                     return;
                   }
-                  if (e.key === "ArrowUp") {
+                  if (input === "" && e.key === "Backspace" && activeCommand) {
                     e.preventDefault();
-                    setSlashIndex((activeSlashIdx - 1 + slashMatches.length) % slashMatches.length);
+                    onSelectCommand(null);
                     return;
                   }
-                  if (e.key === "Enter" || e.key === "Tab") {
+                  if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
-                    pickSlashCommand(slashMatches[activeSlashIdx]);
-                    return;
-                  }
-                  if (e.key === "Escape") {
+                    onSend();
+                  } else if (e.key === "Escape" && sending) {
                     e.preventDefault();
-                    setSlashDismissed(true);
-                    return;
+                    onStopSend();
                   }
+                }}
+                placeholder={
+                  sending
+                    ? "Processando resposta... Esc para parar"
+                    : `Digite sua solicitação para ${theme.shortName} (ou / para comandos)...`
                 }
-                if (input === "" && e.key === "ArrowUp" && lastSentRef.current) {
-                  e.preventDefault();
-                  onInputChange(lastSentRef.current);
-                  return;
-                }
-                if (input === "" && e.key === "Backspace" && activeCommand) {
-                  e.preventDefault();
-                  onSelectCommand(null);
-                  return;
-                }
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  onSend();
-                } else if (e.key === "Escape" && sending) {
-                  e.preventDefault();
-                  onStopSend();
-                }
-              }}
-              placeholder={
-                sending
-                  ? "Processando resposta... Esc para parar"
-                  : `Digite sua solicitação para ${theme.shortName} (ou / para comandos)...`
-              }
-              className="w-full resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-neutral-100 placeholder-neutral-500 focus:outline-none"
-            />
+                className="relative z-10 w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-neutral-100 placeholder-transparent focus:outline-none"
+              />
+            </div>
 
             <input
               ref={fileInputRef}
