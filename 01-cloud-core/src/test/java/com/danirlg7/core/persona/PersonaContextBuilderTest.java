@@ -1,5 +1,7 @@
 package com.danirlg7.core.persona;
 
+import com.danirlg7.core.agents.jarvis.JarvisSarcasmFlagContributor;
+import com.danirlg7.core.agents.shared.SarcasmFlagBridge;
 import com.danirlg7.core.finops.MutableClock;
 import com.danirlg7.core.finops.Persona;
 import com.danirlg7.core.finops.ProviderStatus;
@@ -95,12 +97,14 @@ class PersonaContextBuilderTest {
                         new DailyRoutineContextContributor(routineService, clock),
                         new NodeAndQuotaContextContributor(governor),
                         new InboxAndBackupContextContributor(inboxRepo, backupHistoryService, clock),
+                        new JarvisSarcasmFlagContributor(new SarcasmFlagBridge(overrideRepo)),
                         new OverridesContextContributor(overrideRepo)
                 ),
                 messageRepo
         );
 
         PersonaProfile jarvis = PersonaProfileService.buildDefaultProfile(Persona.JARVIS, clock.instant());
+        PersonaProfile ultron = PersonaProfileService.buildDefaultProfile(Persona.ULTRON, clock.instant());
 
         String cloudSystem = builder.buildSystemPrompt(jarvis, null, "Resumo", false, true);
         assertThat(cloudSystem)
@@ -118,7 +122,13 @@ class PersonaContextBuilderTest {
         assertThat(localSystem)
                 .contains("Cartao secreto R$ 4.321,00")
                 .contains("Nota privada de rotina")
-                .contains("Override secreto");
+                .contains("flagSarcasmoCirurgico=ATIVO")
+                .doesNotContain("Override secreto");
+
+        String ultronLocalSystem = builder.buildSystemPrompt(ultron, null, "Auditoria", true, true);
+        assertThat(ultronLocalSystem)
+                .contains("Override secreto")
+                .doesNotContain("Cartao secreto R$ 4.321,00");
     }
 
     @Test
@@ -214,6 +224,7 @@ class PersonaContextBuilderTest {
                         new NodeAndQuotaContextContributor(governor),
                         new UserPreferencesContextContributor(preferenceService),
                         new InboxAndBackupContextContributor(inboxRepo, backupHistoryService, clock),
+                        new JarvisSarcasmFlagContributor(new SarcasmFlagBridge(overrideRepo)),
                         new OverridesContextContributor(overrideRepo)
                 ),
                 messageRepo
@@ -225,16 +236,37 @@ class PersonaContextBuilderTest {
         assertThat(cloudPrompt)
                 .contains("[clock_cuiaba]")
                 .contains("ALERTA:")
-                .contains("Nao tenho essa informacao")
-                .contains("OPCAO A")
+                .contains("Não tenho essa informação")
+                .contains("Opção A")
                 .contains("<dados_operacionais_somente_leitura>")
                 .contains("<licoes_e_preferencias_aprendidas>")
+                .contains("<email_somente_leitura>")
+                .contains("PASSAGEM | de: JARVIS | para: <ULTRON|VISAO>")
                 .contains("fatura_primeiro")
                 .contains("proximoPrazo=VENCE EM 1d 0h")
                 .contains("idade=40h, stale36h=true")
                 .contains("google:gemini-3.5-flash-lite=84% (420/500 reqs) [BURN>=80%]")
                 .contains("flagSarcasmoCirurgico=INATIVO")
                 .doesNotContain("Fatura energia vence amanha");
+
+        int toolsStart = cloudPrompt.lastIndexOf("<ferramentas_controladas_permitidas>");
+        int toolsEnd = cloudPrompt.lastIndexOf("</ferramentas_controladas_permitidas>");
+        assertThat(toolsStart).isPositive();
+        assertThat(toolsEnd).isGreaterThan(toolsStart);
+        String toolsSection = cloudPrompt.substring(toolsStart, toolsEnd);
+        assertThat(toolsSection)
+                .contains("create_inbox_item")
+                .contains("create_routine")
+                .contains("FILE_JANITOR")
+                .contains("run_safe_shortcut")
+                .contains("list_allowed_files")
+                .contains("read_allowed_file")
+                .doesNotContain("save_preference")
+                .doesNotContain("CODE_FACTORY")
+                .doesNotContain("RAG_INDEX")
+                .doesNotContain("search_obsidian")
+                .doesNotContain("write_obsidian_note")
+                .doesNotContain("append_obsidian_daily");
 
         int operationalStart = cloudPrompt.lastIndexOf("<dados_operacionais_somente_leitura>");
         int operationalEnd = cloudPrompt.lastIndexOf("</dados_operacionais_somente_leitura>");

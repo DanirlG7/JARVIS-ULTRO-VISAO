@@ -7,8 +7,30 @@ public record ContextBuildRequest(
         boolean sensitiveAllowed,
         boolean includeOperationalContext,
         boolean toolsEnabled,
-        Boolean useRag
+        Boolean useRag,
+        boolean debateMode
 ) {
+    public ContextBuildRequest(
+            PersonaProfile profile,
+            Long conversationId,
+            String currentMessage,
+            boolean sensitiveAllowed,
+            boolean includeOperationalContext,
+            boolean toolsEnabled,
+            Boolean useRag
+    ) {
+        this(
+                profile,
+                conversationId,
+                currentMessage,
+                sensitiveAllowed,
+                includeOperationalContext,
+                toolsEnabled,
+                useRag,
+                false
+        );
+    }
+
     public ContextBuildRequest(
             PersonaProfile profile,
             Long conversationId,
@@ -23,7 +45,8 @@ public record ContextBuildRequest(
                 sensitiveAllowed,
                 includeOperationalContext,
                 includeOperationalContext,
-                null
+                null,
+                false
         );
     }
 }

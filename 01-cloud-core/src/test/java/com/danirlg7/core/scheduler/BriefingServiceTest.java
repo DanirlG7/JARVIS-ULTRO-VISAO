@@ -108,16 +108,17 @@ class BriefingServiceTest {
 
         when(executionService.ask(eq("JARVIS"), anyString(), eq("NORMAL"), eq(false), isNull()))
                 .thenReturn(new AiExecutionService.AskCommandResult(1L, "JARVIS", "google:gemini-3.5-flash-lite",
-                        "Bom dia atrasado, Senhor.", 10, 10, 50, false, null));
-        when(executionService.ask(eq("ULTRON"), anyString(), eq("NORMAL"), eq(false), isNull()))
-                .thenReturn(new AiExecutionService.AskCommandResult(2L, "ULTRON", "google:gemini-3.5-flash-lite",
-                        "Auditoria FinOps concluida.", 10, 10, 50, false, null));
+                        "Bom dia atrasado, Senhor.", 10, 10, 50, false, null))
+                .thenReturn(new AiExecutionService.AskCommandResult(2L, "JARVIS", "google:gemini-3.5-flash-lite",
+                        "Fechamento executivo concluido.", 10, 10, 50, false, null));
         when(inboxRepo.save(any(DailyEventInbox.class))).thenAnswer(inv -> inv.getArgument(0));
 
         service.runCatchUpIfDue();
 
         ArgumentCaptor<DailyEventInbox> savedCaptor = ArgumentCaptor.forClass(DailyEventInbox.class);
         verify(inboxRepo, times(2)).save(savedCaptor.capture());
+        verify(executionService, times(2)).ask(eq("JARVIS"), anyString(), eq("NORMAL"), eq(false), isNull());
+        verify(executionService, never()).ask(eq("ULTRON"), anyString(), anyString(), anyBoolean(), any());
 
         List<DailyEventInbox> saved = savedCaptor.getAllValues();
         assertThat(saved.get(0).getSource()).isEqualTo(BriefingService.MORNING_SOURCE);

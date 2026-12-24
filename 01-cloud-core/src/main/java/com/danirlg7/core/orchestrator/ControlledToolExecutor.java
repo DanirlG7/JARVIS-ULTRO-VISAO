@@ -1,5 +1,6 @@
 package com.danirlg7.core.orchestrator;
 
+import com.danirlg7.core.agents.shared.AgentCapabilityPolicy;
 import com.danirlg7.core.ai.AiCallOptions;
 import com.danirlg7.core.ai.AiGenerationResult;
 import com.danirlg7.core.ai.AiProviderException;
@@ -102,6 +103,10 @@ public class ControlledToolExecutor {
     }
 
     public ToolExecutionOutcome executeToolsInReply(String rawReply, boolean sensitiveAllowed) {
+        return executeToolsInReply(rawReply, sensitiveAllowed, null);
+    }
+
+    public ToolExecutionOutcome executeToolsInReply(String rawReply, boolean sensitiveAllowed, Persona persona) {
         if (rawReply == null || rawReply.isBlank()) {
             return new ToolExecutionOutcome("", List.of());
         }
@@ -113,7 +118,7 @@ public class ControlledToolExecutor {
         while (matcher.find()) {
             String jsonBlock = matcher.group(1);
             if (executedCount < MAX_TOOLS_PER_TURN) {
-                actions.add(executeSingleBlock(jsonBlock, sensitiveAllowed));
+                actions.add(executeSingleBlock(jsonBlock, sensitiveAllowed, persona));
                 executedCount++;
             } else if (actions.size() == MAX_TOOLS_PER_TURN) {
                 actions.add(new ExecutedAction(
@@ -139,7 +144,7 @@ public class ControlledToolExecutor {
         return new ToolExecutionOutcome(finalReply, List.copyOf(actions));
     }
 
-    private ExecutedAction executeSingleBlock(String jsonBlock, boolean sensitiveAllowed) {
+    private ExecutedAction executeSingleBlock(String jsonBlock, boolean sensitiveAllowed, Persona persona) {
         JsonNode root;
         try {
             root = objectMapper.readTree(jsonBlock);
@@ -152,12 +157,22 @@ public class ControlledToolExecutor {
             return new ExecutedAction("unknown", "FAILED", "Campo tool ausente", Map.of());
         }
 
+        if (persona != null && !AgentCapabilityPolicy.isToolAllowed(persona, tool)) {
+            String ownerLabel = AgentCapabilityPolicy.ownerOfTool(tool).map(Persona::name).orElse("OUTRO_AGENTE");
+            return new ExecutedAction(
+                    tool,
+                    "REJECTED",
+                    "Ferramenta exclusiva de " + ownerLabel + " (fora do escopo de " + persona.name() + ").",
+                    Map.of("owner", ownerLabel)
+            );
+        }
+
         try {
             return switch (tool) {
                 case "create_inbox_item" -> handleCreateInboxItem(args);
                 case "create_routine" -> handleCreateRoutine(args);
                 case "save_preference" -> handleSavePreference(args, sensitiveAllowed);
-                case "enqueue_worker_task" -> handleEnqueueWorkerTask(args);
+                case "enqueue_worker_task" -> handleEnqueueWorkerTask(args, persona);
                 case "run_safe_shortcut" -> handleRunSafeShortcut(args);
                 case "list_allowed_files" -> handleListAllowedFiles(args);
                 case "read_allowed_file" -> handleReadAllowedFile(args, sensitiveAllowed);
@@ -254,10 +269,19 @@ public class ControlledToolExecutor {
         );
     }
 
-    private ExecutedAction handleEnqueueWorkerTask(JsonNode args) {
+    private ExecutedAction handleEnqueueWorkerTask(JsonNode args, Persona persona) {
         String taskType = args.path("taskType").asText("").trim().toUpperCase(Locale.ROOT);
         if (!ALLOWED_TASK_TYPES.contains(taskType)) {
             throw new IllegalArgumentException("taskType invalido; use FILE_JANITOR, CODE_FACTORY ou RAG_INDEX");
+        }
+        if (persona != null && !AgentCapabilityPolicy.isTaskTypeAllowed(persona, taskType)) {
+            String ownerLabel = AgentCapabilityPolicy.ownerOfTaskType(taskType).map(Persona::name).orElse("OUTRO_AGENTE");
+            return new ExecutedAction(
+                    "enqueue_worker_task",
+                    "REJECTED",
+                    "Tarefa " + taskType + " exclusiva de " + ownerLabel + " (fora do escopo de " + persona.name() + ").",
+                    Map.of("taskType", taskType, "owner", ownerLabel)
+            );
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         JsonNode payloadNode = args.path("payload");

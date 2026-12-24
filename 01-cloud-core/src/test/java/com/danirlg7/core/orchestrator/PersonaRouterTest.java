@@ -21,7 +21,7 @@ class PersonaRouterTest {
         String ultron = router.systemPrompt("ULTRON");
         String visao = router.systemPrompt("Visao");
 
-        assertThat(jarvis).contains("J.A.R.V.I.S.").contains("OPCAO A");
+        assertThat(jarvis).contains("J.A.R.V.I.S.").contains("Opção A");
         assertThat(ultron).contains("U.L.T.R.O.N.").contains("OPCAO B");
         assertThat(visao).contains("V.I.S.A.O.").contains("2 caminhos");
     }

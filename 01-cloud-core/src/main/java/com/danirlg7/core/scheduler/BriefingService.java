@@ -66,7 +66,8 @@ public class BriefingService {
 
     public enum ReportKind {
         MORNING(MORNING_SOURCE, "MORNING:", Persona.JARVIS, "Briefing Matinal (06:30)"),
-        CLOSING(CLOSING_SOURCE, "CLOSING:", Persona.ULTRON, "Fechamento Noturno (22:30)");
+        // Prompt anterior de auditoria FinOps do U.L.T.R.O.N. preservado em UltronAgentBoundary.buildNightlyFinOpsAuditPrompt.
+        CLOSING(CLOSING_SOURCE, "CLOSING:", Persona.JARVIS, "Fechamento Noturno (22:30)");
 
         final String source;
         final String categoryPrefix;
@@ -407,11 +408,10 @@ public class BriefingService {
         }
 
         return String.format(
-                "Gere o Fechamento Noturno completo das 22:30 (Cuiaba: %s %s, status=%s), estruturado por topicos sem corte artificial de linhas. "
-                        + "Auditoria do dia: rotina programada=%s; pendencias ainda abertas=%d (alta prioridade=%d, prazos ate 48h=%d, categorias=%s); "
-                        + "uso FREE_POOL hoje=%d reqs (alertas 80%%=%d, cooldown=%d); no local online=%s (%s); "
-                        + "ultimo backup=%s; user_overrides recentes=%d (falharam depois=%d). "
-                        + "Avalie FinOps, desperdicios, riscos e preparo objetivo para amanha.",
+                "Gere o Fechamento Noturno executivo das 22:30 (Cuiaba: %s %s, status=%s), no formato: feito; ficou; amanha; o que ja da para preparar (omita secoes vazias). "
+                        + "Dados operacionais (somente contagens/estados): rotina programada=%s; pendencias ainda abertas=%d (alta prioridade=%d, prazos ate 48h=%d, categorias=%s); "
+                        + "no local online=%s (%s); ultimo backup=%s; uso FREE_POOL hoje=%d reqs (alertas 80%%=%d, cooldown=%d); overrides recentes=%d (falharam depois=%d). "
+                        + "Entregue o fechamento pratico sem expor dados sensiveis.",
                 nowCuiaba.format(DATE_BR),
                 nowCuiaba.format(TIME_BR),
                 statusJanela,
@@ -420,12 +420,12 @@ public class BriefingService {
                 highPriorityCount,
                 dueSoonCount,
                 byCategory.isEmpty() ? "nenhuma" : byCategory,
-                totalRequestsUsed,
-                burnAlerts,
-                cooldownCount,
                 localOnline,
                 nodeSummary,
                 backupSummary,
+                totalRequestsUsed,
+                burnAlerts,
+                cooldownCount,
                 overrides.size(),
                 failedOverrides
         );

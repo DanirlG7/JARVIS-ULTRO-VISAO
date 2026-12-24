@@ -344,6 +344,7 @@ public class AiExecutionService {
                     true,
                     controlledToolExecutor != null,
                     useRag,
+                    false,
                     traces
             );
         };
@@ -355,7 +356,7 @@ public class AiExecutionService {
         String reply = rawReply;
         if (controlledToolExecutor != null) {
             ControlledToolExecutor.ToolExecutionOutcome outcome =
-                    controlledToolExecutor.executeToolsInReply(rawReply, effectiveSensitive);
+                    controlledToolExecutor.executeToolsInReply(rawReply, effectiveSensitive, persona);
             reply = outcome.cleanReply();
             actionsExecuted = outcome.actionsExecuted();
         }
@@ -444,6 +445,7 @@ public class AiExecutionService {
                     true,
                     false,
                     Boolean.FALSE,
+                    true,
                     traces
             );
         };
@@ -484,6 +486,7 @@ public class AiExecutionService {
             boolean includeOperationalContext,
             boolean toolsEnabled,
             Boolean useRag,
+            boolean debateMode,
             List<CallTrace> traces
     ) {
         if (sensitive && localWorkerOllamaClient == null) {
@@ -500,7 +503,8 @@ public class AiExecutionService {
                 sensitive,
                 includeOperationalContext,
                 toolsEnabled,
-                useRag
+                useRag,
+                debateMode
         );
         AiCallOptions callOptions = profile != null
                 ? new AiCallOptions(
@@ -670,7 +674,8 @@ public class AiExecutionService {
             boolean sensitive,
             boolean includeOperationalContext,
             boolean toolsEnabled,
-            Boolean useRag
+            Boolean useRag,
+            boolean debateMode
     ) {
         if (personaContextBuilder != null && profile != null) {
             return personaContextBuilder.buildSystemPrompt(
@@ -680,7 +685,8 @@ public class AiExecutionService {
                     sensitive,
                     includeOperationalContext,
                     toolsEnabled,
-                    useRag
+                    useRag,
+                    debateMode
             );
         }
         try {
