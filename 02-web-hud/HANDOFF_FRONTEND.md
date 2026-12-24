@@ -8,7 +8,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - **Branch:** `sprint/7-frontend` (rastreada em `origin/sprint/7-frontend`)
 - **Base funcional validada:** commit atual (ponto de restauração acima de `2b8168e`: todos os 13 módulos validados ao vivo com `:8080`, `:8765` e `:8775`, overflow mobile zerado `0 px` em `390×844` e guard `ALLOWED_ROOTS` vazio no Organizador)
 - **Commits recentes (pontos de restauração):**
-  - `(atual)` — Centraliza placeholder do `PromptComposer` e adiciona renderização rica de relatórios (`markdownParser`, `ReportMarkdown`, `reportExport`) com tabelas GFM, checklists animados, callouts, timeline, código e export `.md`/PDF
+  - `(atual)` — Adiciona syntax highlighting colorido sem deps (`codeHighlight.ts`), numeração de linhas, `Quebrar` e animações de chegada na resposta do chat
+  - `7406e38` — Centraliza placeholder do `PromptComposer` e adiciona renderização rica de relatórios (`markdownParser`, `ReportMarkdown`, `reportExport`) com tabelas GFM, checklists animados, callouts, timeline, código e export `.md`/PDF
   - `7e7ef7b` — Unifica `PC WORK` (`embedded`) no mesmo bloco de vidro dos agentes com divisor `h-px` e alinhamento de `1px` corrigido (`px-[9px]`)
   - `88782e2` — Suaviza `PcStatusBadge3D` para vidro escuro discreto e equilibra barra esquerda em 3 grupos simétricos (`max-w-[736px]`)
   - `41e64f3` — Unifica controles da conversa no `PromptComposer` (`max-w-3xl`), libera topo e adiciona `PcStatusBadge3D` abaixo dos agentes
@@ -68,7 +69,8 @@ Documento de transição para abrir um **novo chat de frontend** sem perder cont
 - `src/components/chat/markdownParser.ts` — parser seguro sem deps (itálico, negrito, riscado, tabelas GFM, checklists, callouts, timelines `HH:MM`, prioridades `ALTA|MÉDIA|BAIXA` e bloqueio de `javascript:`).
 - `src/components/chat/ReportMarkdown.tsx` — renderizador de relatórios com checkboxes SVG stroke-draw + progresso, tabelas com export `CSV` e blocos de código com cópia animada.
 - `src/components/chat/reportExport.ts` — download `.md` e impressão/PDF em folha limpa com escape HTML contra XSS.
-- `src/test/report-markdown.test.tsx` — suíte Vitest (`4/4`) cobrindo relatórios, tabelas, checklists e links seguros.
+- `src/components/chat/codeHighlight.ts` — syntax highlighting sem deps (Go, TS/JS/TSX, Python, Java, Rust, SQL, Bash/PowerShell, JSON, YAML, CSS, HTML).
+- `src/test/report-markdown.test.tsx` — suíte Vitest (`5/5`) cobrindo relatórios, tabelas, checklists, links seguros e syntax highlighting Go.
 - `src/components/chat/CoreStatusBanners.tsx` — banners fixos `Núcleo inacessível` / `401` zero-CLS (`72` linhas).
 - `src/components/chat/PromptComposer.tsx` — card do prompt, menu slash, drag-and-drop, voz/Local/RAG/`ComplexitySelect`/`ContextMeterPill` (`361` linhas).
 - `src/components/chat/executeConfirmedAction.ts` — executor assíncrono de ações `CONFIRMATION_REQUIRED` (`75` linhas).

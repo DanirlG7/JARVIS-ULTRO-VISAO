@@ -69,9 +69,11 @@ describe("ReportMarkdown e renderização de relatórios no chat", () => {
     expect(screen.getByRole("button", { name: /CSV/i })).toBeInTheDocument();
     expect(screen.getByText("4.8 GB").closest("td")).toHaveClass("text-right");
     expect(screen.getByText("Atenção RAM")).toBeInTheDocument();
-    expect(screen.getByText("git status -sb")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Obsidian" })).toHaveAttribute("href", "obsidian://open?vault=Notas");
+    expect(document.querySelector("pre code")).toHaveTextContent("git status -sb");
+    const obsidianLink = screen.getByRole("link", { name: "Obsidian" });
+    expect(obsidianLink).toHaveAttribute("href", "obsidian://open?vault=Notas");
     expect(screen.queryByRole("link", { name: "Clique" })).not.toBeInTheDocument();
+    expect(obsidianLink.closest("p")).toHaveTextContent("Clique e Obsidian");
     expect(tableToCsv(["Item", "Valor"], [["A,B", "10"]])).toBe('Item,Valor\n"A,B",10');
   });
 
@@ -122,5 +124,33 @@ describe("ReportMarkdown e renderização de relatórios no chat", () => {
     expect(screen.getByText("Relatório")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Baixar \.md/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Imprimir \/ PDF/i })).toBeInTheDocument();
+  });
+
+  it("aplica syntax highlighting em codigo Go e alterna quebra de linha", async () => {
+    const user = userEvent.setup();
+    const goCode = [
+      "```go",
+      "package main",
+      "// Verifica saude",
+      'func checkHealth(url string) { ch <- "ok" }',
+      "```",
+    ].join("\n");
+
+    render(
+      <PersonaProvider>
+        <ReportFixture content={goCode} />
+      </PersonaProvider>
+    );
+
+    expect(screen.getByText("package")).toHaveClass("text-[#c4b5fd]");
+    expect(screen.getByText("// Verifica saude")).toHaveClass("italic");
+    expect(screen.getByText("checkHealth")).toHaveClass("text-[#7dd3fc]");
+    expect(screen.getByText('"ok"')).toHaveClass("text-[#6ee7b7]");
+    expect(screen.getByText("<-")).toHaveClass("text-[#f9a8d4]");
+
+    const wrapBtn = screen.getByRole("button", { name: /Quebrar/i });
+    expect(wrapBtn).toHaveAttribute("aria-pressed", "false");
+    await user.click(wrapBtn);
+    expect(wrapBtn).toHaveAttribute("aria-pressed", "true");
   });
 });

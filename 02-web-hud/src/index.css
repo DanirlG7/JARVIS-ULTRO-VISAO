@@ -1031,6 +1031,90 @@ body,
 .report-progress-bar {
   transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
 }
+
+/* Assistant response arrival & living code block animations */
+@keyframes msgSheetArrive {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translateY(10px) rotateX(2.5deg) scale(0.99);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) rotateX(0deg) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes msgEdgeGlint {
+  0% {
+    opacity: 0;
+    transform: translateX(-85%);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(85%);
+  }
+}
+@keyframes msgRailDraw {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+@keyframes reportBlockIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes codeLineIn {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes codeHeaderSheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+.msg-sheet-arrive {
+  animation: msgSheetArrive 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.msg-edge-glint {
+  animation: msgEdgeGlint 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.msg-rail-draw {
+  transform-origin: top center;
+  animation: msgRailDraw 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+.report-block-in {
+  animation: reportBlockIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.code-line-in {
+  animation: codeLineIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.code-header-sheen {
+  animation: codeHeaderSheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
 @media (prefers-reduced-motion: reduce) {
   .circuit-skeleton,
   .circuit-trace-flow,
@@ -1051,7 +1135,13 @@ body,
   .node-popover-enter,
   .report-check-stroke,
   .report-check-box-on,
-  .report-check-pop {
+  .report-check-pop,
+  .msg-sheet-arrive,
+  .msg-edge-glint,
+  .msg-rail-draw,
+  .report-block-in,
+  .code-line-in,
+  .code-header-sheen {
     animation: none !important;
   }
   .persona-thumb-slide,

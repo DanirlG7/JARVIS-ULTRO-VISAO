@@ -106,20 +106,33 @@ const AssistantMessageCard: React.FC<{
 
       <div
         className={`relative overflow-hidden rounded-2xl border backdrop-blur-xl ${
+          isFresh ? "msg-sheet-arrive" : ""
+        } ${
           isReport
             ? "border-white/[0.09] bg-[#090a10]/[0.78] px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_14px_34px_-18px_rgba(0,0,0,0.85)] sm:px-5 sm:py-4"
             : "border-white/[0.06] bg-[#090a10]/[0.66] px-4 py-3"
         }`}
       >
+        {isFresh && (
+          <span
+            aria-hidden="true"
+            className="msg-edge-glint pointer-events-none absolute inset-x-0 top-0 h-[1.5px]"
+            style={{
+              background: `linear-gradient(90deg, transparent, rgba(${r}, ${g}, ${b}, 0.9), transparent)`,
+            }}
+          />
+        )}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-3 left-0 w-[2px] rounded-full"
+          className={`pointer-events-none absolute inset-y-3 left-0 w-[2px] rounded-full ${
+            isFresh ? "msg-rail-draw" : ""
+          }`}
           style={{
             background: `linear-gradient(180deg, rgba(${r}, ${g}, ${b}, 0.85), rgba(${r}, ${g}, ${b}, 0.15))`,
           }}
         />
 
-        <ReportMarkdown blocks={blocks} theme={msgTheme} />
+        <ReportMarkdown blocks={blocks} theme={msgTheme} animate={isFresh} />
 
         {msg.burnRateAlert && msg.warning && (
           <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">

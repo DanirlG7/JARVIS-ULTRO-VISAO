@@ -8,7 +8,9 @@ import {
   Info,
   Lightbulb,
   ShieldAlert,
+  WrapText,
 } from "lucide-react";
+import { getLanguageColor, highlightCode, type SyntaxTokenKind } from "@/components/chat/codeHighlight";
 import {
   type CalloutType,
   type ChecklistItem,
@@ -339,18 +341,119 @@ function TableCard({
   );
 }
 
-function CodeBlockCard({ language, code }: { language: string; code: string }) {
-  const lineCount = code.split("\n").length;
+const SYNTAX_CLASSES: Record<SyntaxTokenKind, string> = {
+  plain: "text-zinc-200",
+  keyword: "text-[#c4b5fd] font-medium",
+  string: "text-[#6ee7b7]",
+  comment: "text-zinc-500 italic",
+  function: "text-[#7dd3fc]",
+  type: "text-[#fcd34d]",
+  number: "text-[#fdba74]",
+  operator: "text-[#f9a8d4]",
+  punctuation: "text-zinc-400",
+};
+
+function CodeBlockCard({
+  language,
+  code,
+  animate = false,
+}: {
+  language: string;
+  code: string;
+  animate?: boolean;
+}) {
+  const [wrapped, setWrapped] = useState(false);
+  const tokenLines = useMemo(() => highlightCode(code, language), [code, language]);
+  const langColor = getLanguageColor(language);
+  const lineCount = tokenLines.length;
+  const gutterWidth = lineCount >= 100 ? "w-8" : "w-6";
+
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#05060a]/90">
-      <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.03] px-3 py-1.5">
-        <span className="font-mono text-[10.5px] text-zinc-400">
-          {language} <span className="text-zinc-600">· {lineCount} ln</span>
-        </span>
-        <CopyIconButton text={code} label="Copiar" compact />
+    <div
+      className={`my-3 overflow-hidden rounded-xl border border-white/[0.09] bg-[#06070d]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] ${
+        animate ? "code-block-arrive" : ""
+      }`}
+    >
+      <div className="relative flex items-center justify-between gap-2 overflow-hidden border-b border-white/[0.07] bg-white/[0.03] px-3 py-1.5">
+        {animate && (
+          <span
+            aria-hidden="true"
+            className="code-header-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
+            style={{
+              background: `linear-gradient(90deg, transparent, ${langColor}26, transparent)`,
+            }}
+          />
+        )}
+        <div className="relative z-10 flex items-center gap-2 font-mono text-[10.5px]">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full"
+            style={{
+              backgroundColor: langColor,
+              boxShadow: `0 0 8px ${langColor}99`,
+            }}
+          />
+          <span className="font-medium text-zinc-200">{language}</span>
+          <span className="text-zinc-600">· {lineCount} ln</span>
+        </div>
+
+        <div className="relative z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={wrapped}
+            onClick={() => setWrapped((v) => !v)}
+            title={wrapped ? "Desativar quebra de linha" : "Quebrar linhas longas"}
+            className={`inline-flex h-6 items-center gap-1 rounded-lg border px-2 text-[10.5px] transition active:scale-[0.96] ${
+              wrapped
+                ? "border-white/20 bg-white/[0.08] text-zinc-100"
+                : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-zinc-100"
+            }`}
+          >
+            <WrapText className="h-3 w-3" />
+            <span className="hidden sm:inline">Quebrar</span>
+          </button>
+          <CopyIconButton text={code} label="Copiar" compact />
+        </div>
       </div>
-      <pre className="overflow-x-auto px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed text-zinc-200">
-        <code>{code}</code>
+
+      <pre
+        className={`overflow-x-auto py-2.5 font-mono text-[12.5px] leading-[1.65] ${
+          wrapped ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+        }`}
+      >
+        <code className="block">
+          {tokenLines.map((tokens, lineIdx) => (
+            <span
+              key={lineIdx}
+              style={
+                animate && lineIdx < 20
+                  ? ({ animationDelay: `${Math.min(lineIdx * 22, 420)}ms` } as React.CSSProperties)
+                  : undefined
+              }
+              className={`flex px-3 transition-colors hover:bg-white/[0.045] ${
+                animate && lineIdx < 20 ? "code-line-in" : ""
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`${gutterWidth} mr-3 shrink-0 select-none text-right text-[11px] leading-[1.85] text-zinc-600 tabular-nums`}
+              >
+                {lineIdx + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                {tokens.length === 0 ? (
+                  "\u00A0"
+                ) : (
+                  tokens.map((tok, tIdx) => (
+                    <span key={tIdx} className={SYNTAX_CLASSES[tok.kind]}>
+                      {tok.value}
+                    </span>
+                  ))
+                )}
+              </span>
+            </span>
+          ))}
+        </code>
       </pre>
     </div>
   );
@@ -359,19 +462,27 @@ function CodeBlockCard({ language, code }: { language: string; code: string }) {
 export const ReportMarkdown: React.FC<{
   blocks: MarkdownBlock[];
   theme: PersonaTheme;
-}> = ({ blocks, theme }) => {
+  animate?: boolean;
+}> = ({ blocks, theme, animate = false }) => {
   const [r, g, b] = theme.particleColors.primary;
+
+  const staggerStyle = (idx: number): React.CSSProperties | undefined =>
+    animate
+      ? ({ animationDelay: `${Math.min(idx * 55, 380)}ms` } as React.CSSProperties)
+      : undefined;
 
   return (
     <div className="w-full space-y-2.5 text-[14.5px] leading-[1.65] text-zinc-200">
       {blocks.map((block, idx) => {
+        const blockAnim = animate ? "report-block-in" : "";
         switch (block.type) {
           case "heading": {
             if (block.level === 1) {
               return (
                 <h2
                   key={idx}
-                  className="font-hud border-b border-white/[0.08] pb-1.5 pt-1 text-[17px] font-semibold tracking-[0.01em] text-zinc-50"
+                  style={staggerStyle(idx)}
+                  className={`${blockAnim} font-hud border-b border-white/[0.08] pb-1.5 pt-1 text-[17px] font-semibold tracking-[0.01em] text-zinc-50`}
                 >
                   {renderInline(block.text)}
                 </h2>
@@ -381,7 +492,8 @@ export const ReportMarkdown: React.FC<{
               return (
                 <h3
                   key={idx}
-                  className="font-hud pt-2 text-[15px] font-semibold tracking-[0.01em] text-zinc-50"
+                  style={staggerStyle(idx)}
+                  className={`${blockAnim} font-hud pt-2 text-[15px] font-semibold tracking-[0.01em] text-zinc-50`}
                 >
                   {renderInline(block.text)}
                 </h3>
@@ -390,7 +502,8 @@ export const ReportMarkdown: React.FC<{
             return (
               <h4
                 key={idx}
-                className="flex items-center gap-2 pt-2 text-[13.5px] font-semibold tracking-[0.01em] text-zinc-100"
+                style={staggerStyle(idx)}
+                className={`${blockAnim} flex items-center gap-2 pt-2 text-[13.5px] font-semibold tracking-[0.01em] text-zinc-100`}
               >
                 <span
                   aria-hidden="true"
@@ -402,32 +515,39 @@ export const ReportMarkdown: React.FC<{
             );
           }
           case "hr":
-            return <hr key={idx} className="my-3 border-white/[0.08]" />;
+            return <hr key={idx} style={staggerStyle(idx)} className={`${blockAnim} my-3 border-white/[0.08]`} />;
           case "code":
-            return <CodeBlockCard key={idx} language={block.language} code={block.code} />;
+            return (
+              <div key={idx} style={staggerStyle(idx)} className={blockAnim}>
+                <CodeBlockCard language={block.language} code={block.code} animate={animate} />
+              </div>
+            );
           case "table":
             return (
-              <TableCard
-                key={idx}
-                headers={block.headers}
-                alignments={block.alignments}
-                rows={block.rows}
-              />
+              <div key={idx} style={staggerStyle(idx)} className={blockAnim}>
+                <TableCard
+                  headers={block.headers}
+                  alignments={block.alignments}
+                  rows={block.rows}
+                />
+              </div>
             );
           case "checklist":
             return (
-              <ChecklistGroup
-                key={idx}
-                items={block.items}
-                accentRgb={theme.particleColors.primary}
-              />
+              <div key={idx} style={staggerStyle(idx)} className={blockAnim}>
+                <ChecklistGroup
+                  items={block.items}
+                  accentRgb={theme.particleColors.primary}
+                />
+              </div>
             );
           case "callout": {
             const meta = CALLOUT_META[block.calloutType];
             return (
               <aside
                 key={idx}
-                className={`my-2.5 rounded-xl border-l-2 ${meta.border} ${meta.bg} px-3.5 py-2.5 text-[13.5px]`}
+                style={staggerStyle(idx)}
+                className={`${blockAnim} my-2.5 rounded-xl border-l-2 ${meta.border} ${meta.bg} px-3.5 py-2.5 text-[13.5px]`}
               >
                 <div className={`mb-1 flex items-center gap-1.5 text-[12px] font-semibold ${meta.titleColor}`}>
                   {meta.icon}
@@ -445,7 +565,8 @@ export const ReportMarkdown: React.FC<{
             return (
               <blockquote
                 key={idx}
-                className="my-2 border-l-2 border-white/20 pl-3.5 text-[14px] italic text-zinc-300"
+                style={staggerStyle(idx)}
+                className={`${blockAnim} my-2 border-l-2 border-white/20 pl-3.5 text-[14px] italic text-zinc-300`}
               >
                 {block.lines.map((l, lIdx) => (
                   <p key={lIdx}>{renderInline(l)}</p>
@@ -454,7 +575,7 @@ export const ReportMarkdown: React.FC<{
             );
           case "ul":
             return (
-              <ul key={idx} className="space-y-1.5 pl-1">
+              <ul key={idx} style={staggerStyle(idx)} className={`${blockAnim} space-y-1.5 pl-1`}>
                 {block.items.map((item, iIdx) => (
                   <li
                     key={iIdx}
@@ -487,7 +608,11 @@ export const ReportMarkdown: React.FC<{
           case "ol": {
             const isTimeline = block.items.every((it) => Boolean(it.timeTag));
             return (
-              <ol key={idx} className={isTimeline ? "relative space-y-2 pl-1" : "space-y-1.5 pl-1"}>
+              <ol
+                key={idx}
+                style={staggerStyle(idx)}
+                className={`${blockAnim} ${isTimeline ? "relative space-y-2 pl-1" : "space-y-1.5 pl-1"}`}
+              >
                 {isTimeline && (
                   <span
                     aria-hidden="true"
@@ -520,7 +645,7 @@ export const ReportMarkdown: React.FC<{
           }
           default:
             return (
-              <p key={idx} className="whitespace-pre-wrap">
+              <p key={idx} style={staggerStyle(idx)} className={`${blockAnim} whitespace-pre-wrap`}>
                 {block.lines.map((l, lIdx) => (
                   <React.Fragment key={lIdx}>
                     {lIdx > 0 && "\n"}

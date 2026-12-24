@@ -38,7 +38,7 @@ export type MarkdownBlock =
 
 const SAFE_URL_RE = /^(?:https?:\/\/|mailto:|obsidian:\/\/)/i;
 const INLINE_RE =
-  /(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\[[^\]\n]+\]\(([^)\s]+)\)|\((?:Prioridade|Priority):\s*(ALTA|M[ÉE]DIA|BAIXA|HIGH|MEDIUM|LOW)\)|(?<![\w*])\*([^*\n]+?)\*(?![\w*])|(?<![\w_])_([^_\n]+?)_(?![\w_]))/gi;
+  /(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\[[^\]\n]+\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)|\((?:Prioridade|Priority):\s*(ALTA|M[ÉE]DIA|BAIXA|HIGH|MEDIUM|LOW)\)|(?<![\w*])\*([^*\n]+?)\*(?![\w*])|(?<![\w_])_([^_\n]+?)_(?![\w_]))/gi;
 
 function normalizePriority(raw: string): { level: "ALTA" | "MEDIA" | "BAIXA"; label: string } {
   const up = raw.toUpperCase();
