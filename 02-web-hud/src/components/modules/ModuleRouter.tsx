@@ -3,27 +3,27 @@ import { type ModuleId } from "@/components/modules/moduleRegistry";
 import { CircuitLoader } from "@/components/ui/CircuitLoader";
 
 const JarvisFilesModule = lazy(() =>
-  import("@/components/modules/JarvisFilesModule").then((m) => ({
+  import("@/components/modules/jarvis/JarvisFilesModule").then((m) => ({
     default: m.JarvisFilesModule,
   }))
 );
 const JarvisMonitorModule = lazy(() =>
-  import("@/components/modules/JarvisMonitorModule").then((m) => ({
+  import("@/components/modules/jarvis/JarvisMonitorModule").then((m) => ({
     default: m.JarvisMonitorModule,
   }))
 );
 const JarvisBriefingsModule = lazy(() =>
-  import("@/components/modules/JarvisOpsModules").then((m) => ({
+  import("@/components/modules/jarvis/JarvisOpsModules").then((m) => ({
     default: m.JarvisBriefingsModule,
   }))
 );
 const JarvisRadarModule = lazy(() =>
-  import("@/components/modules/JarvisOpsModules").then((m) => ({
+  import("@/components/modules/jarvis/JarvisOpsModules").then((m) => ({
     default: m.JarvisRadarModule,
   }))
 );
 const JarvisRoutinesModule = lazy(() =>
-  import("@/components/modules/JarvisOpsModules").then((m) => ({
+  import("@/components/modules/jarvis/JarvisOpsModules").then((m) => ({
     default: m.JarvisRoutinesModule,
   }))
 );

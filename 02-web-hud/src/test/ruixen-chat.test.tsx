@@ -221,6 +221,11 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
       expect(screen.getByText(/Simulação \(dry_run=true\) enfileirada \(#99/i)).toBeInTheDocument();
     });
 
+    const askCall = fetchSpy.mock.calls.find(([u]) => String(u).endsWith("/api/ask"));
+    expect(askCall).toBeDefined();
+    const askPayload = JSON.parse(String(askCall![1]?.body));
+    expect(askPayload.allowPersonaHandoff).toBe(false);
+
     const taskCall = fetchSpy.mock.calls.find(([u]) => String(u).endsWith("/api/worker/tasks"));
     expect(taskCall).toBeDefined();
     const sentPayload = JSON.parse(String(taskCall![1]?.body));

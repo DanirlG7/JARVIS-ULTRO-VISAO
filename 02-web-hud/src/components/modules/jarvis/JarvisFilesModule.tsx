@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import "./organizer/organizer.css";
+import "@/components/modules/organizer/organizer.css";
 import { Folder, X } from "lucide-react";
 import {
   organizerApi,
@@ -21,8 +21,8 @@ import {
   TAB_TITLES,
   formatBytes,
   type OrganizerTabId,
-} from "./organizer/organizerHelpers";
-import { OrganizerOverviewTab } from "./organizer/OrganizerOverviewTab";
+} from "@/components/modules/organizer/organizerHelpers";
+import { OrganizerOverviewTab } from "@/components/modules/organizer/OrganizerOverviewTab";
 import {
   OrganizerAppsTab,
   OrganizerCompareTab,
@@ -32,7 +32,7 @@ import {
   OrganizerHistoryTab,
   OrganizerJarvisBridgeTab,
   OrganizerWatcherTab,
-} from "./organizer/OrganizerTabsSecondary";
+} from "@/components/modules/organizer/OrganizerTabsSecondary";
 
 interface JarvisFilesModuleProps {
   onClose: () => void;

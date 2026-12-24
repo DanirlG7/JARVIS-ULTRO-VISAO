@@ -279,7 +279,7 @@ export default function RuixenMoonChat() {
           complexity,
           sensitive,
           conversationId: activeConversationId,
-          allowPersonaHandoff: true,
+          allowPersonaHandoff: false,
           useRag,
         },
         controller.signal
