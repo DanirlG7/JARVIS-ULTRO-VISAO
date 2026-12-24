@@ -145,23 +145,27 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 23/12/2026 - Antigravity (Sprint 7 — `PC WORK` integrado dentro do mesmo bloco de vidro dos agentes com divisor `h-px` e alinhamento exato em `sprint/7-frontend`) -> próximo: **Confirmar aprovação visual / enviar commits locais ou testar em hardware real (Safari iOS / Firefox / celular físico).**
-- **Sprint atual:** `Sprint 7 — Correções, Modularização e Validação Ao Vivo Completa (sprint/7-frontend, ADR-024 / ADR-025 / ADR-026 / ADR-027)` (`[x]` validado após última edição).
+- **Data / IA:** 24/12/2026 - Antigravity (Isolamento do J.A.R.V.I.S. com separação sem descarte para U.L.T.R.O.N./V.I.S.Ã.O., `V6__jarvis_brain_v6.sql`, `CLOSING` -> `JARVIS` e módulos `modules/jarvis/` na branch `sprint/7-frontend`) -> próximo: **Executar rebuild Docker B1 pelo usuário para aplicar `Flyway V5` + `V6` no Postgres 16 real e rodar os 4 testes manuais do J.A.R.V.I.S. no HUD.**
+- **Sprint atual:** `Sprint 7 — Correções, Modularização e Isolamento do J.A.R.V.I.S. (sprint/7-frontend)` (`[x]` validado nas suítes).
 - **Concluido nesta sessao:**
-  - **Bloco unificado da coluna direita (`PromptComposer.tsx` + `PersonaSwitcher.tsx` + `PcStatusBadge3D.tsx` + `index.css`):** `PC WORK` (`embedded`) entrou no mesmo card `rounded-2xl` (`127×113px`, base `y=796` alinhada à toolbar esquerda), separado por um divisor horizontal `h-px bg-white/[0.08]`, sem borda própria em repouso, com tipografia (`11px` `font-medium`), cor inativa (`rgb(163,163,163)`) e padding (`px-[9px]` compensando `1px` de borda transparente) alinhados ao eixo dos 3 `PersonaOrb`s e labels; o slider animado permanece restrito às 3 personas.
-  - **Mobile (`360×800`):** mesmo card unificado (`302×67px`) com `PersonaSwitcher` em 1 linha (`98×26px`), divisor `h-px` e `PC WORK` centralizado abaixo (`0 px` overflow horizontal).
-  - **Validado:** **`14/14` testes Vitest**, **`tsc -b && vite build`** limpo em `4.89s` (`278.91 kB` JS inicial / `85.94 kB` gzip; CSS inicial `74.39 kB` / `14.67 kB` gzip) e inspeção ao vivo em `http://127.0.0.1:5173` (`1004×904`, `360×800`, popover abrindo para cima e fechando por `Escape`, transição `ULTRON` sem invadir `PC WORK`, `0` erros de console).
-  - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `01-cloud-core/` e `03-local-worker/` intactos (`Regra 3`).
+  - **Fronteiras de agentes (zero descarte):** criados `agents/shared/AgentCapabilityPolicy.java`, `agents/shared/SarcasmFlagBridge.java`, `agents/jarvis/JarvisAgentBoundary.java`, `agents/jarvis/JarvisSarcasmFlagContributor.java`, `agents/ultron/UltronAgentBoundary.java` e `agents/visao/VisaoAgentBoundary.java` (mapa completo em [docs/SEPARACAO_AGENTES_JARVIS.md](docs/SEPARACAO_AGENTES_JARVIS.md)).
+  - **Decisões aplicadas por encaixe:** `CLOSING` (22:30) em `BriefingService.java` passou para `JARVIS` (prompt anterior de auditoria FinOps preservado integralmente em `UltronAgentBoundary.buildNightlyFinOpsAuditPrompt`); `save_preference` ficou exclusivo da `VISAO` (`JARVIS` segue lendo `<licoes_e_preferencias_aprendidas>`); `flagSarcasmoCirurgico` cruza apenas o booleano via `SarcasmFlagBridge` (`user_overrides` completo segue exclusivo do `ULTRON`/`VISAO`/Arena); `finops_ledger_and_projects` segue na Arena de Debate (`debateMode=true`) e no chat do `ULTRON`/`VISAO`.
+  - **Prompt definitivo `V6` (sem editar `V5`):** criados `V6__jarvis_brain_v6.sql`, padrão atualizado em `PersonaProfileService.java` e `prompts/jarvis.md` com tags XML de isolamento (`<dados_operacionais_somente_leitura>`, `<historico_conversa_somente_leitura>`, `<memoria_comprimida_visao>`, `<email_somente_leitura>`, `<licoes_e_preferencias_aprendidas>`), `[clock_cuiaba]`, `PASSAGEM` manual e `Opção A`.
+  - **Frontend isolado:** `JarvisFilesModule.tsx`, `JarvisMonitorModule.tsx` e `JarvisOpsModules.tsx` movidos para `02-web-hud/src/components/modules/jarvis/` (`ModuleRouter.tsx` atualizado); `allowPersonaHandoff: false` em `ruixen-moon-chat.tsx` (`PromptComposer.tsx` não tocado).
+  - **Validado:** **`126/126` testes Maven** (`01-cloud-core`), **`14/14` Vitest** e **`tsc -b && vite build`** limpo em `5.14s` (`02-web-hud`).
+  - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `02-web-hud/src/components/chat/PromptComposer.tsx` (edição local do usuário) e `video-apresentacao/` (não rastreado, vídeo V4 `48.0s` `1080p60` pendente de revisão) mantidos intactos e fora do commit.
 - **Achados e pontos de atencao (Regra 6):**
-  - Labels internos de alguns módulos (`UltronModules.tsx`, `JarvisFilesModule.tsx`, etc.) ainda mantêm ponto final (`J.A.R.V.I.S.`); ajustar apenas se o usuário solicitar.
-  - `GET /api/health` gera um `net::ERR_ABORTED` inicial inofensivo no mount em dev (`StrictMode`), seguido de `200 OK`.
+  - `V6__jarvis_brain_v6.sql` ocupa a versão `6` do Flyway; ao promover `docs/contracts/V6__watcher_engine.reference.sql` para `db/migration/`, renomear para `V7__watcher_engine.sql`.
+  - `userPreferenceService.learnFromUserMessage` permanece ativo em `AiExecutionService` (aprendizado passivo preservado); somente `<tool_call>save_preference</tool_call>` foi restrito à `VISAO`.
+  - Pendências em 4 status (`aberta`, `aguardando`, `concluída`, `abandonada`), `data_cobranca`, alerta adiado, `PASSAGEM` automática, Google Calendar, envio Gmail e contatos seguem como evolução futura documentada em [docs/SEPARACAO_AGENTES_JARVIS.md](docs/SEPARACAO_AGENTES_JARVIS.md).
+  - `02-web-hud/src/components/chat/PromptComposer.tsx` possui modificação não commitada pré-existente do usuário; `video-apresentacao/` (`out/jarvis-ultron-visao-v4.mp4`, `48.0s`, `1920x1080`, `60 fps`) segue não rastreado aguardando revisão/decisão sobre `.gitignore`.
 - **Proximo passo exato:**
-  1. Confirmar aprovação visual com o usuário.
-  2. Testar em hardware real (Safari iOS / Firefox / celular físico — toque, FPS da esfera e teclado virtual).
-  3. Enviar commits locais se desejado: `git -c http.sslBackend=openssl push origin sprint/7-frontend`.
+  1. Usuário executar rebuild Docker B1 para aplicar `Flyway V5` + `V6` no Postgres 16 real e testar os 4 cenários no HUD (`Bom dia` com P1/P2, reunião quinta às 15h, prompt injection em e-mail simulado, `"Vale a pena parcelar isso em 10x?"` -> `PASSAGEM` p/ U.L.T.R.O.N.).
+  2. Revisar `video-apresentacao/out/jarvis-ultron-visao-v4.mp4` e decidir sobre versionar `video-apresentacao/` ou incluí-lo no `.gitignore`, além de decidir se o botão `RAG` deve ser ocultado quando o usuário estiver no J.A.R.V.I.S. (ao editar `PromptComposer.tsx`).
 - **Comandos para validar:**
-  - `git status -sb; git log --oneline -n 8`
-  - `npm --prefix 02-web-hud test; npm --prefix 02-web-hud run build`
+  - `git status -sb; git log --oneline -n 6`
+  - `Set-Location 01-cloud-core; .\mvnw.cmd test`
+  - `Set-Location 02-web-hud; npm test -- --run; npm run build`
 - **Problemas e bloqueios:**
-  - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `88782e2` -> commit atual (`style(sprint7): unifica PC WORK no bloco dos agentes com alinhamento exato`).
+  - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`/`V6`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
+- **Ultimo commit:** `7e7ef7b` (`style(sprint7): unifica PC WORK no bloco dos agentes com alinhamento exato`) na branch `sprint/7-frontend` (anterior aos commits de isolamento do J.A.R.V.I.S. desta sessão).
