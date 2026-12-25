@@ -28,8 +28,8 @@ const JarvisRoutinesModule = lazy(() =>
   }))
 );
 const UltronDebateModule = lazy(() =>
-  import("@/components/modules/UltronModules").then((m) => ({
-    default: m.UltronDebateModule,
+  import("@/components/modules/ultron/UltronDebateOverlay").then((m) => ({
+    default: m.UltronDebateOverlay,
   }))
 );
 const UltronFactoryModule = lazy(() =>
@@ -108,7 +108,13 @@ export const ModuleRouter: React.FC<ModuleRouterProps> = ({
       );
       break;
     case "ultron:debate":
-      content = <UltronDebateModule onClose={onClose} onQuotasRefresh={onQuotasRefresh} />;
+      content = (
+        <UltronDebateModule
+          onClose={onClose}
+          onQuotasRefresh={onQuotasRefresh}
+          onSendPromptToChat={onSendPromptToChat}
+        />
+      );
       break;
     case "ultron:overrides":
       content = <UltronOverridesModule onClose={onClose} />;

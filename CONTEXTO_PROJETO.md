@@ -145,26 +145,26 @@ Consulte o histórico formal de decisões em [docs/DECISOES.md](docs/DECISOES.md
 - ADR-026: Substituição dos atalhos fixos de *prompt* no `RuixenMoonChat` por chips dinâmicos por persona abrindo módulos operacionais inline centralizados no palco principal (`ModuleShell` / `ModuleRouter` preservando os designs completos 3D do `jarvis-pc-monitor` e o design system Cockpit Sprint 6 em `100vh`) + proxy Vite `/monitor` (`VITE_MONITOR_TARGET=http://127.0.0.1:8765`) e cliente `monitorApi` sem alterar serviços de backend/worker (`Regra 3`).
 
 ## 8. HANDOFF (Atualizado a cada sessão)
-- **Data / IA:** 24/12/2026 - Antigravity (Overlay fullscreen Open Finance & FinOps V2 Editorial Dark Fintech no `U.L.T.R.O.N` em `sprint/7-frontend`) -> próximo: **Subir e redesenhar a Arena de Debate (`ultron:debate`) em fullscreen obsidian + manter rebuild Docker B1 no backlog.**
+- **Data / IA:** 25/12/2026 - Antigravity (Overlay fullscreen Arena de Debate `ultron:debate` + correção de race de foco nos overlays em `sprint/7-frontend`) -> próximo: **Evoluir `ultron:overrides` e `ultron:factory` ou executar rebuild Docker B1 (`Flyway V5`/`V6`).**
 - **Sprint atual:** `Sprint 7 — Correções, Modularização, Isolamento do J.A.R.V.I.S. e Relatórios Ricos no Chat (sprint/7-frontend)` (`[x]` validado nas suítes).
 - **Concluido nesta sessao:**
-  - **Open Finance & FinOps V2 (`ultron:finops`, fullscreen):** novo overlay em `02-web-hud/src/components/modules/ultron/` (`UltronOpenFinanceOverlay.tsx`, `OpenFinanceOverviewTab.tsx`, `OpenFinanceLedgerTabs.tsx`, `OpenFinanceWealthAndFinOpsTabs.tsx`, `OpenFinanceCharts.tsx`, `OpenFinanceStateBanner.tsx`, `openFinanceMockData.ts`) com estética Editorial Dark Fintech (obsidian monocromático + acentos contidos carmesim/âmbar/esmeralda), `MoneyText` (`Plus Jakarta Sans` tabular-nums com decimais suaves e `sr-only` íntegro), `Fluxo de caixa` arquitetônico + `Análise do Ultron` lado a lado em `lg:` (`>=1024px`), `Orçamentos` em grid 2 colunas com barra única + stepper inline + slider customizado `.of-range` expansível, `Investimentos` com donut fino `6px` + `Alocação`/`Metas` lado a lado em `1050×800`, 6 estados simuláveis (`Normal`/`Parcial`/`Expirado`/`Revogado`/`Vazio`/`Erro`), revogação por banco com confirmação, `forceSensitive: true` (ADR-011) ao levar prompts para o chat e telemetria real de `/api/quotas` em `FinOps IA`.
-  - **Design externo (referência):** Figma `I51m4Xntn1AQD9CuOsZTC1` (3 telas v1 + frame V2 `7:23`), Canva deck `DAHeovdePbw` e imagem conceito V2 `MAHeoy_zYXc`.
-  - **Validado:** `22/22` Vitest (`3` arquivos, incluindo `ultron-open-finance.test.tsx`), `tsc -b && vite build` limpo (`4.54s`, chunk `UltronOpenFinanceOverlay` `22.68 kB` gzip), `UTF8_CHECK_DONE 0` e inspeção visual real em `1050×800` e `1440×900` (`0` erros JS).
+  - **Arena de Debate V2 (`ultron:debate`, fullscreen):** novo `UltronDebateOverlay.tsx` (`7.37 kB` gzip) na estética Editorial Dark Obsidian com pipeline visual de 3 etapas (`J.A.R.V.I.S` Opção A → `U.L.T.R.O.N` Opção B → `V.I.S.Ã.O` Síntese), 4 sugestões rápidas, seletor segmentado de complexidade (`LOW`/`NORMAL`/`MEDIUM`/`CRITICAL`), toggle `Somente local` (`ADR-011` fail-closed `503`), drawer real de `user_overrides`, histórico da sessão (`sessionStorage`), renderização rica com `ReportMarkdown` + sintaxe colorida, alternância `3 lados` / foco individual, `Copiar` / `Levar pro chat` e registro de decisões ignoradas via `POST /api/overrides`.
+  - **Correção de acessibilidade/foco:** corrigido race de `requestAnimationFrame` em `UltronDebateOverlay.tsx` (agora foca o textarea sem roubar foco) e `UltronOpenFinanceOverlay.tsx` (só foca `Fechar` se o foco ainda não estiver dentro do diálogo).
+  - **Open Finance & FinOps V2 (`ee934ec`):** commitado e enviado em `origin/sprint/7-frontend`.
+  - **Validado:** `24/24` Vitest (`4` arquivos, incluindo `ultron-debate.test.tsx` e `ultron-open-finance.test.tsx`), `tsc -b && vite build` limpo (`3.28s`), `UTF8_CHECK_DONE 0`.
   - **Regras respeitadas:** `.env` real não lido (`Regra 2`); `video-apresentacao/` mantido intacto e fora do commit; `01-cloud-core/` e `03-local-worker/` não alterados; `ADR-011` e `ADR-025` preservados.
 - **Achados e pontos de atencao (Regra 6):**
-  - `V6__jarvis_brain_v6.sql` ocupa a versão `6` do Flyway; ao promover `docs/contracts/V6__watcher_engine.reference.sql` para `db/migration/`, renomear para `V7__watcher_engine.sql`; futuras tabelas financeiras reais devem usar `V8+` ou vault local.
+  - `V6__jarvis_brain_v6.sql` ocupa a versão `6` do Flyway; ao promover `docs/contracts/V6__watcher_engine.reference.sql` para `db/migration/`, renomear para `V7__watcher_engine.sql`.
   - No Chrome normal do usuário, limpar Service Worker legado se `127.0.0.1:5173` exibir bundle antigo (`DevTools -> Application -> Service Workers -> Unregister` + `Clear site data` + `Ctrl+Shift+R`).
   - `video-apresentacao/` segue não rastreado aguardando revisão/decisão sobre `.gitignore`.
-  - Mobbin MCP retornou recusa de plano pago; Figma MCP atingiu rate limit do plano Starter após criar o frame `7:23`.
 - **Proximo passo exato:**
-  1. Evoluir `ultron:debate` (Arena de Debate) para o mesmo padrão fullscreen Editorial Dark Obsidian.
-  2. Executar rebuild Docker B1 para aplicar `Flyway V5` + `V6` no Postgres 16 real.
-  3. Revisar `video-apresentacao/out/jarvis-ultron-visao-v4.mp4` e decidir sobre `.gitignore`.
+  1. Revisar visualmente a nova Arena de Debate ao vivo (`U.L.T.R.O.N` → `Arena de Debate`).
+  2. Decidir se os próximos módulos (`Overrides & Cobranças` e `Fábrica de Código`) também migram para o padrão fullscreen obsidian.
+  3. Executar rebuild Docker B1 para aplicar `Flyway V5` + `V6` no Postgres 16 real.
 - **Comandos para validar:**
   - `git status -sb; git log --oneline -n 8`
   - `Set-Location 02-web-hud; npm test -- --run; npm run build`
   - `Set-Location 01-cloud-core; .\mvnw.cmd test`
 - **Problemas e bloqueios:**
   - Permanecem no backlog apenas rebuild Docker B1 (`Flyway V5`/`V6`), cadastro Oracle Cloud e PR #1 (`feat/travas-render-neon`).
-- **Ultimo commit:** `77d9597` -> commit atual (`feat(ultron): adiciona overlay fullscreen Open Finance & FinOps V2`).
+- **Ultimo commit:** `ee934ec` -> commit atual (`feat(ultron): adiciona Arena de Debate fullscreen e corrige foco`).

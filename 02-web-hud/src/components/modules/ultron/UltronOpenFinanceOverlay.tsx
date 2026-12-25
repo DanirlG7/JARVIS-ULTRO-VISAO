@@ -122,7 +122,11 @@ export const UltronOpenFinanceOverlay: React.FC<UltronOpenFinanceOverlayProps> =
     prevFocusedRef.current = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const raf = window.requestAnimationFrame(() => closeBtnRef.current?.focus());
+    const raf = window.requestAnimationFrame(() => {
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        closeBtnRef.current?.focus();
+      }
+    });
 
     return () => {
       window.cancelAnimationFrame(raf);

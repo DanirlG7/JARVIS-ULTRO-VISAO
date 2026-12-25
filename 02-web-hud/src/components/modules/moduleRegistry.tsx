@@ -101,6 +101,7 @@ export const PERSONA_MODULES: Record<PersonaMode, ModuleDef[]> = {
       title: "Arena de Debate Multi-Agente",
       subtitle: "Confronto tático Opção A vs Opção B com síntese e registro em overrides",
       icon: <GitCompare className="h-3.5 w-3.5" />,
+      fullscreen: true,
     },
     {
       id: "ultron:overrides",

@@ -718,8 +718,10 @@ describe("Ruixen Moon Chat HUD sem login (ADR-024 / ADR-025)", () => {
     await user.type(await screen.findByPlaceholderText(/Migrar backup/i), "Separar modulos em pastas");
     await user.click(screen.getByRole("button", { name: /Iniciar Debate/i }));
     expect(await screen.findByText(/Seguir modularizacao com code splitting\./i)).toBeInTheDocument();
-    expect(screen.getByText(/Opção A \/\/ J\.A\.R\.V\.I\.S\./i)).toBeInTheDocument();
-    expect(screen.getByText(/Opção B \/\/ U\.L\.T\.R\.O\.N\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Opção A/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Opção B/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Adotar Opção A/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Adotar Opção B/i })).toBeInTheDocument();
   });
 
   it("exibe aviso claro de offline quando o servico jarvis-organizador (8775) esta inacessivel", async () => {
